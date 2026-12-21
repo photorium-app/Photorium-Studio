@@ -168,17 +168,18 @@ jobs:
       - name: Install Windows dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --omit=dev --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
+          if ! npm ci --omit=dev --legacy-peer-deps --include=optional --ignore-scripts --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --omit=dev --no-fund --no-audit
+            npm install --legacy-peer-deps --include=optional --omit=dev --ignore-scripts --no-fund --no-audit
           fi
       - name: Package Windows 64-bit installer
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' }}
         shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
+          npm install --no-save --legacy-peer-deps --include=optional --ignore-scripts --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
+          node node_modules/electron/install.js
           npm run dist:win64 -- --skip-client --skip-server
           test -s dist-native/Photorium-Setup-win-x64.exe
       - name: Package Windows 32-bit (x86 / ia32) installer
@@ -186,7 +187,8 @@ jobs:
         shell: bash
         run: |
           rm -rf node_modules/@img/sharp-win32-x64 node_modules/@img/sharp-libvips-win32-x64
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
+          npm install --no-save --legacy-peer-deps --include=optional --ignore-scripts --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
+          node node_modules/electron/install.js
           npm run dist:win32 -- --skip-client --skip-server
           test -s dist-native/Photorium-Setup-win-x86.exe
           ls -lh dist-native/
