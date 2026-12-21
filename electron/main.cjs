@@ -789,10 +789,32 @@ try {
             }
           }
 
-          // Fallback direct GitHub check if embedded server is not yet bound (cache-busted + mirrors + classified errors)
+          // Fallback direct check if embedded server is not yet bound (custom feed + cache-busted GitHub + mirrors + repo 404 classification)
+          const rawRepoOverride = String(process.env.PHOTORIUM_GITHUB_REPO || '').trim();
+          const repoSlug = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(rawRepoOverride)
+            ? rawRepoOverride
+            : 'Kirollos000/ShutterGlass-Studio';
+          const fallbackReleaseUrl = `https://github.com/${repoSlug}/releases/latest`;
+          const customFeed = String(explicitFeed || process.env.PHOTORIUM_UPDATE_FEED_URL || '').trim();
+          const isSafeFeedUrl = (raw) => {
+            try {
+              const u = new URL(raw);
+              if (u.protocol === 'https:') {
+                const h = u.hostname.toLowerCase();
+                return h !== '169.254.169.254' && h !== 'metadata.google.internal';
+              }
+              if (u.protocol === 'http:') {
+                const h = u.hostname.toLowerCase();
+                return h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
+              }
+              return false;
+            } catch {
+              return false;
+            }
+          };
           const classifyErr = (err, status) => {
             if (status === 403 || status === 429) return { errorCode: 'rate_limited', errorDetail: `GitHub API rate limit reached (HTTP ${status}).` };
-            if (status === 404) return { errorCode: 'not_found', errorDetail: 'No published release found yet (HTTP 404).' };
+            if (status === 404) return { errorCode: 'not_found', errorDetail: `Release endpoint for ${repoSlug} returned HTTP 404 (repo may be private, renamed, or missing a published release).` };
             if (status && status >= 400) return { errorCode: 'http_error', errorDetail: `Release endpoint returned HTTP ${status}.` };
             const msg = String((err && (err.cause && err.cause.message || err.message)) || err || '');
             const code = String((err && (err.cause && err.cause.code || err.code)) || '').toUpperCase();
@@ -806,19 +828,84 @@ try {
             const t = setTimeout(() => ac.abort(), ms);
             try { return await fetch(url, { ...init, signal: ac.signal }); } finally { clearTimeout(t); }
           };
+          if (customFeed) {
+            if (!isSafeFeedUrl(customFeed)) {
+              return {
+                success: false, ok: false, offlineOrUnavailable: true, repoSlug,
+                errorCode: 'invalid_response',
+                errorDetail: 'Custom update feed URL must use HTTPS (or localhost for testing).',
+                error: 'Custom update feed URL must use HTTPS (or localhost for testing).',
+                checkedAt: new Date().toISOString(), source: 'custom-feed',
+                currentVersion: curVer, latestVersion: curVer, hasUpdate: false, distributionType,
+              };
+            }
+            const cleanFeed = customFeed.replace(/\/+$/, '');
+            const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
+            const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : `?_t=${Date.now()}`);
+            const feedBaseUrl = isDirectJson
+              ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
+              : cleanFeed;
+            try {
+              const fRes = await fetchTimed(manifestUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } });
+              if (fRes.ok) {
+                const remoteMf = await fRes.json();
+                if (remoteMf && remoteMf.files && typeof remoteMf.files === 'object') {
+                  const latestVer = String(remoteMf.version || curVer).replace(/^v/i, '');
+                  const localMf = readLocalDeltaManifestElectron(appRoot, overlayDir);
+                  const changedFiles = [];
+                  let unchangedCount = 0;
+                  let deltaBytes = 0;
+                  let fullBytes = 0;
+                  for (const [rel, meta] of Object.entries(remoteMf.files || {})) {
+                    if (!isSafeDeltaRelPath(rel) || !meta || !meta.sha256) continue;
+                    const sz = Number(meta.size || 0);
+                    fullBytes += sz;
+                    const lm = localMf.files[rel];
+                    if (lm && String(lm.sha256 || '').toLowerCase() === String(meta.sha256).toLowerCase()) unchangedCount++;
+                    else { deltaBytes += sz; changedFiles.push({ path: rel, sha256: String(meta.sha256).toLowerCase(), size: sz, nativeCritical: Boolean(meta.nativeCritical) }); }
+                  }
+                  const savingsPct = fullBytes > 0 ? Math.max(0, Math.min(100, Math.round((1 - deltaBytes / fullBytes) * 1000) / 10)) : 0;
+                  return {
+                    success: true, ok: true, checkedAt: new Date().toISOString(), source: 'custom-feed', repoSlug,
+                    rateLimited: false, offlineOrUnavailable: false, distributionType, overlayActive: Boolean(overlayDir),
+                    currentVersion: curVer, latestVersion: latestVer, hasUpdate: compareSemver(latestVer, curVer) > 0,
+                    deltaSupported: Object.keys(remoteMf.files || {}).length > 0, changedFiles, unchangedCount, removedFiles: [],
+                    deltaBytes, fullBytes, savingsPct, feedBaseUrl,
+                    releaseUrl: feedBaseUrl || fallbackReleaseUrl, releaseNotes: `Photorium v${latestVer} differential update feed`,
+                  };
+                }
+              }
+              const fCls = classifyErr(null, fRes.status);
+              return {
+                success: false, ok: false, offlineOrUnavailable: true, repoSlug, httpStatus: fRes.status,
+                errorCode: fCls.errorCode, errorDetail: fCls.errorDetail, error: fCls.errorDetail,
+                checkedAt: new Date().toISOString(), source: 'custom-feed',
+                currentVersion: curVer, latestVersion: curVer, hasUpdate: false, distributionType,
+              };
+            } catch (e) {
+              const fCls = classifyErr(e);
+              return {
+                success: false, ok: false, offlineOrUnavailable: true, repoSlug,
+                errorCode: fCls.errorCode, errorDetail: fCls.errorDetail, error: fCls.errorDetail,
+                checkedAt: new Date().toISOString(), source: 'custom-feed',
+                currentVersion: curVer, latestVersion: curVer, hasUpdate: false, distributionType,
+              };
+            }
+          }
           const ghHeaders = {
             'User-Agent': 'Photorium-Studio-Desktop/1.86.6',
             Accept: 'application/vnd.github+json',
             'Cache-Control': 'no-cache, no-store',
             Pragma: 'no-cache',
           };
+          if (process.env.GITHUB_TOKEN) ghHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
           let data = null;
           let source = 'github-releases';
           let rateLimited = false;
           let lastCls = { errorCode: 'unknown', errorDetail: '' };
           let lastStatus = null;
           try {
-            const res = await fetchTimed(`https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases/latest?_t=${Date.now()}`, {
+            const res = await fetchTimed(`https://api.github.com/repos/${repoSlug}/releases/latest?_t=${Date.now()}`, {
               cache: 'no-store',
               headers: ghHeaders,
             });
@@ -834,7 +921,7 @@ try {
           }
           if (!data && !rateLimited) {
             try {
-              const listRes = await fetchTimed(`https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases?per_page=10&_t=${Date.now()}`, {
+              const listRes = await fetchTimed(`https://api.github.com/repos/${repoSlug}/releases?per_page=10&_t=${Date.now()}`, {
                 cache: 'no-store',
                 headers: ghHeaders,
               });
@@ -856,7 +943,7 @@ try {
           if (!data) {
             // Zero-rate-limit GitHub HTML redirect probe
             try {
-              const redir = await fetchTimed(`https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest?_t=${Date.now()}`, {
+              const redir = await fetchTimed(`https://github.com/${repoSlug}/releases/latest?_t=${Date.now()}`, {
                 redirect: 'manual',
                 cache: 'no-store',
                 headers: { 'User-Agent': 'Photorium-Studio-Desktop/1.86.6', 'Cache-Control': 'no-cache, no-store' },
@@ -864,31 +951,60 @@ try {
               const loc = redir.headers.get('location') || '';
               const m = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
               if (m && m[1]) {
-                data = { tag_name: `v${m[1]}`, html_url: `https://github.com/Kirollos000/ShutterGlass-Studio/releases/tag/v${m[1]}`, body: '', assets: [] };
+                data = { tag_name: `v${m[1]}`, html_url: `https://github.com/${repoSlug}/releases/tag/v${m[1]}`, body: '', assets: [] };
                 source = 'github-redirect-probe';
               }
             } catch (e) {
               if (!lastCls.errorDetail) lastCls = classifyErr(e);
             }
           }
-          if (!data) {
-            // Raw GitHub & jsDelivr mirror fallbacks
-            for (const [mSrc, verUrl] of [
-              ['github-raw-main', `https://raw.githubusercontent.com/Kirollos000/ShutterGlass-Studio/main/VERSION?_t=${Date.now()}`],
-              ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/Kirollos000/ShutterGlass-Studio@main/VERSION?_t=${Date.now()}`],
-            ]) {
-              try {
-                const vr = await fetchTimed(verUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
-                if (vr.ok) {
-                  const v = (await vr.text()).trim().replace(/^v/i, '');
-                  if (/^\d+\.\d+\.\d+/.test(v)) {
-                    data = { tag_name: `v${v}`, html_url: 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest', body: `Photorium v${v}`, assets: [] };
-                    source = mSrc;
-                    break;
-                  }
+          let defaultBranch = 'main';
+          if (!data && !rateLimited && (lastStatus === 404 || lastCls.errorCode === 'not_found')) {
+            try {
+              const repoRes = await fetchTimed(`https://api.github.com/repos/${repoSlug}?_t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: ghHeaders,
+              }, 5000);
+              if (repoRes.status === 404) {
+                lastStatus = 404;
+                lastCls = {
+                  errorCode: 'repo_inaccessible',
+                  errorDetail: `GitHub repository ${repoSlug} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo (or a public releases-only repo) Public, or configure a custom HTTPS update feed.`,
+                };
+              } else if (repoRes.ok) {
+                const repoJson = await repoRes.json();
+                if (repoJson && typeof repoJson.default_branch === 'string' && repoJson.default_branch.trim()) {
+                  defaultBranch = repoJson.default_branch.trim();
                 }
-              } catch (e) {
-                if (!lastCls.errorDetail) lastCls = classifyErr(e);
+                lastStatus = 404;
+                lastCls = {
+                  errorCode: 'not_found',
+                  errorDetail: `Repository ${repoSlug} is reachable, but has no published (non-draft) release yet (HTTP 404).`,
+                };
+              }
+            } catch {}
+          }
+          if (!data && lastCls.errorCode !== 'repo_inaccessible') {
+            // Raw GitHub & jsDelivr mirror fallbacks
+            const branches = Array.from(new Set([defaultBranch, 'main', 'master']));
+            outer: for (const br of branches) {
+              for (const [mSrc, verUrl] of [
+                ['github-raw-main', `https://raw.githubusercontent.com/${repoSlug}/${br}/VERSION?_t=${Date.now()}`],
+                ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${repoSlug}@${br}/VERSION?_t=${Date.now()}`],
+              ]) {
+                try {
+                  const vr = await fetchTimed(verUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
+                  if (vr.ok) {
+                    const v = (await vr.text()).trim().replace(/^v/i, '');
+                    if (/^\d+\.\d+\.\d+/.test(v)) {
+                      data = { tag_name: `v${v}`, html_url: fallbackReleaseUrl, body: `Photorium v${v}`, assets: [] };
+                      source = mSrc;
+                      break outer;
+                    }
+                  }
+                } catch (e) {
+                  if (!lastCls.errorDetail) lastCls = classifyErr(e);
+                }
               }
             }
           }
@@ -899,13 +1015,13 @@ try {
               ? data.assets.find((a) => String(a.name || '').toLowerCase() === 'delta-manifest.json')
               : null;
             const rawBaseUrl = latestVer
-              ? `https://raw.githubusercontent.com/Kirollos000/ShutterGlass-Studio/v${latestVer}`
-              : 'https://raw.githubusercontent.com/Kirollos000/ShutterGlass-Studio/main';
+              ? `https://raw.githubusercontent.com/${repoSlug}/v${latestVer}`
+              : `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}`;
             const mfCandidates = [
               deltaAsset && deltaAsset.browser_download_url,
-              latestVer ? `https://github.com/Kirollos000/ShutterGlass-Studio/releases/download/v${latestVer}/delta-manifest.json` : '',
+              latestVer ? `https://github.com/${repoSlug}/releases/download/v${latestVer}/delta-manifest.json` : '',
               `${rawBaseUrl}/public/static/data/delta-manifest.json?_t=${Date.now()}`,
-              `https://cdn.jsdelivr.net/gh/Kirollos000/ShutterGlass-Studio@main/public/static/data/delta-manifest.json?_t=${Date.now()}`,
+              `https://cdn.jsdelivr.net/gh/${repoSlug}@${defaultBranch}/public/static/data/delta-manifest.json?_t=${Date.now()}`,
             ].filter(Boolean);
             let diffInfo = { deltaSupported: false, changedFiles: [], unchangedCount: 0, removedFiles: [], deltaBytes: 0, fullBytes: 0, savingsPct: 0, feedBaseUrl: '' };
             for (const mfUrl of mfCandidates) {
@@ -939,7 +1055,7 @@ try {
                     deltaBytes,
                     fullBytes,
                     savingsPct,
-                    feedBaseUrl: mfUrl.includes('cdn.jsdelivr.net') ? 'https://cdn.jsdelivr.net/gh/Kirollos000/ShutterGlass-Studio@main' : rawBaseUrl,
+                    feedBaseUrl: mfUrl.includes('cdn.jsdelivr.net') ? `https://cdn.jsdelivr.net/gh/${repoSlug}@${defaultBranch}` : rawBaseUrl,
                   };
                   break;
                 }
@@ -950,6 +1066,7 @@ try {
               ok: true,
               checkedAt: new Date().toISOString(),
               source,
+              repoSlug,
               rateLimited,
               offlineOrUnavailable: false,
               distributionType,
@@ -958,7 +1075,7 @@ try {
               latestVersion: latestVer || curVer,
               hasUpdate,
               ...diffInfo,
-              releaseUrl: data.html_url || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest',
+              releaseUrl: data.html_url || fallbackReleaseUrl,
               releaseNotes: data.body || '',
             };
           }
@@ -966,6 +1083,7 @@ try {
             success: false,
             ok: false,
             offlineOrUnavailable: true,
+            repoSlug,
             rateLimited,
             httpStatus: lastStatus,
             errorCode: lastCls.errorCode,

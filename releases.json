@@ -1,6 +1,23 @@
 {
-  "currentVersion": "1.86.6",
+  "currentVersion": "1.86.7",
   "releases": [
+    {
+      "version": "1.86.7",
+      "date": "2026-12-21",
+      "title": "v1.86.7 Accurate GitHub Release 404 Diagnostics, Custom Update Feed & Status Sync",
+      "highlights": [
+        "Distinguishes inaccessible/private/renamed GitHub repository HTTP 404 responses from empty release pages across server, desktop Electron, and web/mobile update checks.",
+        "Added inline Copy Error diagnostics and Custom HTTPS Update Feed configuration inside the Software Updates dialog with persistent client storage and SSRF validation.",
+        "Added PHOTORIUM_GITHUB_REPO override support so updates and installers can target a public releases-only repository while keeping source code private."
+      ],
+      "improvements": [
+        "Eliminated the status contradiction where the top banner showed 'Latest Release ready' while Software Updates reported HTTP 404."
+      ],
+      "fixes": [
+        "Fixed /api/updates/check returning ok:true when remote release feeds were unreachable or returned HTTP 404.",
+        "Fixed [hidden] CSS display override on the custom update feed configuration row."
+      ]
+    },
     {
       "version": "1.86.6",
       "date": "2026-12-21",

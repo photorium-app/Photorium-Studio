@@ -1084,13 +1084,55 @@
   // Track currently active version loaded in this session
   let activeAppVersion = sessionStorage.getItem('sg_active_version') || localStorage.getItem('sg_app_version') || '';
 
+  const UPDATE_FEED_STORAGE_KEY = 'sg_update_feed_url';
+  function getSavedFeedUrl() {
+    try {
+      const v = String(localStorage.getItem(UPDATE_FEED_STORAGE_KEY) || '').trim();
+      return v;
+    } catch (_) {
+      return '';
+    }
+  }
+  function isSafeClientFeedUrl(raw) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'https:') return true;
+      if (u.protocol === 'http:') {
+        const h = u.hostname.toLowerCase();
+        return h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+  function setSavedFeedUrl(url) {
+    const clean = String(url || '').trim();
+    if (!clean) {
+      try { localStorage.removeItem(UPDATE_FEED_STORAGE_KEY); } catch (_) {}
+      return { ok: true, feedUrl: '' };
+    }
+    if (!isSafeClientFeedUrl(clean)) {
+      return { ok: false, error: 'Custom update feed URL must start with https:// (or localhost for testing).' };
+    }
+    try { localStorage.setItem(UPDATE_FEED_STORAGE_KEY, clean); } catch (_) {}
+    return { ok: true, feedUrl: clean };
+  }
+
   function sgFormatUpdateError(c, curVer) {
     const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const repo = (c && c.repoSlug) || 'Kirollos000/ShutterGlass-Studio';
     if (c && (c.offline || c.errorCode === 'offline')) {
       return `Offline (v${ver}) — no internet connection or host unreachable.`;
     }
     if (c && (c.rateLimited || c.errorCode === 'rate_limited')) {
       return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Try Refresh Status in a minute.`;
+    }
+    if (c && c.errorCode === 'repo_inaccessible') {
+      return `GitHub repo ${repo} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed. (v${ver})`;
+    }
+    if (c && c.errorCode === 'not_found') {
+      return `Release endpoint for ${repo} returned HTTP 404 (no published release found, or repo is private). (v${ver})`;
     }
     if (c && c.errorCode === 'timeout') {
       return `Connection timed out checking releases (v${ver}). Click Refresh Status to retry.`;
@@ -1111,11 +1153,15 @@
     try { return await fetch(url, { ...opts, signal: ac.signal }); } finally { clearTimeout(timer); }
   }
 
-  async function queryRemoteVersion(forceFresh = false) {
+  async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
     const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
-    const qs = (forceFresh ? 'force=1&' : '') + '_t=' + Date.now();
+    const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
+    const params = new URLSearchParams();
+    if (effFeed) params.set('feed', effFeed);
+    if (forceFresh) params.set('force', '1');
+    params.set('_t', String(Date.now()));
     try {
-      const res = await fetchUpdateWithTimeout('/api/updates/check?' + qs, {
+      const res = await fetchUpdateWithTimeout('/api/updates/check?' + params.toString(), {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' }
       }, 15000);
@@ -1127,7 +1173,60 @@
       }
     } catch (_) {}
 
+    // Direct custom feed check when backend endpoint is not present (e.g. static/mobile build)
+    if (effFeed && isSafeClientFeedUrl(effFeed)) {
+      const cleanFeed = effFeed.replace(/\/+$/, '');
+      const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
+      const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : `?_t=${Date.now()}`);
+      try {
+        const fr = await fetchUpdateWithTimeout(manifestUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 8000);
+        if (fr.ok) {
+          const mf = await fr.json();
+          const ver = String((mf && mf.version) || '').replace(/^v/i, '');
+          if (ver) {
+            return {
+              ok: true,
+              currentVersion: curFallback,
+              latestVersion: ver,
+              hasUpdate: compareSemver(ver, curFallback) > 0,
+              releaseNotes: `Photorium v${ver} differential update feed`,
+              releaseUrl: cleanFeed,
+              feedBaseUrl: isDirectJson ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '') : cleanFeed,
+              source: 'custom-feed',
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        }
+        return {
+          ok: false,
+          currentVersion: curFallback,
+          latestVersion: curFallback,
+          hasUpdate: false,
+          offlineOrUnavailable: true,
+          httpStatus: fr.status,
+          errorCode: fr.status === 404 ? 'not_found' : 'http_error',
+          errorDetail: `Custom update feed returned HTTP ${fr.status}.`,
+          source: 'custom-feed',
+          checkedAt: new Date().toISOString(),
+        };
+      } catch (e) {
+        return {
+          ok: false,
+          currentVersion: curFallback,
+          latestVersion: curFallback,
+          hasUpdate: false,
+          offlineOrUnavailable: true,
+          errorCode: e && e.name === 'AbortError' ? 'timeout' : 'offline',
+          errorDetail: (e && e.message) ? String(e.message).slice(0, 120) : 'Custom update feed unreachable.',
+          source: 'custom-feed',
+          checkedAt: new Date().toISOString(),
+        };
+      }
+    }
+
     // Direct GitHub Releases check + jsDelivr mirror fallback (no local version masking)
+    const repoSlug = 'Kirollos000/ShutterGlass-Studio';
     const ghHeaders = { 'Cache-Control': 'no-cache, no-store', 'Accept': 'application/vnd.github+json' };
     let rateLimited = false;
     let errorCode = 'offline';
@@ -1135,6 +1234,7 @@
     let httpStatus = null;
     const noteErr = (err, status) => {
       if (status === 403 || status === 429) { rateLimited = true; errorCode = 'rate_limited'; httpStatus = status; errorDetail = `GitHub API rate limit reached (HTTP ${status}).`; return; }
+      if (status === 404) { errorCode = 'not_found'; httpStatus = 404; errorDetail = `Release endpoint for ${repoSlug} returned HTTP 404 (repo may be private, renamed, or missing a published release).`; return; }
       if (status && status >= 400) { errorCode = 'http_error'; httpStatus = status; errorDetail = `Release endpoint returned HTTP ${status}.`; return; }
       if (err && err.name === 'AbortError') { errorCode = 'timeout'; errorDetail = 'Connection timed out while checking GitHub Releases.'; return; }
       const m = String((err && err.message) || '');
@@ -1206,27 +1306,47 @@
       } catch (e) { noteErr(e); }
     }
 
-    // Mirror fallback: jsDelivr CDN (independent of api.github.com rate limit)
-    try {
-      const res = await fetchUpdateWithTimeout('https://cdn.jsdelivr.net/gh/Kirollos000/ShutterGlass-Studio@main/VERSION?_t=' + Date.now(), {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache, no-store' }
-      }, 6000);
-      if (res.ok) {
-        const v = (await res.text()).trim().replace(/^v/i, '');
-        if (/^\d+\.\d+\.\d+/.test(v)) {
-          return {
-            currentVersion: curFallback,
-            latestVersion: v,
-            hasUpdate: compareSemver(v, curFallback) > 0,
-            releaseUrl: 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest',
-            source: 'jsdelivr-mirror',
-            checkedAt: new Date().toISOString(),
-            offlineOrUnavailable: false,
-          };
+    // Distinguish private/renamed/deleted repo HTTP 404 vs public repo without published release
+    if (!rateLimited && httpStatus === 404) {
+      try {
+        const rr = await fetchUpdateWithTimeout(`https://api.github.com/repos/${repoSlug}?_t=` + Date.now(), {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 5000);
+        if (rr.status === 404) {
+          errorCode = 'repo_inaccessible';
+          errorDetail = `GitHub repository ${repoSlug} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed.`;
+        } else if (rr.ok) {
+          errorCode = 'not_found';
+          errorDetail = `Repository ${repoSlug} is reachable, but has no published (non-draft) release yet (HTTP 404).`;
         }
-      }
-    } catch (e) { if (!errorDetail) noteErr(e); }
+      } catch (_) {}
+    }
+
+    // Mirror fallback: jsDelivr CDN (independent of api.github.com rate limit)
+    if (errorCode !== 'repo_inaccessible') {
+      try {
+        const res = await fetchUpdateWithTimeout(`https://cdn.jsdelivr.net/gh/${repoSlug}@main/VERSION?_t=` + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' }
+        }, 6000);
+        if (res.ok) {
+          const v = (await res.text()).trim().replace(/^v/i, '');
+          if (/^\d+\.\d+\.\d+/.test(v)) {
+            return {
+              currentVersion: curFallback,
+              latestVersion: v,
+              hasUpdate: compareSemver(v, curFallback) > 0,
+              releaseUrl: `https://github.com/${repoSlug}/releases/latest`,
+              repoSlug,
+              source: 'jsdelivr-mirror',
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        }
+      } catch (e) { if (!errorDetail) noteErr(e); }
+    }
 
     return {
       ok: false,
@@ -1234,6 +1354,7 @@
       latestVersion: curFallback,
       hasUpdate: false,
       offlineOrUnavailable: true,
+      repoSlug,
       rateLimited,
       errorCode,
       errorDetail: errorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
@@ -1246,7 +1367,8 @@
   async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
     const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
     const doForce = Boolean(forceFresh || isManual);
-    if (!navigator.onLine && !feedUrl) {
+    const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
+    if (!navigator.onLine && !effFeed) {
       const offRes = {
         ok: false,
         offline: true,
@@ -1267,14 +1389,14 @@
     try {
       let checkData = null;
       if (window.__PHOTORIUM_DESKTOP__ && typeof window.__PHOTORIUM_DESKTOP__.checkForUpdates === 'function') {
-        const opts = feedUrl ? { feedUrl, force: doForce } : { force: doForce };
+        const opts = effFeed ? { feedUrl: effFeed, force: doForce } : { force: doForce };
         const desktopRes = await window.__PHOTORIUM_DESKTOP__.checkForUpdates(opts);
         if (desktopRes && (desktopRes.success || desktopRes.ok || desktopRes.latestVersion || desktopRes.offlineOrUnavailable)) {
           checkData = desktopRes;
         }
       }
       if (!checkData) {
-        checkData = await queryRemoteVersion(doForce);
+        checkData = await queryRemoteVersion(doForce, effFeed);
       }
       if (!checkData || checkData.offlineOrUnavailable || !checkData.latestVersion) {
         const errRes = {
@@ -1531,6 +1653,8 @@
     checkQuiet: (feedUrl = '', forceFresh = false) => checkForUpdates(false, feedUrl, forceFresh),
     apply: () => performAppUpdate(),
     getStatus: () => window.__SG_LAST_UPDATE_CHECK__ || null,
+    getFeedUrl: () => getSavedFeedUrl(),
+    setFeedUrl: (url) => setSavedFeedUrl(url),
     setProgress: setProgressUI,
   };
   window.simulateUpdateAvailable = (testVer = '1.86.6') => {

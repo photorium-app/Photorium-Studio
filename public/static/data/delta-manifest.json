@@ -1,19 +1,17 @@
 {
   "schema": 1,
   "app": "Photorium Studio",
-  "version": "1.86.6",
-  "title": "v1.86.6 Reliable 300+ Batch Import, Delete Dialog, Context Menu & Troubleshooting Help",
+  "version": "1.86.7",
+  "title": "v1.86.7 Accurate GitHub Release 404 Diagnostics, Custom Update Feed & Status Sync",
   "releaseNotes": [
-    "Eliminated silent partial batch imports with serialized SQLite writes, per-row duplicate/constraint isolation, monotonic refresh ordering, and exact Imported / Skipped / Failed accounting with a filterable Retry Failed drawer.",
-    "Added a visible Delete action, Delete/Backspace confirmation dialog (Library only, Move to Recycle Bin/Trash on desktop, or Delete permanently), and full viewport-clamped right-click context menu with 500ms touch long-press for Android.",
-    "Added Library essentials (Ctrl/Cmd+A, Esc, Enter to Develop, Space quick preview, Arrow grid navigation, Show All / Clear Filters, Rename, Info/EXIF modal, and Undo/Redo disabled state feedback).",
-    "Launched a global non-blocking Error Notification system with Error Codes, origin classification, Copy Error Details, and direct deep-links to the expanded Landing Page Troubleshooting & Common Issues guide.",
-    "Added native Electron IPC helpers for Reveal in File Explorer/Finder and Move to Trash/Recycle Bin across Windows, macOS, and Linux.",
-    "Added batch delete, rename, and EXIF info endpoints on the server with clean SQLite cleanup of virtual copies, metadata, and collection links."
+    "Distinguishes inaccessible/private/renamed GitHub repository HTTP 404 responses from empty release pages across server, desktop Electron, and web/mobile update checks.",
+    "Added inline Copy Error diagnostics and Custom HTTPS Update Feed configuration inside the Software Updates dialog with persistent client storage and SSRF validation.",
+    "Added PHOTORIUM_GITHUB_REPO override support so updates and installers can target a public releases-only repository while keeping source code private.",
+    "Eliminated the status contradiction where the top banner showed 'Latest Release ready' while Software Updates reported HTTP 404."
   ],
-  "generatedAt": "2026-12-21T11:13:58.370Z",
-  "fileCount": 228,
-  "totalBytes": 32545540,
+  "generatedAt": "2026-12-21T15:30:10.291Z",
+  "fileCount": 229,
+  "totalBytes": 32590507,
   "preservedUserPaths": [
     "library/",
     "library/library.db",
@@ -22,13 +20,13 @@
   ],
   "files": {
     "VERSION": {
-      "sha256": "9dabf1235661bdc54ec54db5e11c069051a51a7771edc59db1bd201a5f19280d",
+      "sha256": "6d1e06c1cc1ab33d77b2bebe60382054e64ab2f6214381ebcbbc65f039ef2fa8",
       "size": 7,
       "nativeCritical": false
     },
     "dist-server/server.cjs": {
-      "sha256": "1d3339a73dda3f3b927b7cb37f3e6e8bd6b8bd041e470cf0b367aaab5f8e1d20",
-      "size": 4837658,
+      "sha256": "5a3c28448c27dac0de8d14d624929cecb9bd1e8ea424c3b81022244f4f7ac4d3",
+      "size": 4840495,
       "nativeCritical": false
     },
     "dist/apple-touch-icon.png": {
@@ -122,8 +120,8 @@
       "nativeCritical": false
     },
     "dist/index.html": {
-      "sha256": "dcbdabdf3d53f8d8f43ea64b8b6243d799ea24afb8d2b83381730f757bad2389",
-      "size": 195037,
+      "sha256": "73d17351cc1cc1387172ddf908a8c772174d41526bd2e1122a338190c903aa2b",
+      "size": 200826,
       "nativeCritical": false
     },
     "dist/landing.html": {
@@ -287,13 +285,13 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "79d68a2f49358d67b1b8ac59cfbf0365161859c1fbddce5770c350a1ed2e7c32",
-      "size": 22942,
+      "sha256": "859d420667a6b1a46a1d20fc8e9d82d603748d44db904cd113f0ab0bd0c6e7ce",
+      "size": 23126,
       "nativeCritical": false
     },
     "dist/static/data/releases.json": {
-      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
-      "size": 51162,
+      "sha256": "2b2ee86924c5f7d92306de15f7c817dec277f8c0d5cda2b5494e2ffbae2ed578",
+      "size": 51604,
       "nativeCritical": false
     },
     "dist/static/js/01-layers.js": {
@@ -302,8 +300,8 @@
       "nativeCritical": false
     },
     "dist/static/js/02-masks.js": {
-      "sha256": "78dfc7aa1884ca1fcc799f5178bd959342e367f3d86d2da0bdda4dec131495c6",
-      "size": 58254,
+      "sha256": "f8cb7e1ecac0ef4001fa23dd793ec93a52f3401962c96984f8153f0c970b1dd5",
+      "size": 58300,
       "nativeCritical": false
     },
     "dist/static/js/03-autoedit-pure.js": {
@@ -312,8 +310,8 @@
       "nativeCritical": false
     },
     "dist/static/js/04-library.js": {
-      "sha256": "8357e9a029108eb85343dca2caccebf475bc5502d5436aad09a183b77b6c879e",
-      "size": 73543,
+      "sha256": "aa356c5904b893cdc0d8217384a5e70d9cb6e50aa1b9d0db98dd0b0ff5de5afb",
+      "size": 73587,
       "nativeCritical": false
     },
     "dist/static/js/05-ai-batch.js": {
@@ -382,8 +380,8 @@
       "nativeCritical": false
     },
     "dist/static/js/18-indexeddb-offline.js": {
-      "sha256": "703caff54c359fa7d03c788df5a61f0968226a160039807f2aec0ec7cfde51bf",
-      "size": 60277,
+      "sha256": "43ad95da89c1d58ad5a75ee264f7746fa6d668c6dbe2531c27a927453a4939dd",
+      "size": 65744,
       "nativeCritical": false
     },
     "dist/static/js/19-voice-navigation.js": {
@@ -556,6 +554,11 @@
       "size": 15976,
       "nativeCritical": false
     },
+    "dist/static/js/53-drag-drop.js": {
+      "sha256": "928686cf939593154932f580b8538e5e411b873369ce28c40b6186345364aaaa",
+      "size": 15533,
+      "nativeCritical": false
+    },
     "dist/static/js/worker-compute.js": {
       "sha256": "7d4024c90ccb4916da125633d2d3e908edc635bd7de101e2186b56609ba11c36",
       "size": 7442,
@@ -592,8 +595,8 @@
       "nativeCritical": false
     },
     "electron/main.cjs": {
-      "sha256": "96e6a0c09d1ec87c8a75e983eb6af2ed225ec8fe30fe16209153a24f8c0f86c1",
-      "size": 53969,
+      "sha256": "7415caf2cfe11fe1406f3881f64ea88a386ad99e2540a4ac4c352fb1e7bd0a55",
+      "size": 60881,
       "nativeCritical": true
     },
     "electron/preload.cjs": {
@@ -612,7 +615,7 @@
       "nativeCritical": false
     },
     "package.json": {
-      "sha256": "3d2ca76a859d78e9d139a21a61138add1fe06b1bee8dee4774be07161926b922",
+      "sha256": "b2071b7fef0e26ddced050d193b5463a5fd8a2e327b4e3a69403d7418a47d0b8",
       "size": 2422,
       "nativeCritical": false
     },
@@ -852,8 +855,8 @@
       "nativeCritical": false
     },
     "public/static/data/releases.json": {
-      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
-      "size": 51162,
+      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
+      "size": 52285,
       "nativeCritical": false
     },
     "public/static/js/01-layers.js": {
@@ -942,8 +945,8 @@
       "nativeCritical": false
     },
     "public/static/js/18-indexeddb-offline.js": {
-      "sha256": "703caff54c359fa7d03c788df5a61f0968226a160039807f2aec0ec7cfde51bf",
-      "size": 60277,
+      "sha256": "43ad95da89c1d58ad5a75ee264f7746fa6d668c6dbe2531c27a927453a4939dd",
+      "size": 65744,
       "nativeCritical": false
     },
     "public/static/js/19-voice-navigation.js": {
@@ -1157,8 +1160,8 @@
       "nativeCritical": false
     },
     "releases.json": {
-      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
-      "size": 51162,
+      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
+      "size": 52285,
       "nativeCritical": false
     }
   }
