@@ -1382,7 +1382,14 @@
       window.__SG_LAST_UPDATE_CHECK__ = offRes;
       window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: offRes } }));
       if (isManual && window.sgNotifyError) {
-        window.sgNotifyError({ code: 'ERR_NETWORK_OFFLINE', severity: 'warn', title: 'Update check skipped (offline)', message: 'No internet connection detected. Offline studio tools continue working normally.' });
+        window.sgNotifyError({
+          code: 'ERR_NETWORK_OFFLINE',
+          severity: 'warn',
+          title: 'Update check skipped (offline)',
+          message: 'No internet connection detected. Offline studio tools continue working normally.',
+          retryLabel: 'Retry Check',
+          onRetry: () => checkForUpdates({ manual: true, force: true }),
+        });
       }
       return offRes;
     }

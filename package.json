@@ -1,7 +1,7 @@
 {
   "name": "shutterglass-studio",
   "private": true,
-  "version": "1.86.6",
+  "version": "1.86.8",
   "description": "Photorium Studio — Non-destructive GPU RAW & AI Photo Darkroom",
   "author": {
     "name": "Photorium Studio",

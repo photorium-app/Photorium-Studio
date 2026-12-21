@@ -19,6 +19,7 @@ import {
   sourceId,
   type PhotoRow,
 } from './db.js';
+import { isSqliteBusyOrLockError, withSqliteBusyRetry } from './sqliteAdapter.js';
 import {
   RAW_EXTS,
   DEFAULT_MAX,
@@ -504,6 +505,9 @@ self.addEventListener('fetch', (event) => {
       workers
     );
     if (batchRes.newIds.length || batchRes.ids.length) autoBackup(300).catch(() => {});
+    const failedPaths = batchRes.errorItems
+      .map((ei) => (typeof ei.index === 'number' && discovered[ei.index] ? discovered[ei.index].absPath : ''))
+      .filter(Boolean);
     res.json({
       ids: batchRes.ids,
       new: batchRes.newIds,
@@ -515,6 +519,7 @@ self.addEventListener('fetch', (event) => {
       totalReceived: batchRes.totalReceived,
       errors: batchRes.errors,
       errorItems: batchRes.errorItems,
+      failedPaths,
       processed: discovered.length,
       workers,
       estimatedSeconds,
@@ -616,83 +621,115 @@ self.addEventListener('fetch', (event) => {
     });
   });
 
+  const sendCatalogError = (res: Response, route: string, err: any) => {
+    const busy = isSqliteBusyOrLockError(err);
+    const code = busy ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL';
+    const message = String(err?.message || err || 'Catalog query failed');
+    const line = `[${new Date().toISOString()}] CRASH: [${route}] ${code}: ${err?.stack || message}\n`;
+    try {
+      const crashPath = process.env.PHOTORIUM_CRASH_LOG_PATH;
+      if (crashPath) fs.appendFileSync(crashPath, line, 'utf8');
+      process.stderr.write(line);
+    } catch {}
+    res.status(busy ? 503 : 500).json({ ok: false, code, error: message, route });
+  };
+
   app.get('/photos', (req: Request, res: Response) => {
-    const q = req.query;
-    const f = String(q.f || '');
-    const needMeta = f === 'soft' || f === 'bursts' || f === 'top';
-    let meta: Record<number, any> | undefined;
-    if (needMeta) {
-      const masterRows = db.prepare('SELECT id, master, sharp, taken, camera FROM photos WHERE master IS NULL').all() as PhotoRow[];
-      meta = libraryMeta(masterRows);
-    }
+    try {
+      const q = req.query;
+      const f = String(q.f || '');
+      const needMeta = f === 'soft' || f === 'bursts' || f === 'top';
+      const result = withSqliteBusyRetry(() => {
+        let meta: Record<number, any> | undefined;
+        if (needMeta) {
+          const masterRows = db.prepare('SELECT id, master, sharp, taken, camera FROM photos WHERE master IS NULL').all() as PhotoRow[];
+          meta = libraryMeta(masterRows);
+        }
+        return queryIndexedCatalog(
+          db,
+          {
+            rating: Number(q.rating || 0),
+            flag: String(q.flag || ''),
+            coll: String(q.coll || ''),
+            q: String(q.q || ''),
+            sort: String(q.sort || 'id'),
+            f,
+            cam: String(q.cam || ''),
+            lens: String(q.lens || ''),
+            isoBand: String(q.isoBand || ''),
+            rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
+            limit: q.limit !== undefined ? Number(q.limit) : undefined,
+            offset: q.offset !== undefined ? Number(q.offset) : undefined,
+          },
+          meta
+        );
+      });
 
-    const result = queryIndexedCatalog(
-      db,
-      {
-        rating: Number(q.rating || 0),
-        flag: String(q.flag || ''),
-        coll: String(q.coll || ''),
-        q: String(q.q || ''),
-        sort: String(q.sort || 'id'),
-        f,
-        cam: String(q.cam || ''),
-        lens: String(q.lens || ''),
-        isoBand: String(q.isoBand || ''),
-        rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
-        limit: q.limit !== undefined ? Number(q.limit) : undefined,
-        offset: q.offset !== undefined ? Number(q.offset) : undefined,
-      },
-      meta
-    );
-
-    if (!needMeta && result.items.length > 0 && result.items.length <= 2000) {
-      const sharps = result.items.map((x) => x.sharp).filter((v): v is number => typeof v === 'number' && v > 0).sort((a, b) => a - b);
-      const med = sharps.length >= 3 ? sharps[Math.floor(sharps.length / 2)] : 0;
-      if (med > 0) {
-        for (const it of result.items) {
-          if (it.sharp && it.sharp < 0.55 * med) it.soft = true;
+      if (!needMeta && result.items.length > 0 && result.items.length <= 2000) {
+        const sharps = result.items.map((x) => x.sharp).filter((v): v is number => typeof v === 'number' && v > 0).sort((a, b) => a - b);
+        const med = sharps.length >= 3 ? sharps[Math.floor(sharps.length / 2)] : 0;
+        if (med > 0) {
+          for (const it of result.items) {
+            if (it.sharp && it.sharp < 0.55 * med) it.soft = true;
+          }
         }
       }
-    }
 
-    res.set('X-Catalog-Query-Ms', String(result.queryMs));
-    res.set('X-Catalog-Total', String(result.total));
-    res.json(result.items);
+      res.set('X-Catalog-Query-Ms', String(result.queryMs));
+      res.set('X-Catalog-Total', String(result.total));
+      res.json(result.items);
+    } catch (err: any) {
+      sendCatalogError(res, 'GET /photos', err);
+    }
   });
 
   app.get('/api/catalog/page', (req: Request, res: Response) => {
-    const q = req.query;
-    const limit = Math.min(1000, Math.max(10, Number(q.limit || 250)));
-    const offset = Math.max(0, Number(q.offset || 0));
-    const result = queryIndexedCatalog(db, {
-      rating: Number(q.rating || 0),
-      flag: String(q.flag || ''),
-      coll: String(q.coll || ''),
-      q: String(q.q || ''),
-      sort: String(q.sort || 'id'),
-      cam: String(q.cam || ''),
-      lens: String(q.lens || ''),
-      isoBand: String(q.isoBand || ''),
-      rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
-      limit,
-      offset,
-    });
-    res.json(result);
+    try {
+      const q = req.query;
+      const limit = Math.min(1000, Math.max(10, Number(q.limit || 250)));
+      const offset = Math.max(0, Number(q.offset || 0));
+      const result = withSqliteBusyRetry(() =>
+        queryIndexedCatalog(db, {
+          rating: Number(q.rating || 0),
+          flag: String(q.flag || ''),
+          coll: String(q.coll || ''),
+          q: String(q.q || ''),
+          sort: String(q.sort || 'id'),
+          cam: String(q.cam || ''),
+          lens: String(q.lens || ''),
+          isoBand: String(q.isoBand || ''),
+          rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
+          limit,
+          offset,
+        })
+      );
+      res.json(result);
+    } catch (err: any) {
+      sendCatalogError(res, 'GET /api/catalog/page', err);
+    }
   });
 
   app.get('/api/catalog/facets', (_req: Request, res: Response) => {
-    res.json(getIndexedCatalogFacets(db));
+    try {
+      res.json(withSqliteBusyRetry(() => getIndexedCatalogFacets(db)));
+    } catch (err: any) {
+      sendCatalogError(res, 'GET /api/catalog/facets', err);
+    }
   });
 
   app.get('/facets', (_req: Request, res: Response) => {
-    const facets = getIndexedCatalogFacets(db);
-    res.json({
-      cameras: facets.cameras.map((c) => c.value),
-      lenses: facets.lenses.map((l) => l.value),
-      totalCount: facets.totalCount,
-      rawCount: facets.rawCount,
-      queryMs: facets.queryMs,
-    });
+    try {
+      const facets = withSqliteBusyRetry(() => getIndexedCatalogFacets(db));
+      res.json({
+        cameras: facets.cameras.map((c) => c.value),
+        lenses: facets.lenses.map((l) => l.value),
+        totalCount: facets.totalCount,
+        rawCount: facets.rawCount,
+        queryMs: facets.queryMs,
+      });
+    } catch (err: any) {
+      sendCatalogError(res, 'GET /facets', err);
+    }
   });
 
   app.patch('/photos/:id', (req: Request, res: Response) => {
@@ -947,10 +984,16 @@ self.addEventListener('fetch', (event) => {
 
   // Collections
   app.get('/collections', (_req: Request, res: Response) => {
-    const rows = db
-      .prepare('SELECT c.id, c.name, COUNT(p.photo_id) AS n FROM collections c LEFT JOIN cp p ON p.collection_id = c.id GROUP BY c.id ORDER BY LOWER(c.name)')
-      .all();
-    res.json(rows);
+    try {
+      const rows = withSqliteBusyRetry(() =>
+        db
+          .prepare('SELECT c.id, c.name, COUNT(p.photo_id) AS n FROM collections c LEFT JOIN cp p ON p.collection_id = c.id GROUP BY c.id ORDER BY LOWER(c.name)')
+          .all()
+      );
+      res.json(rows);
+    } catch (err: any) {
+      sendCatalogError(res, 'GET /collections', err);
+    }
   });
 
   app.post('/collections', (req: Request, res: Response) => {

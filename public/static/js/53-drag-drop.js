@@ -169,6 +169,7 @@
             code: 'ERR_IMPORT_DECODE_FAILED',
             title: `Could not import preset "${file.name}"`,
             message: String(err && err.message || err),
+            onRetry: () => importDroppedPresets([file]),
           });
         }
       }
@@ -256,7 +257,15 @@
       } else if (typeof runBatchFileImport === 'function') {
         await runBatchFileImport(photoFiles);
       } else if (window.sgNotifyError) {
-        window.sgNotifyError({ code: 'ERR_APP_INTERNAL', message: 'Batch importer is not ready yet. Please try again.' });
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          message: 'Batch importer is not ready yet. Please try again.',
+          onRetry: () => {
+            if (typeof window.runBatchFileImport === 'function') return window.runBatchFileImport(photoFiles);
+            if (typeof runBatchFileImport === 'function') return runBatchFileImport(photoFiles);
+            return false;
+          },
+        });
       }
     }
   });
@@ -286,7 +295,12 @@
       }
     } catch (err) {
       if (window.sgNotifyError) {
-        window.sgNotifyError({ code: 'ERR_APP_INTERNAL', title: 'Could not add to collection', message: String(err && err.message || err) });
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          title: 'Could not add to collection',
+          message: String(err && err.message || err),
+          onRetry: () => addIdsToCollection(collId, collName, ids),
+        });
       }
     }
   }

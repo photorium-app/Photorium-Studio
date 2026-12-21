@@ -1,6 +1,24 @@
 {
-  "currentVersion": "1.86.7",
+  "currentVersion": "1.86.8",
   "releases": [
+    {
+      "version": "1.86.8",
+      "date": "2026-12-21",
+      "title": "v1.86.8 Universal Retry Buttons, SQLite Stability & CR3 Batch Import",
+      "highlights": [
+        "Added a working Retry button to every retryable error toast notification with live Retrying... feedback and a Retry All bar when multiple failures occur.",
+        "Added per-file Retry buttons inside the Import Summary drawer and full Retry Failed support for both file imports and native Desktop folder imports via exact failedPaths.",
+        "Wired Retry actions across Library catalog loads, Delete/Trash, Rename, Photo Info, drag-and-drop presets/collections, and update checks."
+      ],
+      "improvements": [
+        "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
+        "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
+      ],
+      "fixes": [
+        "Fixed WASM SQLite transaction depth and savepoint rollback leaks that broke subsequent CR3 batch imports and /photos queries.",
+        "Added bounded statement caching, safe finalization before atomic VACUUM INTO backups, and auto-backup suppression during active imports."
+      ]
+    },
     {
       "version": "1.86.7",
       "date": "2026-12-21",

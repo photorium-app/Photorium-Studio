@@ -1,5 +1,13 @@
 # Changelog — Photorium
 
+## Part 45 — v1.86.8 Universal Retry Actions, SQLite Stability & CR3 Batch Import Release
+- **Universal Retry Buttons (`public/static/js/52-error-notifier.js`, `04-library.js`, `02-masks.js`, `53-drag-drop.js`, `18-indexeddb-offline.js`)**:
+  - Added a working **Retry** button on every error notification toast with async retrying feedback, auto-dismiss on success, and a **Retry All** action bar when multiple retryable errors are active.
+  - Added per-file **Retry** buttons inside the Import Summary drawer plus full **Retry Failed (N)** support for both file-picker/drag-and-drop imports and native Desktop folder imports (`failedPaths` returned by `/import/paths`).
+  - Wired real retry handlers across Library catalog refreshes, Delete/Trash actions, Rename, Photo Info, drag-to-collection, dropped presets, and update checks.
+- **SQLite WASM Transaction, Backup & CR3 Batch Hardening (`server/sqliteAdapter.ts`, `server/db.ts`, `server/imageOps.ts`, `server/photos.ts`, `server.ts`)**:
+  - Fixed transaction depth and savepoint rollback leaks, added bounded LRU statement caching with finalization before atomic backups, suppressed background auto-backups during active imports, and added busy retries plus structured JSON error responses across catalog routes.
+
 ## Part 44 — v1.86.2 Beginner Mode Stability, Runtime Simulator & Tool Guard Release
 - **ResizeObserver Loop Elimination (`public/static/js/01-layers.js`, `17-responsive-shell.js`, `16-onboarding-academy.js`)**:
   - Scheduled `#top` and responsive dock `ResizeObserver` CSS updates in `requestAnimationFrame` with height-change guards and deferred `setUiMode` layout refreshes so switching to `Mode: Beginner` produces zero `ResizeObserver loop completed with undelivered notifications.` errors.

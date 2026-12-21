@@ -1,17 +1,18 @@
 {
   "schema": 1,
   "app": "Photorium Studio",
-  "version": "1.86.7",
-  "title": "v1.86.7 Accurate GitHub Release 404 Diagnostics, Custom Update Feed & Status Sync",
+  "version": "1.86.8",
+  "title": "v1.86.8 Universal Retry Buttons, SQLite Stability & CR3 Batch Import",
   "releaseNotes": [
-    "Distinguishes inaccessible/private/renamed GitHub repository HTTP 404 responses from empty release pages across server, desktop Electron, and web/mobile update checks.",
-    "Added inline Copy Error diagnostics and Custom HTTPS Update Feed configuration inside the Software Updates dialog with persistent client storage and SSRF validation.",
-    "Added PHOTORIUM_GITHUB_REPO override support so updates and installers can target a public releases-only repository while keeping source code private.",
-    "Eliminated the status contradiction where the top banner showed 'Latest Release ready' while Software Updates reported HTTP 404."
+    "Added a working Retry button to every retryable error toast notification with live Retrying... feedback and a Retry All bar when multiple failures occur.",
+    "Added per-file Retry buttons inside the Import Summary drawer and full Retry Failed support for both file imports and native Desktop folder imports via exact failedPaths.",
+    "Wired Retry actions across Library catalog loads, Delete/Trash, Rename, Photo Info, drag-and-drop presets/collections, and update checks.",
+    "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
+    "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
   ],
-  "generatedAt": "2026-12-21T15:30:10.291Z",
+  "generatedAt": "2026-12-21T16:29:35.358Z",
   "fileCount": 229,
-  "totalBytes": 32590507,
+  "totalBytes": 32641051,
   "preservedUserPaths": [
     "library/",
     "library/library.db",
@@ -20,13 +21,13 @@
   ],
   "files": {
     "VERSION": {
-      "sha256": "6d1e06c1cc1ab33d77b2bebe60382054e64ab2f6214381ebcbbc65f039ef2fa8",
+      "sha256": "624933efd328bbac7957fa51025cdbb433809ad39df8fab8d74f284c2a5ebba9",
       "size": 7,
       "nativeCritical": false
     },
     "dist-server/server.cjs": {
-      "sha256": "5a3c28448c27dac0de8d14d624929cecb9bd1e8ea424c3b81022244f4f7ac4d3",
-      "size": 4840495,
+      "sha256": "3247babf98e4334c52a263cb30d5feaef612084f6ed77bc79100b4d541503747",
+      "size": 4850239,
       "nativeCritical": false
     },
     "dist/apple-touch-icon.png": {
@@ -285,13 +286,13 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "859d420667a6b1a46a1d20fc8e9d82d603748d44db904cd113f0ab0bd0c6e7ce",
-      "size": 23126,
+      "sha256": "e970f15192b810e76de09ae1a27fdbe4b43dd72a8436a935c6d17637b9998566",
+      "size": 43778,
       "nativeCritical": false
     },
     "dist/static/data/releases.json": {
-      "sha256": "2b2ee86924c5f7d92306de15f7c817dec277f8c0d5cda2b5494e2ffbae2ed578",
-      "size": 51604,
+      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
+      "size": 52285,
       "nativeCritical": false
     },
     "dist/static/js/01-layers.js": {
@@ -300,8 +301,8 @@
       "nativeCritical": false
     },
     "dist/static/js/02-masks.js": {
-      "sha256": "f8cb7e1ecac0ef4001fa23dd793ec93a52f3401962c96984f8153f0c970b1dd5",
-      "size": 58300,
+      "sha256": "fbd4dcecd7e7d8407b5d66b648f9f277cb9682b6d3ca39982e406f248cfb76e4",
+      "size": 58462,
       "nativeCritical": false
     },
     "dist/static/js/03-autoedit-pure.js": {
@@ -310,8 +311,8 @@
       "nativeCritical": false
     },
     "dist/static/js/04-library.js": {
-      "sha256": "aa356c5904b893cdc0d8217384a5e70d9cb6e50aa1b9d0db98dd0b0ff5de5afb",
-      "size": 73587,
+      "sha256": "8c05e5579a30299f71e6321f280a1df16bd5d63f630c07a63c6f56578402779e",
+      "size": 75459,
       "nativeCritical": false
     },
     "dist/static/js/05-ai-batch.js": {
@@ -550,8 +551,8 @@
       "nativeCritical": false
     },
     "dist/static/js/52-error-notifier.js": {
-      "sha256": "87802c79b512f1fc9c4d36a2553fbd9eb70c8cd79d8a32e93765f1651166b40f",
-      "size": 15976,
+      "sha256": "34790d47e3a59e2288ae4763c72ebda70f499223816663ae30ad4fda4b351453",
+      "size": 17376,
       "nativeCritical": false
     },
     "dist/static/js/53-drag-drop.js": {
@@ -615,7 +616,7 @@
       "nativeCritical": false
     },
     "package.json": {
-      "sha256": "b2071b7fef0e26ddced050d193b5463a5fd8a2e327b4e3a69403d7418a47d0b8",
+      "sha256": "e787189851bbb39386dc94ad55b307b1981bd9b47533a45b218141a793c346cb",
       "size": 2422,
       "nativeCritical": false
     },
@@ -855,8 +856,8 @@
       "nativeCritical": false
     },
     "public/static/data/releases.json": {
-      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
-      "size": 52285,
+      "sha256": "f21bf0efdc3d04ec129deb6d846429fab83ed162b0f82cb4e293f07029ac82c9",
+      "size": 53603,
       "nativeCritical": false
     },
     "public/static/js/01-layers.js": {
@@ -865,8 +866,8 @@
       "nativeCritical": false
     },
     "public/static/js/02-masks.js": {
-      "sha256": "f8cb7e1ecac0ef4001fa23dd793ec93a52f3401962c96984f8153f0c970b1dd5",
-      "size": 58300,
+      "sha256": "179783f832c851c96ce0355526922748151bf0ef552f76fcf74ef17f9b0ada4c",
+      "size": 61099,
       "nativeCritical": false
     },
     "public/static/js/03-autoedit-pure.js": {
@@ -875,8 +876,8 @@
       "nativeCritical": false
     },
     "public/static/js/04-library.js": {
-      "sha256": "aa356c5904b893cdc0d8217384a5e70d9cb6e50aa1b9d0db98dd0b0ff5de5afb",
-      "size": 73587,
+      "sha256": "7454f840b03c9b1d49c28d73ebdec35dc4656e6b02ed994a9cd890aef439eb21",
+      "size": 75725,
       "nativeCritical": false
     },
     "public/static/js/05-ai-batch.js": {
@@ -945,8 +946,8 @@
       "nativeCritical": false
     },
     "public/static/js/18-indexeddb-offline.js": {
-      "sha256": "43ad95da89c1d58ad5a75ee264f7746fa6d668c6dbe2531c27a927453a4939dd",
-      "size": 65744,
+      "sha256": "95c07c7b19c426da4f37eb1b55aaa546ecab2850a7d9d2f77aef9e1e99a324a8",
+      "size": 65903,
       "nativeCritical": false
     },
     "public/static/js/19-voice-navigation.js": {
@@ -1115,13 +1116,13 @@
       "nativeCritical": false
     },
     "public/static/js/52-error-notifier.js": {
-      "sha256": "87802c79b512f1fc9c4d36a2553fbd9eb70c8cd79d8a32e93765f1651166b40f",
-      "size": 15976,
+      "sha256": "a04c8f6f66287fa899fe49e5d895fd23d326ee3d88feed8ba5a68acf714eebfb",
+      "size": 23810,
       "nativeCritical": false
     },
     "public/static/js/53-drag-drop.js": {
-      "sha256": "928686cf939593154932f580b8538e5e411b873369ce28c40b6186345364aaaa",
-      "size": 15533,
+      "sha256": "eb620145bdcda4b74bfcfbbb92cc583afd894b87c3090e4517fbf579b53a0d4b",
+      "size": 16000,
       "nativeCritical": false
     },
     "public/static/js/worker-compute.js": {
@@ -1160,8 +1161,8 @@
       "nativeCritical": false
     },
     "releases.json": {
-      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
-      "size": 52285,
+      "sha256": "f21bf0efdc3d04ec129deb6d846429fab83ed162b0f82cb4e293f07029ac82c9",
+      "size": 53603,
       "nativeCritical": false
     }
   }

@@ -246,26 +246,52 @@ const IMP_OK_RE=/\.(jpe?g|png|webp|gif|bmp|tiff?|avif|heic|heif|cr2|cr3|nef|arw|
 const IMP_FMT_BYTES=b=>{if(!b)return '0 B';if(b<1024*1024)return (b/1024).toFixed(0)+' KB';if(b<1024*1024*1024)return (b/(1024*1024)).toFixed(1)+' MB';return (b/(1024*1024*1024)).toFixed(2)+' GB'};
 const IMP_ESC=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 window.__SG_FAILED_IMPORTS__=[];
+window.__SG_LAST_IMPORT_SUMMARY__=null;
 function openImportSummaryDrawer(summary){
- const s=summary||{importedCount:0,skippedDuplicates:0,failedCount:0,total:0,errorItems:[],retryFiles:[]};
+ const s=summary||{importedCount:0,skippedDuplicates:0,failedCount:0,total:0,errorItems:[],retryFiles:[],retryPaths:[]};
+ window.__SG_LAST_IMPORT_SUMMARY__=s;
  let dlg=document.getElementById('sg-imp-fail-dlg');
  if(!dlg){
   dlg=document.createElement('dialog');dlg.id='sg-imp-fail-dlg';
   document.body.appendChild(dlg);
  }
  const solBase=typeof window.sgGetTroubleshootUrl==='function'?window.sgGetTroubleshootUrl:'';
+ const retryFiles=Array.isArray(s.retryFiles)?s.retryFiles:[];
+ const retryPaths=Array.isArray(s.retryPaths)?s.retryPaths:[];
+ const fileForItem=(it,idx)=>{
+  if(retryFiles[idx])return retryFiles[idx];
+  return retryFiles.find(x=>x&&x.name===it.filename)||null;
+ };
+ const pathForItem=(it,idx)=>{
+  if(retryPaths[idx])return retryPaths[idx];
+  const fn=String(it.filename||'').toLowerCase();
+  return fn?retryPaths.find(p=>String(p||'').toLowerCase().endsWith(fn))||'':'';
+ };
  const renderList=(filterText='')=>{
   const q=filterText.trim().toLowerCase();
-  const rows=(s.errorItems||[]).filter(it=>!q||String(it.filename||'').toLowerCase().includes(q)||String(it.code||'').toLowerCase().includes(q)||String(it.reason||'').toLowerCase().includes(q));
+  const indexed=(s.errorItems||[]).map((it,idx)=>({it,idx}));
+  const rows=indexed.filter(({it})=>!q||String(it.filename||'').toLowerCase().includes(q)||String(it.code||'').toLowerCase().includes(q)||String(it.reason||'').toLowerCase().includes(q));
   const box=dlg.querySelector('#sg-if-list');if(!box)return;
-  if(!rows.length){box.innerHTML='<div style="padding:14px;text-align:center;color:#94a3b8;font-size:12px">'+(s.errorItems.length?'No matching failed files.':'No failures recorded.')+'</div>';return}
-  box.innerHTML=rows.map(it=>{
+  if(!rows.length){box.innerHTML='<div style="padding:14px;text-align:center;color:#94a3b8;font-size:12px">'+(indexed.length?'No matching failed files.':'No failures recorded.')+'</div>';return}
+  box.innerHTML=rows.map(({it,idx})=>{
    const code=it.code||'ERR_IMPORT_DECODE_FAILED';
    const url=solBase?solBase(code):('/landing.html#troubleshoot-'+code);
-   return `<div class="sg-if-row"><div><div class="sg-if-fn">${IMP_ESC(it.filename)}</div><div class="sg-if-rs">${IMP_ESC(it.reason||'Import failed')}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="sg-if-code">${IMP_ESC(code)}</span><a href="${IMP_ESC(url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#7dd3fc;text-decoration:underline">Solutions &rarr;</a></div></div>`;
+   const hasRowRetry=Boolean(fileForItem(it,idx)||pathForItem(it,idx));
+   return `<div class="sg-if-row"><div><div class="sg-if-fn">${IMP_ESC(it.filename)}</div><div class="sg-if-rs">${IMP_ESC(it.reason||'Import failed')}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="sg-if-code">${IMP_ESC(code)}</span><div style="display:flex;gap:6px;align-items:center">${hasRowRetry?`<button type="button" class="sg-if-row-retry" data-idx="${idx}" style="padding:2px 8px;font-size:11px;border-radius:6px;background:rgba(61,214,255,.22);border:1px solid rgba(61,214,255,.5);color:#fff;font-weight:700;cursor:pointer">Retry</button>`:''}<a href="${IMP_ESC(url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#7dd3fc;text-decoration:underline">Solutions &rarr;</a></div></div></div>`;
   }).join('');
+  box.querySelectorAll('.sg-if-row-retry').forEach(btn=>{
+   btn.onclick=()=>{
+    const idx=Number(btn.dataset.idx);
+    const it=(s.errorItems||[])[idx];
+    const fObj=it?fileForItem(it,idx):null;
+    const pStr=it?pathForItem(it,idx):'';
+    if(fObj){dlg.close();runBatchFileImport([fObj],{isRetry:true})}
+    else if(pStr&&typeof window.runDesktopFolderImport==='function'){dlg.close();window.runDesktopFolderImport([pStr],{isRetry:true})}
+   };
+  });
  };
- const canRetry=Array.isArray(s.retryFiles)&&s.retryFiles.length>0;
+ const totalRetryable=retryFiles.length||retryPaths.length;
+ const canRetry=totalRetryable>0;
  dlg.innerHTML=`
   <div class="sg-if-head">
    <h3 style="margin:0;font-size:15px">Import Summary (${s.failedCount?s.failedCount+' Failed':'Complete'})</h3>
@@ -281,7 +307,7 @@ function openImportSummaryDrawer(summary){
   <div class="sg-if-list" id="sg-if-list"></div>
   <div class="sg-if-acts">
    <button type="button" id="sg-if-copy">Copy Error Report</button>
-   ${canRetry?`<button type="button" id="sg-if-retry" style="background:rgba(61,214,255,.22);border-color:rgba(61,214,255,.5);color:#fff;font-weight:700">Retry Failed (${s.retryFiles.length})</button>`:''}
+   ${canRetry?`<button type="button" id="sg-if-retry" style="background:rgba(61,214,255,.22);border-color:rgba(61,214,255,.5);color:#fff;font-weight:700">Retry Failed (${totalRetryable})</button>`:''}
    <button type="button" id="sg-if-close">Close</button>
   </div>
  `;
@@ -298,9 +324,9 @@ function openImportSummaryDrawer(summary){
  const retryBtn=dlg.querySelector('#sg-if-retry');
  if(retryBtn){
   retryBtn.onclick=()=>{
-   const retryList=[...s.retryFiles];
    dlg.close();
-   runBatchFileImport(retryList,{isRetry:true});
+   if(retryFiles.length)runBatchFileImport([...retryFiles],{isRetry:true});
+   else if(retryPaths.length&&typeof window.runDesktopFolderImport==='function')window.runDesktopFolderImport([...retryPaths],{isRetry:true});
   };
  }
  try{if(!dlg.open)dlg.showModal()}catch(_){dlg.setAttribute('open','')}
@@ -312,7 +338,7 @@ async function runBatchFileImport(rawFileList,opts={}){
  const files=allInput.filter(x=>IMP_OK_RE.test(x.name||'')||(x.type&&x.type.startsWith('image/')));
  if(!files.length){
   st.textContent='No supported image or RAW files found in selection.';
-  if(window.sgNotifyError)window.sgNotifyError({code:'ERR_UNSUPPORTED_RAW',title:'No supported photos found',message:'Selected files did not match supported JPEG, PNG, WebP, TIFF, HEIC, or RAW extensions.'});
+  if(window.sgNotifyError)window.sgNotifyError({code:'ERR_UNSUPPORTED_RAW',title:'No supported photos found',message:'Selected files did not match supported JPEG, PNG, WebP, TIFF, HEIC, or RAW extensions.',retryLabel:'Pick Photos',onRetry:()=>{if(typeof f!=='undefined'&&f&&f.click)f.click()}});
   return;
  }
  const rawCount=files.filter(x=>IMP_RAW_RE.test(x.name||'')).length;
@@ -361,7 +387,7 @@ async function runBatchFileImport(rawFileList,opts={}){
   all.errorItems.push({filename:uf.name||'unknown',code:'ERR_UNSUPPORTED_RAW',reason:'File extension or MIME type is not supported.',retryable:false});
  }
  const tStart=Date.now();
- let doneCount=0,doneBytes=0,chunkCursor=0,lastRefreshAt=0,lastFile='';
+ let doneCount=0,doneBytes=0,chunkCursor=0,lastRefreshAt=0,lastFile='',liveRefreshInFlight=false;
  try{
   const runWorker=async()=>{
    while(!stop){
@@ -424,7 +450,10 @@ async function runBatchFileImport(rawFileList,opts={}){
     const meta=`${liveOk} new · ${liveDup} dup · ${liveBad} failed · ${rate.toFixed(1)}/s · ${mbps.toFixed(1)} MB/s · ETA ${IMP_FMT_TIME(eta)}${paused?' · Paused':''}`;
     IMPUI.set(`Processing ${doneCount} / ${files.length}`,lastFile,doneCount/files.length,meta);
     st.textContent=`Importing ${doneCount}/${files.length} (${meta}): ${lastFile}`;
-    if(all.new.length&&Date.now()-lastRefreshAt>1800){lastRefreshAt=Date.now();refresh().catch(()=>{})}
+    if(all.new.length&&!liveRefreshInFlight&&Date.now()-lastRefreshAt>3500){
+     lastRefreshAt=Date.now();liveRefreshInFlight=true;
+     Promise.resolve(refresh({silent:true})).catch(()=>{}).finally(()=>{liveRefreshInFlight=false});
+    }
    }
   };
   await Promise.all(Array.from({length:Math.min(workers,chunks.length)},()=>runWorker()));
@@ -455,12 +484,15 @@ async function runBatchFileImport(rawFileList,opts={}){
    openImportSummaryDrawer(summaryObj);
    if(window.sgNotifyError){
     const primaryCode=all.errorItems[0]?.code||'ERR_IMPORT_PARTIAL';
+    const retryBatch=[...all.retryFiles];
     window.sgNotifyError({
      code:failedCount===allInput.length?primaryCode:'ERR_IMPORT_PARTIAL',
      severity:importedCount>0?'warn':'error',
      title:importedCount>0?`Partial import: ${failedCount} of ${allInput.length} failed`:`Import failed (${failedCount} file${failedCount===1?'':'s'})`,
      message:`Imported ${importedCount} new, skipped ${skippedDuplicates} duplicates, failed ${failedCount}. First error: ${all.errorItems[0]?.filename}: ${all.errorItems[0]?.reason}`,
      details:all.errorItems.slice(0,25),
+     retryLabel:retryBatch.length?`Retry Failed (${retryBatch.length})`:'View / Retry',
+     onRetry:()=>retryBatch.length?runBatchFileImport(retryBatch,{isRetry:true}):openImportSummaryDrawer(summaryObj),
     });
    }
   }else if((importedCount||skippedDuplicates)&&!dm){
@@ -470,10 +502,58 @@ async function runBatchFileImport(rawFileList,opts={}){
   IMPUI.hide();
   const em=location.protocol=='file:'?'Run server first (do not open index.html directly).':'Import error: '+err.message;
   st.textContent=em;
-  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em});
+  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,onRetry:()=>runBatchFileImport(allInput,{isRetry:true})});
  }
 }
 window.runBatchFileImport=runBatchFileImport;
+async function runDesktopFolderImport(targetPaths,opts={}){
+ try{
+  const paths=(Array.isArray(targetPaths)?targetPaths:[]).filter(Boolean);
+  if(!paths.length)return false;
+  const estRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,dryRun:true})});
+  const est=await estRes.json().catch(()=>({}));
+  if(!estRes.ok||!est.count){st.textContent=est.error||'No supported photos found in selected folder.';return false}
+  IMPUI.show();IMPUI.cancel.disabled=true;IMPUI.pause.hidden=true;
+  IMPUI.set(`${opts.isRetry?'Retrying':'Importing'} ${est.count} photos from folder...`,`${est.rawCount} RAW, ${est.jpegCount} image · ${IMP_FMT_BYTES(est.totalBytes)}`,0.12,`Est. ${IMP_FMT_TIME(est.estimatedSeconds)} · ${est.workers||2} parallel workers (zero-copy)`);
+  const t0=Date.now();
+  const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
+  const impRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,keywords:kwVal})});
+  const j=await impRes.json().catch(()=>({}));
+  if(!impRes.ok)throw new Error(j.error||('HTTP '+impRes.status));
+  await importDefaults(j.new||[]);
+  await refresh();if(typeof loadFacets==='function')loadFacets();
+  const importedCount=typeof j.importedCount==='number'?j.importedCount:(j.new||[]).length;
+  const skippedDuplicates=typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0);
+  const errorItems=Array.isArray(j.errorItems)?j.errorItems:(j.errors||[]).map(m=>({filename:String(m).split(':')[0]||'file',code:'ERR_IMPORT_DECODE_FAILED',reason:String(m),retryable:false}));
+  const failedPaths=Array.isArray(j.failedPaths)&&j.failedPaths.length?j.failedPaths:(errorItems.length?paths:[]);
+  const failedCount=errorItems.length;
+  const elapsed=((Date.now()-t0)/1000).toFixed(1);
+  const selList=(j.new&&j.new.length)?j.new:(j.ids||[]);
+  if(selList.length){selSet=new Set(selList);selId=selList[0];mark();renderTh(true)}
+  const msg=`Imported ${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
+  const summaryObj={importedCount,skippedDuplicates,failedCount,total:j.processed||est.count,errorItems,retryFiles:[],retryPaths:failedPaths};
+  IMPUI.done(msg,`Completed in ${elapsed}s`,{hasErrors:failedCount>0,onViewErrors:()=>openImportSummaryDrawer(summaryObj)});
+  st.textContent=`${msg} in ${elapsed}s.`;
+  if(failedCount>0){
+   openImportSummaryDrawer(summaryObj);
+   if(window.sgNotifyError)window.sgNotifyError({
+    code:importedCount>0?'ERR_IMPORT_PARTIAL':(errorItems[0]?.code||'ERR_IMPORT_DECODE_FAILED'),
+    severity:importedCount>0?'warn':'error',
+    message:`${msg}. First error: ${errorItems[0]?.filename}: ${errorItems[0]?.reason}`,
+    retryLabel:failedPaths.length?`Retry Failed (${failedPaths.length})`:'Retry',
+    onRetry:()=>runDesktopFolderImport(failedPaths,{isRetry:true}),
+   });
+  }
+  return failedCount===0;
+ }catch(err){
+  IMPUI.hide();
+  const em='Folder import failed: '+(err&&err.message||err);
+  st.textContent=em;
+  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,onRetry:()=>runDesktopFolderImport(targetPaths,{isRetry:true})});
+  return false;
+ }
+}
+window.runDesktopFolderImport=runDesktopFolderImport;
 f.onchange=async()=>{if(!f.files.length)return;const list=[...f.files];f.value='';await runBatchFileImport(list)};
 (()=>{
  const dirBtn=document.getElementById('fdir-btn');
@@ -481,44 +561,10 @@ f.onchange=async()=>{if(!f.files.length)return;const list=[...f.files];f.value='
  if(dirInp)dirInp.onchange=async()=>{if(!dirInp.files.length)return;const list=[...dirInp.files];dirInp.value='';await runBatchFileImport(list)};
  if(dirBtn)dirBtn.onclick=async()=>{
   if(window.__PHOTORIUM_DESKTOP__&&typeof window.__PHOTORIUM_DESKTOP__.selectImportFolder==='function'){
-   try{
-    const pick=await window.__PHOTORIUM_DESKTOP__.selectImportFolder();
-    if(!pick||pick.canceled||!Array.isArray(pick.paths)||!pick.paths.length)return;
-    const estRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:pick.paths,dryRun:true})});
-    const est=await estRes.json().catch(()=>({}));
-    if(!estRes.ok||!est.count){st.textContent=est.error||'No supported photos found in selected folder.';return}
-    IMPUI.show();IMPUI.cancel.disabled=true;IMPUI.pause.hidden=true;
-    IMPUI.set(`Importing ${est.count} photos from folder...`,`${est.rawCount} RAW, ${est.jpegCount} image · ${IMP_FMT_BYTES(est.totalBytes)}`,0.12,`Est. ${IMP_FMT_TIME(est.estimatedSeconds)} · ${est.workers||2} parallel workers (zero-copy)`);
-    const t0=Date.now();
-    const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
-    const impRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:pick.paths,keywords:kwVal})});
-    const j=await impRes.json().catch(()=>({}));
-    if(!impRes.ok)throw new Error(j.error||('HTTP '+impRes.status));
-    await importDefaults(j.new||[]);
-    await refresh();if(typeof loadFacets==='function')loadFacets();
-    const importedCount=typeof j.importedCount==='number'?j.importedCount:(j.new||[]).length;
-    const skippedDuplicates=typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0);
-    const errorItems=Array.isArray(j.errorItems)?j.errorItems:(j.errors||[]).map(m=>({filename:String(m).split(':')[0]||'file',code:'ERR_IMPORT_DECODE_FAILED',reason:String(m),retryable:false}));
-    const failedCount=errorItems.length;
-    const elapsed=((Date.now()-t0)/1000).toFixed(1);
-    const selList=(j.new&&j.new.length)?j.new:(j.ids||[]);
-    if(selList.length){selSet=new Set(selList);selId=selList[0];mark();renderTh(true)}
-    const msg=`Imported ${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
-    const summaryObj={importedCount,skippedDuplicates,failedCount,total:j.processed||est.count,errorItems,retryFiles:[]};
-    IMPUI.done(msg,`Completed in ${elapsed}s`,{hasErrors:failedCount>0,onViewErrors:()=>openImportSummaryDrawer(summaryObj)});
-    st.textContent=`${msg} in ${elapsed}s.`;
-    if(failedCount>0){
-     openImportSummaryDrawer(summaryObj);
-     if(window.sgNotifyError)window.sgNotifyError({code:importedCount>0?'ERR_IMPORT_PARTIAL':(errorItems[0]?.code||'ERR_IMPORT_DECODE_FAILED'),severity:importedCount>0?'warn':'error',message:`${msg}. First error: ${errorItems[0]?.filename}: ${errorItems[0]?.reason}`});
-    }
-    return;
-   }catch(err){
-    IMPUI.hide();
-    const em='Folder import failed: '+(err&&err.message||err);
-    st.textContent=em;
-    if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em});
-    return;
-   }
+   const pick=await window.__PHOTORIUM_DESKTOP__.selectImportFolder();
+   if(!pick||pick.canceled||!Array.isArray(pick.paths)||!pick.paths.length)return;
+   await runDesktopFolderImport(pick.paths);
+   return;
   }
   if(dirInp)dirInp.click();
  };

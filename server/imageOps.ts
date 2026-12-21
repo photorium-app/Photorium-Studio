@@ -2,7 +2,8 @@ import sharp, { type Metadata } from './sharpCompat.js';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
-import { db, libPath } from './db.js';
+import { db, enterDbWriteActivity, libPath } from './db.js';
+import { isSqliteBusyOrLockError } from './sqliteAdapter.js';
 import { decodeUncompressedDngToSrgbRgb } from './rawDngEngine.js';
 
 export const RAW_EXTS = new Set(['cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2', 'pef', 'srw']);
@@ -495,21 +496,22 @@ async function withImportDbLock<T>(fn: () => T): Promise<T> {
   const prev = importDbMutex;
   importDbMutex = new Promise<void>((resolve) => { release = resolve; });
   await prev;
+  const releaseWriteActivity = enterDbWriteActivity();
   try {
     let lastErr: any;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
       try {
         return fn();
       } catch (err: any) {
         lastErr = err;
-        const msg = String(err?.message || '').toLowerCase();
-        const isBusy = err?.code === 'SQLITE_BUSY' || err?.code === 'SQLITE_LOCKED' || /sqlite_busy|database is locked/.test(msg);
-        if (!isBusy || attempt === 4) throw err;
-        await new Promise((r) => setTimeout(r, 40 * (attempt + 1)));
+        const isBusy = isSqliteBusyOrLockError(err);
+        if (!isBusy || attempt === 7) throw err;
+        await new Promise((r) => setTimeout(r, 35 * (attempt + 1)));
       }
     }
     throw lastErr;
   } finally {
+    releaseWriteActivity();
     release();
   }
 }
@@ -559,14 +561,16 @@ export async function addPhotosBatchToLibrary(
   }
 
   // Process in safe memory chunks so 300+ RAW files never stay resident simultaneously
-  const CHUNK = process.arch === 'ia32' ? 8 : 24;
-  const stmtFindSha = db.prepare('SELECT id FROM photos WHERE sha = ?');
-  const stmtInsert = db.prepare('INSERT INTO photos(sha, filename, ext, keywords) VALUES(?, ?, ?, ?)');
+  const CHUNK = process.arch === 'ia32' ? 4 : 24;
+  const releaseBatchActivity = enterDbWriteActivity();
+  const stmtFindSha = db.prepare('SELECT id FROM photos WHERE sha = ?') as any;
+  const stmtInsert = db.prepare('INSERT INTO photos(sha, filename, ext, keywords) VALUES(?, ?, ?, ?)') as any;
   const stmtUpdateMeta = db.prepare(
     'UPDATE photos SET taken=?, camera=?, lens=?, focal=?, fnum=?, shutter=?, iso=?, sharp=? WHERE id=?'
-  );
-  const stmtDelete = db.prepare('DELETE FROM photos WHERE id = ?');
+  ) as any;
+  const stmtDelete = db.prepare('DELETE FROM photos WHERE id = ?') as any;
 
+  try {
   for (let offset = 0; offset < items.length; offset += CHUNK) {
     const slice = items.slice(offset, offset + CHUNK);
     const buffers: Array<{ buf?: Buffer; sha?: string; err?: string; errCode?: string; retryable?: boolean }> = new Array(slice.length);
@@ -761,6 +765,12 @@ export async function addPhotosBatchToLibrary(
       });
       txCommit.immediate();
     });
+  }
+  } finally {
+    for (const s of [stmtFindSha, stmtInsert, stmtUpdateMeta, stmtDelete]) {
+      try { if (typeof s?.finalize === 'function') s.finalize(); } catch {}
+    }
+    releaseBatchActivity();
   }
 
   return {

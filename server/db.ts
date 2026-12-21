@@ -522,32 +522,69 @@ export function listBackups(): BackupEntry[] {
   return out;
 }
 
+let _backupInProgress = false;
+let _lastBackupFailAt = 0;
+let _activeWriteOps = 0;
+
+export function enterDbWriteActivity(): () => void {
+  _activeWriteOps += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    _activeWriteOps = Math.max(0, _activeWriteOps - 1);
+  };
+}
+
+export function isDbWriteActivityActive(): boolean {
+  return _activeWriteOps > 0 || Boolean((db as any).inTransaction);
+}
+
 export async function makeBackup(): Promise<string> {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const name = `library-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.db`;
-  const dst = path.join(LIB_ROOT, 'backups', name);
-  await db.backup(dst);
-  const all = listBackups();
-  for (const old of all.slice(14)) {
-    try {
-      fs.unlinkSync(path.join(LIB_ROOT, 'backups', old.name));
-    } catch {
-      // ignore
-    }
+  if (_backupInProgress) {
+    throw new Error('Backup already in progress');
   }
-  return name;
+  _backupInProgress = true;
+  try {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const name = `library-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.db`;
+    const dst = path.join(LIB_ROOT, 'backups', name);
+    await db.backup(dst);
+    _lastBackupFailAt = 0;
+    const all = listBackups();
+    for (const old of all.slice(14)) {
+      try {
+        fs.unlinkSync(path.join(LIB_ROOT, 'backups', old.name));
+      } catch {
+        // ignore
+      }
+    }
+    return name;
+  } catch (err: any) {
+    _lastBackupFailAt = Date.now();
+    logDbStep(`makeBackup() failed: ${err?.message || err}`);
+    throw err;
+  } finally {
+    _backupInProgress = false;
+  }
 }
 
 export async function autoBackup(minAgeSec = 0): Promise<void> {
-  const b = listBackups();
-  if (!b.length) {
-    await makeBackup();
-    return;
-  }
-  const ageSec = (Date.now() - new Date(b[0].when).getTime()) / 1000;
-  if (ageSec > minAgeSec) {
-    await makeBackup();
+  if (_backupInProgress || isDbWriteActivityActive()) return;
+  if (_lastBackupFailAt > 0 && Date.now() - _lastBackupFailAt < 120_000) return;
+  try {
+    const b = listBackups();
+    if (!b.length) {
+      await makeBackup();
+      return;
+    }
+    const ageSec = (Date.now() - new Date(b[0].when).getTime()) / 1000;
+    if (ageSec > minAgeSec) {
+      await makeBackup();
+    }
+  } catch {
+    // Cooldown already set inside makeBackup(); never propagate background backup errors
   }
 }
 

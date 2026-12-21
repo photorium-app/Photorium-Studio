@@ -119,16 +119,60 @@ function thReveal(id){const i=PH.findIndex(p=>p.id==id);if(i<0)return;
 th.addEventListener('scroll',()=>{if(!TH.full&&!TH.raf)TH.raf=requestAnimationFrame(()=>{TH.raf=0;renderTh()})},{passive:true});
 addEventListener('resize',()=>{if(!TH.full)renderTh(true)});
 let _refreshSeq=0;
-async function refresh(){
+let _refreshHadSuccess=false;
+async function refresh(opts){
+ const isSilent=Boolean(opts&&opts.silent);
+ const isRetry=Boolean(opts&&opts._retry);
  const mySeq=++_refreshSeq;
- const r=await fetch('/photos?rating='+fr.value+'&flag='+ff.value+'&q='+encodeURIComponent(fq.value)+'&coll='+fc.value+'&sort='+so.value+'&f='+fx2.value+'&cam='+encodeURIComponent(fcam.value));
- if(mySeq!==_refreshSeq)return;
- if(!r.ok){
-  if(window.sgNotifyError)window.sgNotifyError({code:r.status===423?'ERR_DB_LOCKED':'ERR_APP_INTERNAL',title:'Could not load Library catalog',message:'Server returned HTTP '+r.status+' while querying /photos.'});
-  PH=[];renderTh(true);return;
+ let r;
+ try{
+  r=await fetch('/photos?rating='+fr.value+'&flag='+ff.value+'&q='+encodeURIComponent(fq.value)+'&coll='+fc.value+'&sort='+so.value+'&f='+fx2.value+'&cam='+encodeURIComponent(fcam.value));
+ }catch(netErr){
+  if(mySeq!==_refreshSeq)return false;
+  if(!isRetry&&!isSilent){
+   await new Promise(res=>setTimeout(res,700));
+   if(mySeq!==_refreshSeq)return false;
+   return refresh({...opts,_retry:true});
+  }
+  if(!isSilent&&window.sgNotifyError){
+   window.sgNotifyError({code:'ERR_NETWORK_OFFLINE',title:'Could not load Library catalog',message:'Network error while querying /photos: '+(netErr&&netErr.message||netErr),source:'GET /photos',onRetry:()=>refresh()});
+  }
+  // Never wipe already-loaded photos on transient error
+  if(!_refreshHadSuccess)renderTh(true);
+  return false;
  }
- const data=await r.json();
- if(mySeq!==_refreshSeq)return;
+ if(mySeq!==_refreshSeq)return false;
+ if(!r.ok){
+  let serverErr=null;
+  try{serverErr=await r.json()}catch(_){}
+  if(mySeq!==_refreshSeq)return false;
+  if(!isRetry&&(r.status===423||r.status===503||r.status>=500)){
+   await new Promise(res=>setTimeout(res,750));
+   if(mySeq!==_refreshSeq)return false;
+   return refresh({...opts,_retry:true});
+  }
+  const errCode=(serverErr&&serverErr.code)||(r.status===423||r.status===503?'ERR_DB_LOCKED':'ERR_APP_INTERNAL');
+  const errMsg=(serverErr&&serverErr.error)?String(serverErr.error):('Server returned HTTP '+r.status+' while querying /photos.');
+  if(!isSilent&&window.sgNotifyError){
+   window.sgNotifyError({code:errCode,title:'Could not load Library catalog',message:errMsg,source:'GET /photos (HTTP '+r.status+')',technical:serverErr?JSON.stringify(serverErr):'',onRetry:()=>refresh()});
+  }
+  // Preserve last known good PH list instead of falsely showing "Your Photorium Library is Empty"
+  if(typeof st!=='undefined'&&st)st.textContent='Catalog temporarily unavailable ('+errCode+'). Keeping last loaded view.';
+  if(!_refreshHadSuccess&&!PH.length)renderTh(true);
+  return false;
+ }
+ let data;
+ try{
+  data=await r.json();
+ }catch(parseErr){
+  if(mySeq!==_refreshSeq)return false;
+  if(!isSilent&&window.sgNotifyError){
+   window.sgNotifyError({code:'ERR_APP_INTERNAL',title:'Could not load Library catalog',message:'Invalid catalog response from /photos.',source:'GET /photos',onRetry:()=>refresh()});
+  }
+  return false;
+ }
+ if(mySeq!==_refreshSeq)return false;
+ _refreshHadSuccess=true;
  let nextPh=Array.isArray(data)?data:[];
  if(typeof window.__sgFilterRefreshPH==='function')nextPh=window.__sgFilterRefreshPH(nextPh);
  PH=nextPh;
@@ -137,6 +181,7 @@ async function refresh(){
  for(const sid of [...selSet]){if(!liveIds.has(sid))selSet.delete(sid)}
  if(selId&&!liveIds.has(selId))selId=PH.length?PH[0].id:null;
  renderTh(true);
+ return true;
 }
 function refreshCls(){const byId=new Map(PH.map(x=>[x.id,x]));document.querySelectorAll('#th img').forEach(i=>{const p=byId.get(+i.dataset.id);i.classList.remove('rj','pk');if(p&&cls(p))i.classList.add(cls(p))})}
 function pick(id,ev){const isCompactMob=window.matchMedia&&window.matchMedia('(max-width: 1024px)').matches;
@@ -228,14 +273,14 @@ loadColls();
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!j.ok){
    const em=(j.fileErrors&&j.fileErrors.join('; '))||j.error||('HTTP '+r.status);
-   if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_DELETE_FAILED',message:em});
+   if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_DELETE_FAILED',message:em,onRetry:()=>executeDelete(ids,mode)});
    st.textContent='Delete issue: '+em;
   }
   if(mode==='trash'&&Array.isArray(j.filePathsForTrash)&&j.filePathsForTrash.length){
    if(window.__PHOTORIUM_DESKTOP__&&typeof window.__PHOTORIUM_DESKTOP__.trashFiles==='function'){
     const tr=await window.__PHOTORIUM_DESKTOP__.trashFiles(j.filePathsForTrash);
     if(!tr||!tr.ok){
-     if(window.sgNotifyError)window.sgNotifyError({code:'ERR_DELETE_FAILED',title:'Could not move all files to Trash',message:'Removed from library, but some files could not be moved to Recycle Bin/Trash.'});
+     if(window.sgNotifyError)window.sgNotifyError({code:'ERR_DELETE_FAILED',title:'Could not move all files to Trash',message:'Removed from library, but some files could not be moved to Recycle Bin/Trash.',onRetry:()=>window.__PHOTORIUM_DESKTOP__.trashFiles(j.filePathsForTrash).then(r2=>Boolean(r2&&r2.ok))});
     }
    }
   }
@@ -302,7 +347,7 @@ loadColls();
    const name=(inp.value||'').trim();if(!name)return;
    const r=await fetch('/photos/'+id+'/rename',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:name})});
    const j=await r.json().catch(()=>({}));
-   if(!r.ok||!j.ok){if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_APP_INTERNAL',message:j.error||'Rename failed'});return}
+   if(!r.ok||!j.ok){if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_APP_INTERNAL',message:j.error||'Rename failed',onRetry:()=>save()});return}
    dlg.close();await refresh();st.textContent='Renamed photo to "'+j.filename+'".';
   };
   dlg.querySelector('#sg-ren-ok').onclick=save;
@@ -316,7 +361,7 @@ loadColls();
   if(!dlg){dlg=document.createElement('dialog');dlg.id='sg-photo-info-dlg';document.body.appendChild(dlg)}
   const r=await fetch('/photos/'+id+'/info');
   const info=await r.json().catch(()=>null);
-  if(!r.ok||!info){if(window.sgNotifyError)window.sgNotifyError({code:'ERR_FILE_NOT_FOUND',message:'Could not load photo metadata.'});return}
+  if(!r.ok||!info){if(window.sgNotifyError)window.sgNotifyError({code:'ERR_FILE_NOT_FOUND',message:'Could not load photo metadata.',onRetry:()=>window.openPhotoInfoDialog(id)});return}
   const sz=info.fileSize?(info.fileSize>=1048576?(info.fileSize/1048576).toFixed(2)+' MB':Math.round(info.fileSize/1024)+' KB'):'Unknown';
   const exp=[info.focal?info.focal+' mm':'',info.fnum?'f/'+info.fnum:'',info.shutter?('1/'+Math.round(1/info.shutter)+'s'):'',info.iso?'ISO '+info.iso:''].filter(Boolean).join(' · ')||'—';
   dlg.innerHTML=`
