@@ -28,7 +28,7 @@ const config: any = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
-    // Compatible with Android 7.0 (API 24) through Android 15/16+ (no maxSdkVersion cap)
+    // Android 7.0 (API 24) through modern Android 15/16+ (do not cap maxSdkVersion)
     minSdkVersion: 24,
     targetSdkVersion: 34,
     flavor: 'release',

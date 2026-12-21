@@ -244,16 +244,13 @@ async function main() {
     process.exit(0);
   }
 
-  const hasPrebuiltServer = fs.existsSync(path.join(ROOT, 'dist-server', 'server.cjs'));
   if (!skipClient) {
     runStep(npmCmd, ['run', 'build'], 'Building production frontend (dist/)');
   }
-  if (!skipServer || !hasPrebuiltServer) {
+  if (!skipServer || !fs.existsSync(path.join(ROOT, 'dist-server', 'server.cjs'))) {
     await buildServerBundle();
-    runStep('node', ['scripts/generate-delta-manifest.mjs', '--with-native'], 'Generating SHA-256 differential delta manifest');
-  } else {
-    console.log('[build-desktop] Reusing prebuilt dist-server/server.cjs & delta-manifest.json (--skip-server).');
   }
+  runStep('node', ['scripts/generate-delta-manifest.mjs', '--with-native'], 'Generating SHA-256 differential delta manifest');
 
   const targets =
     targetArg === 'all'

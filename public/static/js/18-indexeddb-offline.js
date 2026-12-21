@@ -994,7 +994,7 @@
       );
       if (!hasWebOnlyDelta) {
         const apkUrl = (latestCheck && (latestCheck.platformAssets?.androidApk || latestCheck.apkDownloadUrl)) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk';
-        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.6'})...`;
+        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.8'})...`;
         if (window.Capacitor && typeof window.Capacitor.openExternal === 'function') {
           window.Capacitor.openExternal(apkUrl);
         } else {
@@ -1031,7 +1031,26 @@
           setTimeout(() => window.location.reload(), 650);
           return;
         }
-      } catch (_) {}
+        if (window.sgNotifyError) {
+          window.sgNotifyError({
+            code: 'ERR_UPDATE_APPLY',
+            title: 'Update apply failed',
+            message: (res && res.error) || 'Differential update could not be applied.',
+            retryLabel: 'Retry Update',
+            onRetry: () => performAppUpdate(),
+          });
+        }
+      } catch (err) {
+        if (window.sgNotifyError) {
+          window.sgNotifyError({
+            code: 'ERR_UPDATE_APPLY',
+            title: 'Update apply failed',
+            message: (err && err.message) || 'Network interruption while applying differential update.',
+            retryLabel: 'Retry Update',
+            onRetry: () => performAppUpdate(),
+          });
+        }
+      }
     }
 
     // 5. Web/PWA targeted shell cache refresh (preserves IndexedDB & user data)
@@ -1084,61 +1103,28 @@
   // Track currently active version loaded in this session
   let activeAppVersion = sessionStorage.getItem('sg_active_version') || localStorage.getItem('sg_app_version') || '';
 
-  const UPDATE_FEED_STORAGE_KEY = 'sg_update_feed_url';
-  function getSavedFeedUrl() {
-    try {
-      const v = String(localStorage.getItem(UPDATE_FEED_STORAGE_KEY) || '').trim();
-      return v;
-    } catch (_) {
-      return '';
-    }
+  const CUSTOM_FEED_KEY = 'sg_custom_update_feed';
+  function getStoredCustomFeed() {
+    try { return String(localStorage.getItem(CUSTOM_FEED_KEY) || '').trim(); } catch (_) { return ''; }
   }
-  function isSafeClientFeedUrl(raw) {
+  function setStoredCustomFeed(url) {
     try {
-      const u = new URL(raw);
-      if (u.protocol === 'https:') return true;
-      if (u.protocol === 'http:') {
-        const h = u.hostname.toLowerCase();
-        return h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
-  }
-  function setSavedFeedUrl(url) {
-    const clean = String(url || '').trim();
-    if (!clean) {
-      try { localStorage.removeItem(UPDATE_FEED_STORAGE_KEY); } catch (_) {}
-      return { ok: true, feedUrl: '' };
-    }
-    if (!isSafeClientFeedUrl(clean)) {
-      return { ok: false, error: 'Custom update feed URL must start with https:// (or localhost for testing).' };
-    }
-    try { localStorage.setItem(UPDATE_FEED_STORAGE_KEY, clean); } catch (_) {}
-    return { ok: true, feedUrl: clean };
+      const clean = String(url || '').trim();
+      if (clean) localStorage.setItem(CUSTOM_FEED_KEY, clean);
+      else localStorage.removeItem(CUSTOM_FEED_KEY);
+    } catch (_) {}
   }
 
   function sgFormatUpdateError(c, curVer) {
     const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
-    const repo = (c && c.repoSlug) || 'Kirollos000/ShutterGlass-Studio';
     if (c && (c.offline || c.errorCode === 'offline')) {
       return `Offline (v${ver}) — no internet connection or host unreachable.`;
     }
     if (c && (c.rateLimited || c.errorCode === 'rate_limited')) {
-      return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Try Refresh Status in a minute.`;
-    }
-    if (c && c.source === 'custom-feed' && c.errorDetail) {
-      return `${c.errorDetail} Click Custom Feed → Use GitHub to reset. (v${ver})`;
-    }
-    if (c && c.errorCode === 'repo_inaccessible') {
-      return `GitHub repo ${repo} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed. (v${ver})`;
-    }
-    if (c && c.errorCode === 'not_found') {
-      return `Release endpoint for ${repo} returned HTTP 404 (no published release found, or repo is private). (v${ver})`;
+      return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Click Retry Check in a minute.`;
     }
     if (c && c.errorCode === 'timeout') {
-      return `Connection timed out checking releases (v${ver}). Click Refresh Status to retry.`;
+      return `Connection timed out checking releases (v${ver}). Click Retry Check.`;
     }
     if (c && c.errorCode === 'tls_proxy') {
       return `TLS / proxy blocked update check (v${ver}). Check firewall or proxy settings.`;
@@ -1146,9 +1132,28 @@
     if (c && c.errorDetail) {
       return `${c.errorDetail} (v${ver})`;
     }
-    return `Could not verify latest release online (v${ver}). Click Refresh Status to retry.`;
+    return `Could not verify latest release online (v${ver}). Click Retry Check.`;
   }
   window.sgFormatUpdateError = sgFormatUpdateError;
+
+  window.sgFormatUpdateDiagnostics = function(c, curVer) {
+    const d = c || window.__SG_LAST_UPDATE_CHECK__ || {};
+    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const src = d.source || 'unavailable';
+    const target = d.targetLabel || (src === 'custom-feed' ? (getStoredCustomFeed() || 'custom-feed') : 'Kirollos000/ShutterGlass-Studio');
+    const lines = [
+      'Photorium Update Diagnostics',
+      `Version: v${ver}`,
+      src === 'custom-feed' ? `Feed: ${target}` : `Repo: ${target}`,
+      `Error Code: ${d.errorCode || (d.offlineOrUnavailable ? 'unavailable' : 'none')}`,
+      `HTTP Status: ${d.httpStatus != null ? d.httpStatus : 'N/A'}`,
+      `Detail: ${sgFormatUpdateError(d, ver)}`,
+      `Source: ${src}`,
+    ];
+    if (d.customFeedWarning) lines.push(`Custom Feed Warning: ${d.customFeedWarning}`);
+    lines.push(`Checked At: ${d.checkedAt || new Date().toISOString()}`);
+    return lines.join('\n');
+  };
 
   async function fetchUpdateWithTimeout(url, opts, ms = 7500) {
     const ac = new AbortController();
@@ -1158,13 +1163,13 @@
 
   async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
     const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
-    const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
-    const params = new URLSearchParams();
-    if (effFeed) params.set('feed', effFeed);
-    if (forceFresh) params.set('force', '1');
-    params.set('_t', String(Date.now()));
+    const cleanFeed = String(feedUrl || '').trim();
+    const qp = [];
+    if (forceFresh) qp.push('force=1');
+    if (cleanFeed) qp.push('feed=' + encodeURIComponent(cleanFeed));
+    qp.push('_t=' + Date.now());
     try {
-      const res = await fetchUpdateWithTimeout('/api/updates/check?' + params.toString(), {
+      const res = await fetchUpdateWithTimeout('/api/updates/check?' + qp.join('&'), {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store' }
       }, 15000);
@@ -1176,60 +1181,39 @@
       }
     } catch (_) {}
 
-    // Direct custom feed check when backend endpoint is not present (e.g. static/mobile build)
-    if (effFeed && isSafeClientFeedUrl(effFeed)) {
-      const cleanFeed = effFeed.replace(/\/+$/, '');
-      const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
-      const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : `?_t=${Date.now()}`);
+    let customFeedWarn = '';
+    if (cleanFeed) {
       try {
-        const fr = await fetchUpdateWithTimeout(manifestUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 8000);
-        if (fr.ok) {
-          const mf = await fr.json();
-          const ver = String((mf && mf.version) || '').replace(/^v/i, '');
-          if (ver) {
+        const cfRes = await fetchUpdateWithTimeout(cleanFeed.replace(/\/+$/, '') + (cleanFeed.endsWith('.json') ? '' : '/api/updates/delta-manifest') + '?_t=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        }, 7000);
+        if (cfRes.ok) {
+          const mf = await cfRes.json();
+          if (mf && mf.files && typeof mf.files === 'object') {
+            const v = String(mf.version || curFallback).replace(/^v/i, '');
             return {
-              ok: true,
               currentVersion: curFallback,
-              latestVersion: ver,
-              hasUpdate: compareSemver(ver, curFallback) > 0,
-              releaseNotes: `Photorium v${ver} differential update feed`,
-              releaseUrl: cleanFeed,
-              feedBaseUrl: isDirectJson ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '') : cleanFeed,
+              latestVersion: v,
+              hasUpdate: compareSemver(v, curFallback) > 0,
               source: 'custom-feed',
+              targetLabel: cleanFeed,
+              feedBaseUrl: cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '').replace(/\/+$/, ''),
               checkedAt: new Date().toISOString(),
               offlineOrUnavailable: false,
             };
           }
+          customFeedWarn = `Custom feed (${cleanFeed}) returned invalid JSON.`;
+        } else {
+          customFeedWarn = `Custom feed (${cleanFeed}) returned HTTP ${cfRes.status}.`;
         }
-        return {
-          ok: false,
-          currentVersion: curFallback,
-          latestVersion: curFallback,
-          hasUpdate: false,
-          offlineOrUnavailable: true,
-          httpStatus: fr.status,
-          errorCode: fr.status === 404 ? 'not_found' : 'http_error',
-          errorDetail: `Custom update feed returned HTTP ${fr.status}.`,
-          source: 'custom-feed',
-          checkedAt: new Date().toISOString(),
-        };
       } catch (e) {
-        return {
-          ok: false,
-          currentVersion: curFallback,
-          latestVersion: curFallback,
-          hasUpdate: false,
-          offlineOrUnavailable: true,
-          errorCode: e && e.name === 'AbortError' ? 'timeout' : 'offline',
-          errorDetail: (e && e.message) ? String(e.message).slice(0, 120) : 'Custom update feed unreachable.',
-          source: 'custom-feed',
-          checkedAt: new Date().toISOString(),
-        };
+        customFeedWarn = `Custom feed (${cleanFeed}) failed (${(e && e.message) || 'network error'}).`;
       }
     }
 
-    // Direct GitHub Releases check + jsDelivr mirror fallback (no local version masking)
-    const repoSlug = 'Kirollos000/ShutterGlass-Studio';
+    // Direct GitHub Releases check + Tags + jsDelivr mirror fallback
+    const REPO = 'Kirollos000/ShutterGlass-Studio';
     const ghHeaders = { 'Cache-Control': 'no-cache, no-store', 'Accept': 'application/vnd.github+json' };
     let rateLimited = false;
     let errorCode = 'offline';
@@ -1237,7 +1221,7 @@
     let httpStatus = null;
     const noteErr = (err, status) => {
       if (status === 403 || status === 429) { rateLimited = true; errorCode = 'rate_limited'; httpStatus = status; errorDetail = `GitHub API rate limit reached (HTTP ${status}).`; return; }
-      if (status === 404) { errorCode = 'not_found'; httpStatus = 404; errorDetail = `Release endpoint for ${repoSlug} returned HTTP 404 (repo may be private, renamed, or missing a published release).`; return; }
+      if (status === 404) { errorCode = 'not_found'; httpStatus = status; errorDetail = `Release endpoint for ${REPO} returned HTTP 404 (no published release found, or repo is private).`; return; }
       if (status && status >= 400) { errorCode = 'http_error'; httpStatus = status; errorDetail = `Release endpoint returned HTTP ${status}.`; return; }
       if (err && err.name === 'AbortError') { errorCode = 'timeout'; errorDetail = 'Connection timed out while checking GitHub Releases.'; return; }
       const m = String((err && err.message) || '');
@@ -1247,7 +1231,7 @@
     };
 
     try {
-      const res = await fetchUpdateWithTimeout('https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases/latest?_t=' + Date.now(), {
+      const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases/latest?_t=${Date.now()}`, {
         cache: 'no-store',
         headers: ghHeaders
       }, 7500);
@@ -1266,6 +1250,8 @@
             apkDownloadUrl: apk?.browser_download_url || '',
             platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
             source: 'github-latest',
+            targetLabel: REPO,
+            customFeedWarning: customFeedWarn || undefined,
             checkedAt: new Date().toISOString(),
             offlineOrUnavailable: false,
           };
@@ -1277,7 +1263,7 @@
 
     if (!rateLimited) {
       try {
-        const res = await fetchUpdateWithTimeout('https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases?per_page=10&_t=' + Date.now(), {
+        const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases?per_page=10&_t=${Date.now()}`, {
           cache: 'no-store',
           headers: ghHeaders
         }, 7500);
@@ -1299,6 +1285,8 @@
               apkDownloadUrl: apk?.browser_download_url || '',
               platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
               source: 'github-releases-list',
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
               checkedAt: new Date().toISOString(),
               offlineOrUnavailable: false,
             };
@@ -1309,27 +1297,13 @@
       } catch (e) { noteErr(e); }
     }
 
-    // Distinguish private/renamed/deleted repo HTTP 404 vs public repo without published release
-    if (!rateLimited && httpStatus === 404) {
+    // Mirror fallback: raw GitHub + jsDelivr CDN
+    for (const [mSrc, verUrl] of [
+      ['github-raw-main', `https://raw.githubusercontent.com/${REPO}/main/VERSION?_t=${Date.now()}`],
+      ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO}@main/VERSION?_t=${Date.now()}`],
+    ]) {
       try {
-        const rr = await fetchUpdateWithTimeout(`https://api.github.com/repos/${repoSlug}?_t=` + Date.now(), {
-          cache: 'no-store',
-          headers: ghHeaders
-        }, 5000);
-        if (rr.status === 404) {
-          errorCode = 'repo_inaccessible';
-          errorDetail = `GitHub repository ${repoSlug} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed.`;
-        } else if (rr.ok) {
-          errorCode = 'not_found';
-          errorDetail = `Repository ${repoSlug} is reachable, but has no published (non-draft) release yet (HTTP 404).`;
-        }
-      } catch (_) {}
-    }
-
-    // Mirror fallback: jsDelivr CDN (independent of api.github.com rate limit)
-    if (errorCode !== 'repo_inaccessible') {
-      try {
-        const res = await fetchUpdateWithTimeout(`https://cdn.jsdelivr.net/gh/${repoSlug}@main/VERSION?_t=` + Date.now(), {
+        const res = await fetchUpdateWithTimeout(verUrl, {
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache, no-store' }
         }, 6000);
@@ -1340,9 +1314,10 @@
               currentVersion: curFallback,
               latestVersion: v,
               hasUpdate: compareSemver(v, curFallback) > 0,
-              releaseUrl: `https://github.com/${repoSlug}/releases/latest`,
-              repoSlug,
-              source: 'jsdelivr-mirror',
+              releaseUrl: `https://github.com/${REPO}/releases/latest`,
+              source: mSrc,
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
               checkedAt: new Date().toISOString(),
               offlineOrUnavailable: false,
             };
@@ -1357,12 +1332,13 @@
       latestVersion: curFallback,
       hasUpdate: false,
       offlineOrUnavailable: true,
-      repoSlug,
       rateLimited,
       errorCode,
-      errorDetail: errorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
+      errorDetail: customFeedWarn ? `${customFeedWarn} Fallback check for ${REPO} also failed (${errorDetail}).` : (errorDetail || `Could not reach ${REPO} GitHub Releases or fallback mirrors.`),
       httpStatus,
-      source: rateLimited ? 'github-rate-limited' : 'offline-unavailable',
+      source: customFeedWarn ? 'custom-feed' : (rateLimited ? 'github-rate-limited' : 'offline-unavailable'),
+      targetLabel: customFeedWarn ? cleanFeed : REPO,
+      customFeedWarning: customFeedWarn || undefined,
       checkedAt: new Date().toISOString(),
     };
   }
@@ -1370,8 +1346,8 @@
   async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
     const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     const doForce = Boolean(forceFresh || isManual);
-    const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
-    if (!navigator.onLine && !effFeed) {
+    const activeFeed = String(feedUrl !== undefined && feedUrl !== '' ? feedUrl : getStoredCustomFeed()).trim();
+    if (!navigator.onLine && !activeFeed) {
       const offRes = {
         ok: false,
         offline: true,
@@ -1380,6 +1356,7 @@
         latestVersion: curVer,
         hasUpdate: false,
         source: 'offline',
+        targetLabel: 'Kirollos000/ShutterGlass-Studio',
         checkedAt: new Date().toISOString(),
       };
       window.__SG_LAST_UPDATE_CHECK__ = offRes;
@@ -1391,7 +1368,7 @@
           title: 'Update check skipped (offline)',
           message: 'No internet connection detected. Offline studio tools continue working normally.',
           retryLabel: 'Retry Check',
-          onRetry: () => checkForUpdates(true, '', true),
+          onRetry: () => checkForUpdates(true, activeFeed, true),
         });
       }
       return offRes;
@@ -1399,14 +1376,14 @@
     try {
       let checkData = null;
       if (window.__PHOTORIUM_DESKTOP__ && typeof window.__PHOTORIUM_DESKTOP__.checkForUpdates === 'function') {
-        const opts = effFeed ? { feedUrl: effFeed, force: doForce } : { force: doForce };
+        const opts = activeFeed ? { feedUrl: activeFeed, force: doForce } : { force: doForce };
         const desktopRes = await window.__PHOTORIUM_DESKTOP__.checkForUpdates(opts);
         if (desktopRes && (desktopRes.success || desktopRes.ok || desktopRes.latestVersion || desktopRes.offlineOrUnavailable)) {
           checkData = desktopRes;
         }
       }
       if (!checkData) {
-        checkData = await queryRemoteVersion(doForce, effFeed);
+        checkData = await queryRemoteVersion(doForce, activeFeed);
       }
       if (!checkData || checkData.offlineOrUnavailable || !checkData.latestVersion) {
         const errRes = {
@@ -1431,6 +1408,17 @@
             desc.textContent = sgFormatUpdateError(errRes, curVer);
             updateBanner.hidden = false;
             setTimeout(() => { updateBanner.hidden = true; }, 4500);
+          }
+          if (window.sgNotifyError) {
+            window.sgNotifyError({
+              code: 'ERR_UPDATE_CHECK',
+              severity: 'warn',
+              title: 'Software update check failed',
+              message: sgFormatUpdateError(errRes, curVer),
+              detail: window.sgFormatUpdateDiagnostics(errRes, curVer),
+              retryLabel: 'Retry Check',
+              onRetry: () => checkForUpdates(true, activeFeed, true),
+            });
           }
         }
         return errRes;
@@ -1531,7 +1519,7 @@
   // Inject Refresh Status & Update now UI across Topbar, Diagnostics (#cfgPaneDiag), and Help (#sk)
   function syncGlobalUpdateSurfaces(detail) {
     const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
-    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
     const isOfflineErr = Boolean(c && c.offlineOrUnavailable);
     const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length);
@@ -1542,13 +1530,14 @@
       topBtn.title = hasUpd
         ? `Update v${c.latestVersion} available — click to review or apply`
         : isOfflineErr
-          ? `Photorium v${curVer} · Update check offline (click to refresh)`
+          ? `Photorium v${curVer} · Update check offline (click to retry)`
           : `Photorium v${curVer} · Refresh update status`;
       topBtn.classList.toggle('on', hasUpd);
     }
 
     const diagStatus = document.getElementById('sg-diag-upd-status');
     const diagApply = document.getElementById('sg-diag-apply-upd');
+    const diagCheck = document.getElementById('sg-diag-check-upd');
     if (diagStatus) {
       if (hasUpd) {
         const kb = Math.max(1, Math.round(Number(c.deltaBytes || 0) / 1024));
@@ -1561,6 +1550,9 @@
         diagStatus.textContent = `Current version: v${curVer} (up to date) · Differential SHA-256 sync ready.`;
       }
     }
+    if (diagCheck && !diagCheck.disabled) {
+      diagCheck.textContent = isOfflineErr ? 'Retry Check' : 'Refresh Status';
+    }
     if (diagApply) {
       diagApply.hidden = !hasUpd;
       diagApply.disabled = !hasUpd;
@@ -1571,12 +1563,16 @@
 
     const skStatus = document.getElementById('sg-sk-upd-status');
     const skApply = document.getElementById('sg-sk-apply-upd');
+    const skCheck = document.getElementById('sg-sk-check-upd');
     if (skStatus) {
       skStatus.textContent = hasUpd
         ? `Update v${c.latestVersion} available`
         : isOfflineErr
           ? sgFormatUpdateError(c, curVer)
           : `Photorium v${curVer} (up to date)`;
+    }
+    if (skCheck && !skCheck.disabled) {
+      skCheck.textContent = isOfflineErr ? 'Retry Check' : 'Refresh Status';
     }
     if (skApply) {
       skApply.hidden = !hasUpd;
@@ -1598,12 +1594,12 @@
       b.id = 'sg-top-upd-btn';
       b.setAttribute('aria-label', 'Refresh update status');
       b.title = 'Refresh update status';
-      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
       b.onclick = async () => {
         b.disabled = true;
         b.textContent = 'Checking…';
         try {
-          await checkForUpdates(true, '', true);
+          await checkForUpdates(true, getStoredCustomFeed(), true);
         } finally {
           b.disabled = false;
           syncGlobalUpdateSurfaces();
@@ -1629,7 +1625,7 @@
       `;
       diagPane.appendChild(card);
       card.querySelector('#sg-diag-check-upd')?.addEventListener('click', async () => {
-        await checkForUpdates(true, '', true);
+        await checkForUpdates(true, getStoredCustomFeed(), true);
         syncGlobalUpdateSurfaces();
       });
       card.querySelector('#sg-diag-apply-upd')?.addEventListener('click', () => performAppUpdate());
@@ -1641,13 +1637,13 @@
       bar.id = 'sg-sk-update-bar';
       bar.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);font-size:12px;';
       bar.innerHTML = `
-        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.6</span>
+        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.8</span>
         <button type="button" id="sg-sk-check-upd">Refresh Status</button>
         <button type="button" id="sg-sk-apply-upd" hidden>Update now</button>
       `;
       skDlg.appendChild(bar);
       bar.querySelector('#sg-sk-check-upd')?.addEventListener('click', async () => {
-        await checkForUpdates(true, '', true);
+        await checkForUpdates(true, getStoredCustomFeed(), true);
         syncGlobalUpdateSurfaces();
       });
       bar.querySelector('#sg-sk-apply-upd')?.addEventListener('click', () => performAppUpdate());
@@ -1656,21 +1652,21 @@
   }
 
   window.addEventListener('sg:update-status-changed', (ev) => syncGlobalUpdateSurfaces(ev?.detail));
-  window.checkForAppUpdates = (feedUrl = '', forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh);
+  window.checkForAppUpdates = (feedUrl, forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh);
   window.applyAppDeltaUpdate = () => performAppUpdate();
   window.sgUpdater = {
-    check: (feedUrl = '', forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh),
-    checkQuiet: (feedUrl = '', forceFresh = false) => checkForUpdates(false, feedUrl, forceFresh),
+    check: (feedUrl, forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh),
+    checkQuiet: (feedUrl, forceFresh = false) => checkForUpdates(false, feedUrl, forceFresh),
     apply: () => performAppUpdate(),
     getStatus: () => window.__SG_LAST_UPDATE_CHECK__ || null,
-    getFeedUrl: () => getSavedFeedUrl(),
-    setFeedUrl: (url) => setSavedFeedUrl(url),
+    getCustomFeed: getStoredCustomFeed,
+    setCustomFeed: (u) => setStoredCustomFeed(u),
     setProgress: setProgressUI,
   };
-  window.simulateUpdateAvailable = (testVer = '1.86.6') => {
+  window.simulateUpdateAvailable = (testVer = '1.86.8') => {
     window.__LATEST_DETECTED_VERSION__ = testVer;
     window.__SG_LAST_UPDATE_CHECK__ = {
-      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.6'),
+      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.8'),
       latestVersion: testVer,
       hasUpdate: true,
       deltaSupported: false,

@@ -246,7 +246,6 @@
 <script src="/static/js/02-masks.js"></script>
 <script src="/static/js/03-autoedit-pure.js"></script>
 <script src="/static/js/04-library.js"></script>
-<script src="/static/js/53-drag-drop.js"></script>
 <script src="/static/js/05-ai-batch.js"></script>
 <script src="/static/js/06-ai-batch-2.js"></script>
 <script src="/static/js/07-layers-2.js"></script>
@@ -649,15 +648,16 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
       <div id="dsk-upd-status" class="muted" role="status" style="font-size:11px;margin-top:2px">Checking version status...</div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <button type="button" id="dsk-copy-upd-err-btn" hidden style="font-size:11px;padding:4px 8px">Copy Error</button>
-      <button type="button" id="dsk-feed-toggle-btn" hidden style="font-size:11px;padding:4px 8px">Custom Feed</button>
+      <button type="button" id="dsk-copy-upd-err-btn" hidden>Copy Error</button>
+      <button type="button" id="dsk-custom-feed-btn">Custom Feed</button>
       <button type="button" id="dsk-check-upd-btn">Refresh Status</button>
       <button type="button" id="dsk-apply-upd-btn" class="ns-cta-link" hidden style="min-height:32px;padding:6px 12px;font-size:12px">Update Now</button>
     </div>
-    <div id="dsk-feed-row" hidden style="width:100%;gap:8px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px solid rgba(148,163,184,0.2)">
-      <input type="url" id="dsk-feed-url-input" placeholder="https://your-host/delta-manifest.json (optional public update feed)" style="flex:1;min-width:220px;font-size:11px;padding:5px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.45);color:inherit">
-      <button type="button" id="dsk-feed-save-btn" style="font-size:11px;padding:5px 10px">Save &amp; Check</button>
-      <button type="button" id="dsk-feed-clear-btn" style="font-size:11px;padding:5px 10px">Use GitHub</button>
+    <div id="dsk-custom-feed-row" hidden style="flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid rgba(148,163,184,0.18)">
+      <input type="url" id="dsk-custom-feed-input" placeholder="Optional update feed URL (e.g. https://updates.example.com)" style="flex:1;min-width:210px;font-size:11px;padding:5px 8px">
+      <button type="button" id="dsk-custom-feed-save">Save &amp; Check</button>
+      <button type="button" id="dsk-custom-feed-clear">Clear Feed</button>
+      <button type="button" id="dsk-custom-feed-cancel">Cancel</button>
     </div>
   </div>
 
@@ -712,7 +712,7 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
       <p class="muted" style="font-size:12px;margin:6px 0 10px">Signed Android 10–15+ compatible package with 100% studio feature parity ready for direct install.</p>
       <div class="dsk-action-stack">
         <a id="dsk-android-dl-btn" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk" download="photorium.apk" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium.apk" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download Android APK (.apk)</a>
-        <a id="dsk-android-mirror-btn" class="dsk-open-tab" href="/download/Photorium.apk" download="Photorium.apk" hidden>Direct Server Mirror (Photorium.apk)</a>
+        <a id="dsk-android-mirror-btn" class="dsk-open-tab" href="/download/Photorium.apk" download="photorium.apk" hidden>Direct Server Mirror (photorium.apk)</a>
       </div>
       <ol class="dsk-steps" style="margin-top:10px">
         <li>Download <code>photorium.apk</code> directly to your Android phone or tablet.</li>
@@ -2928,47 +2928,22 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
 
   const dskUpdCurBadge = document.getElementById('dsk-upd-cur-badge');
   const dskUpdStatus = document.getElementById('dsk-upd-status');
+  const dskCopyUpdErrBtn = document.getElementById('dsk-copy-upd-err-btn');
+  const dskCustomFeedBtn = document.getElementById('dsk-custom-feed-btn');
+  const dskCustomFeedRow = document.getElementById('dsk-custom-feed-row');
+  const dskCustomFeedInput = document.getElementById('dsk-custom-feed-input');
+  const dskCustomFeedSave = document.getElementById('dsk-custom-feed-save');
+  const dskCustomFeedClear = document.getElementById('dsk-custom-feed-clear');
+  const dskCustomFeedCancel = document.getElementById('dsk-custom-feed-cancel');
   const dskCheckUpdBtn = document.getElementById('dsk-check-upd-btn');
   const dskApplyUpdBtn = document.getElementById('dsk-apply-upd-btn');
-  const dskCopyUpdErrBtn = document.getElementById('dsk-copy-upd-err-btn');
-  const dskFeedToggleBtn = document.getElementById('dsk-feed-toggle-btn');
-  const dskFeedRow = document.getElementById('dsk-feed-row');
-  const dskFeedUrlInput = document.getElementById('dsk-feed-url-input');
-  const dskFeedSaveBtn = document.getElementById('dsk-feed-save-btn');
-  const dskFeedClearBtn = document.getElementById('dsk-feed-clear-btn');
-  let dskLastArtifactVer = '';
-  let dskLastReadyCount = 0;
-
-  function syncDskRuntimePill(check, isErr) {
-    if (!dskRuntimePill) return;
-    const curVer = String((check && check.currentVersion) || dskLastArtifactVer || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
-    const verLabel = `v${curVer}`;
-    if (isErr || (check && check.offlineOrUnavailable)) {
-      const codeTxt = check && check.httpStatus ? `HTTP ${check.httpStatus}` : (check && check.offline ? 'Offline' : 'Unavailable');
-      dskRuntimePill.textContent = `${verLabel} · Release feed unavailable (${codeTxt})`;
-      return;
-    }
-    if (check && check.hasUpdate && check.latestVersion) {
-      dskRuntimePill.textContent = `v${String(check.latestVersion).replace(/^v/i, '')} available`;
-      return;
-    }
-    if (dskLastReadyCount > 0) {
-      dskRuntimePill.textContent = `${verLabel} · ${dskLastReadyCount} direct binaries ready`;
-      return;
-    }
-    if (check && check.latestVersion) {
-      dskRuntimePill.textContent = `${verLabel} · Up to date`;
-      return;
-    }
-    dskRuntimePill.textContent = `${verLabel} · Checking release feed...`;
-  }
 
   function syncDskUpdateCard(detail) {
     const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
     const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     if (dskUpdCurBadge) dskUpdCurBadge.textContent = `v${curVer}`;
-    const isErr = Boolean((detail && detail.state === 'error') || (c && c.offlineOrUnavailable));
     const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
+    const isErr = Boolean((detail && detail.state === 'error') || (c && c.offlineOrUnavailable));
     const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length && c.feedBaseUrl);
     if (dskUpdStatus) {
       if (isErr) {
@@ -2976,7 +2951,7 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
           ? window.sgFormatUpdateError(c, curVer)
           : ((c && c.errorDetail) || ((c && c.offline)
             ? `Offline (currently v${curVer}). Connect to check for updates.`
-            : `Could not reach GitHub Releases right now (v${curVer}). Click Refresh Status to retry.`));
+            : `Could not reach release endpoint right now (v${curVer}). Click Retry Check.`));
       } else if (hasUpd) {
         const kb = Math.max(1, Math.round(Number(c.deltaBytes || 0) / 1024));
         dskUpdStatus.textContent = hasDelta
@@ -2989,11 +2964,10 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
         dskUpdStatus.textContent = `Current version v${curVer} · Click Refresh Status to check.`;
       }
     }
-    syncDskRuntimePill(c, isErr);
     if (dskCopyUpdErrBtn) dskCopyUpdErrBtn.hidden = !isErr;
-    const savedFeed = window.sgUpdater?.getFeedUrl ? window.sgUpdater.getFeedUrl() : '';
-    if (dskFeedToggleBtn) dskFeedToggleBtn.hidden = !(isErr || savedFeed);
-    if (dskFeedUrlInput && savedFeed && !dskFeedUrlInput.value) dskFeedUrlInput.value = savedFeed;
+    if (dskCheckUpdBtn && !dskCheckUpdBtn.disabled) {
+      dskCheckUpdBtn.textContent = isErr ? 'Retry Check' : 'Refresh Status';
+    }
     if (dskApplyUpdBtn) {
       if (hasUpd && detail && detail.state === 'staged') {
         dskApplyUpdBtn.hidden = false;
@@ -3013,68 +2987,43 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
   window.addEventListener('sg:update-status-changed', (ev) => syncDskUpdateCard(ev?.detail));
   if (dskCopyUpdErrBtn) {
     dskCopyUpdErrBtn.onclick = async () => {
-      const c = window.__SG_LAST_UPDATE_CHECK__ || {};
-      const savedFeed = window.sgUpdater?.getFeedUrl ? window.sgUpdater.getFeedUrl() : '';
-      const report = [
-        `Photorium Update Diagnostics`,
-        `Version: v${c.currentVersion || window.__PHOTORIUM_VERSION__ || '1.86.8'}`,
-        `Repo: ${c.repoSlug || 'Kirollos000/ShutterGlass-Studio'}`,
-        ...(savedFeed ? [`Custom Feed: ${savedFeed}`] : []),
-        `Error Code: ${c.errorCode || 'unknown'}`,
-        `HTTP Status: ${c.httpStatus || 'none'}`,
-        `Detail: ${c.errorDetail || c.error || 'n/a'}`,
-        `Source: ${c.source || 'unavailable'}`,
-        `Checked At: ${c.checkedAt || new Date().toISOString()}`,
-      ].join('\n');
+      const c = window.__SG_LAST_UPDATE_CHECK__ || null;
+      const diag = typeof window.sgFormatUpdateDiagnostics === 'function'
+        ? window.sgFormatUpdateDiagnostics(c)
+        : JSON.stringify(c || {}, null, 2);
       try {
-        await navigator.clipboard.writeText(report);
-        dskCopyUpdErrBtn.textContent = 'Copied';
-        setTimeout(() => { dskCopyUpdErrBtn.textContent = 'Copy Error'; }, 1800);
-      } catch (_) {
-        dskCopyUpdErrBtn.textContent = 'Copy failed';
-        setTimeout(() => { dskCopyUpdErrBtn.textContent = 'Copy Error'; }, 1800);
+        await navigator.clipboard.writeText(diag);
+        dskCopyUpdErrBtn.textContent = 'Copied!';
+        setTimeout(() => { dskCopyUpdErrBtn.textContent = 'Copy Error'; }, 1600);
+      } catch (_) {}
+    };
+  }
+  if (dskCustomFeedBtn && dskCustomFeedRow) {
+    dskCustomFeedBtn.onclick = () => {
+      dskCustomFeedRow.hidden = !dskCustomFeedRow.hidden;
+      if (!dskCustomFeedRow.hidden && dskCustomFeedInput) {
+        dskCustomFeedInput.value = window.sgUpdater?.getCustomFeed?.() || '';
+        dskCustomFeedInput.focus();
       }
     };
   }
-  if (dskFeedToggleBtn && dskFeedRow) {
-    dskFeedToggleBtn.onclick = () => {
-      const nextHidden = !dskFeedRow.hidden;
-      dskFeedRow.hidden = nextHidden;
-      dskFeedRow.style.display = nextHidden ? '' : 'flex';
-      if (!nextHidden && dskFeedUrlInput) {
-        dskFeedUrlInput.value = window.sgUpdater?.getFeedUrl ? window.sgUpdater.getFeedUrl() : '';
-        dskFeedUrlInput.focus();
-      }
+  if (dskCustomFeedCancel && dskCustomFeedRow) {
+    dskCustomFeedCancel.onclick = () => { dskCustomFeedRow.hidden = true; };
+  }
+  if (dskCustomFeedSave) {
+    dskCustomFeedSave.onclick = async () => {
+      const nextUrl = String(dskCustomFeedInput ? dskCustomFeedInput.value : '').trim();
+      if (window.sgUpdater?.setCustomFeed) window.sgUpdater.setCustomFeed(nextUrl);
+      if (dskCustomFeedRow) dskCustomFeedRow.hidden = true;
+      if (dskCheckUpdBtn) dskCheckUpdBtn.click();
     };
   }
-  if (dskFeedSaveBtn && dskFeedUrlInput) {
-    dskFeedSaveBtn.onclick = async () => {
-      const raw = dskFeedUrlInput.value.trim();
-      const saved = window.sgUpdater?.setFeedUrl ? window.sgUpdater.setFeedUrl(raw) : { ok: false, error: 'Updater unavailable.' };
-      if (!saved.ok) {
-        if (dskUpdStatus) dskUpdStatus.textContent = saved.error || 'Invalid feed URL.';
-        return;
-      }
-      dskFeedSaveBtn.disabled = true;
-      dskFeedSaveBtn.textContent = 'Checking...';
-      try {
-        const res = await window.sgUpdater.check(raw, true);
-        if (res) syncDskUpdateCard({ state: res.hasUpdate ? 'available' : (res.ok === false || res.offlineOrUnavailable ? 'error' : 'current'), check: res });
-      } finally {
-        dskFeedSaveBtn.disabled = false;
-        dskFeedSaveBtn.textContent = 'Save & Check';
-      }
-    };
-  }
-  if (dskFeedClearBtn) {
-    dskFeedClearBtn.onclick = async () => {
-      if (window.sgUpdater?.setFeedUrl) window.sgUpdater.setFeedUrl('');
-      if (dskFeedUrlInput) dskFeedUrlInput.value = '';
-      if (dskFeedRow) { dskFeedRow.hidden = true; dskFeedRow.style.display = ''; }
-      if (window.sgUpdater?.check) {
-        const res = await window.sgUpdater.check('', true);
-        if (res) syncDskUpdateCard({ state: res.hasUpdate ? 'available' : (res.ok === false || res.offlineOrUnavailable ? 'error' : 'current'), check: res });
-      }
+  if (dskCustomFeedClear) {
+    dskCustomFeedClear.onclick = async () => {
+      if (dskCustomFeedInput) dskCustomFeedInput.value = '';
+      if (window.sgUpdater?.setCustomFeed) window.sgUpdater.setCustomFeed('');
+      if (dskCustomFeedRow) dskCustomFeedRow.hidden = true;
+      if (dskCheckUpdBtn) dskCheckUpdBtn.click();
     };
   }
   if (dskCheckUpdBtn) {
@@ -3082,13 +3031,14 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
       dskCheckUpdBtn.disabled = true;
       dskCheckUpdBtn.textContent = 'Refreshing...';
       try {
+        const feed = window.sgUpdater?.getCustomFeed?.() || '';
         const res = window.sgUpdater?.check
-          ? await window.sgUpdater.check('', true)
-          : (typeof window.checkForAppUpdates === 'function' ? await window.checkForAppUpdates('', true) : null);
+          ? await window.sgUpdater.check(feed, true)
+          : (typeof window.checkForAppUpdates === 'function' ? await window.checkForAppUpdates(feed, true) : null);
         if (res) syncDskUpdateCard({ state: res.hasUpdate ? 'available' : (res.ok === false || res.offlineOrUnavailable ? 'error' : 'current'), check: res });
       } finally {
         dskCheckUpdBtn.disabled = false;
-        dskCheckUpdBtn.textContent = 'Refresh Status';
+        syncDskUpdateCard();
       }
     };
   }
@@ -3132,9 +3082,12 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
         list.forEach((item) => { nextMap[item.filename] = item; });
         artifactCatalogMap = nextMap;
         const verLabel = aj.version ? `v${String(aj.version).replace(/^v/i, '')}` : 'Latest Release';
-        dskLastArtifactVer = aj.version ? String(aj.version).replace(/^v/i, '') : '';
-        dskLastReadyCount = list.filter((x) => x.releaseAssetConfirmed || x.source === 'local').length;
-        syncDskRuntimePill(window.__SG_LAST_UPDATE_CHECK__ || null, Boolean(window.__SG_LAST_UPDATE_CHECK__?.offlineOrUnavailable));
+        if (dskRuntimePill) {
+          const readyCount = list.filter((x) => x.releaseAssetConfirmed || x.source === 'local').length;
+          dskRuntimePill.textContent = readyCount > 0
+            ? `${verLabel} · ${readyCount} direct binaries ready`
+            : `${verLabel} · Latest Release ready`;
+        }
         const win64Info = nextMap['Photorium-Setup-win-x64.exe'];
         const win64Meta = document.getElementById('dsk-win-x64-meta');
         if (win64Meta) {
@@ -3167,13 +3120,15 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
             el.setAttribute('download', fname === 'Photorium.apk' ? 'photorium.apk' : fname);
             if (item.source === 'local' && fname === 'Photorium.apk') {
               el.removeAttribute('target');
-              el.setAttribute('download', 'Photorium.apk');
+              el.setAttribute('download', 'photorium.apk');
             }
           }
         });
-        const apkMirrorBtn = document.getElementById('dsk-android-mirror-btn');
-        const apkInfo = nextMap['Photorium.apk'];
-        if (apkMirrorBtn) apkMirrorBtn.hidden = !(apkInfo && apkInfo.source === 'local');
+        const androidMirrorBtn = document.getElementById('dsk-android-mirror-btn');
+        const androidItem = nextMap['Photorium.apk'];
+        if (androidMirrorBtn) {
+          androidMirrorBtn.hidden = Boolean(androidItem && androidItem.releaseAssetConfirmed && androidItem.source === 'remote');
+        }
       }
       if (infoRes && infoRes.ok && dskZipMeta) {
         const j = await infoRes.json();
@@ -3258,5 +3213,6 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
 <script src="/static/js/49-cloud-studio-state.js"></script>
 <script src="/static/js/50-nextgen-studio-suite.js"></script>
 <script src="/static/js/51-universal-control-fallback.js"></script>
+<script src="/static/js/53-drag-drop.js"></script>
 <div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>

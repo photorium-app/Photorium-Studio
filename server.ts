@@ -226,20 +226,6 @@ export async function startServer(options: StartServerOptions = {}): Promise<Sta
     app.get(['/app', '/app/*', '/studio'], sendDevStudio);
   }
 
-  // Global Express error handler: log exact stack traces and return structured JSON instead of opaque HTML 500
-  app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    logServerCrash(err);
-    if (res.headersSent) return;
-    const msg = String(err?.message || err || 'Internal server error');
-    const code = /sqlite_busy|sqlite_locked|database is locked/i.test(msg) ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL';
-    res.status(code === 'ERR_DB_LOCKED' ? 503 : 500).json({
-      ok: false,
-      code,
-      error: msg,
-      route: `${req.method} ${req.path}`,
-    });
-  });
-
   // Resilient port listener with ephemeral port (0) and automatic fallback support
   const isPortStrict = hasExplicitPort && port !== 0;
 

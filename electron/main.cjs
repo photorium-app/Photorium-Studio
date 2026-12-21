@@ -789,48 +789,11 @@ try {
             }
           }
 
-          // Fallback direct check if embedded server is not yet bound (custom feed + cache-busted GitHub + mirrors + repo 404 classification)
-          const rawRepoOverride = String(process.env.PHOTORIUM_GITHUB_REPO || '').trim();
-          const repoSlug = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(rawRepoOverride)
-            ? rawRepoOverride
-            : 'Kirollos000/ShutterGlass-Studio';
-          const fallbackReleaseUrl = `https://github.com/${repoSlug}/releases/latest`;
-          const customFeed = String(explicitFeed || process.env.PHOTORIUM_UPDATE_FEED_URL || '').trim();
-          const isSafeFeedUrl = (raw) => {
-            try {
-              const u = new URL(raw);
-              if (u.protocol === 'https:') {
-                const h = u.hostname.toLowerCase();
-                return h !== '169.254.169.254' && h !== 'metadata.google.internal';
-              }
-              if (u.protocol === 'http:') {
-                const h = u.hostname.toLowerCase();
-                return h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
-              }
-              return false;
-            } catch {
-              return false;
-            }
-          };
-          const classifyErr = (err, status, targetLabel) => {
-            const label = targetLabel || `Release endpoint for ${repoSlug}`;
-            if (status === 403 || status === 429) {
-              return {
-                errorCode: 'rate_limited',
-                errorDetail: targetLabel
-                  ? `${targetLabel} rate-limited or denied access (HTTP ${status}).`
-                  : `GitHub API rate limit reached (HTTP ${status}).`,
-              };
-            }
-            if (status === 404) {
-              return {
-                errorCode: 'not_found',
-                errorDetail: targetLabel
-                  ? `${targetLabel} returned HTTP 404 (URL missing, moved, or not published yet).`
-                  : `Release endpoint for ${repoSlug} returned HTTP 404 (repo may be private, renamed, or missing a published release).`,
-              };
-            }
-            if (status && status >= 400) return { errorCode: 'http_error', errorDetail: `${label} returned HTTP ${status}.` };
+          // Fallback direct GitHub check if embedded server is not yet bound (cache-busted + mirrors + classified errors)
+          const classifyErr = (err, status) => {
+            if (status === 403 || status === 429) return { errorCode: 'rate_limited', errorDetail: `GitHub API rate limit reached (HTTP ${status}).` };
+            if (status === 404) return { errorCode: 'not_found', errorDetail: 'No published release found yet (HTTP 404).' };
+            if (status && status >= 400) return { errorCode: 'http_error', errorDetail: `Release endpoint returned HTTP ${status}.` };
             const msg = String((err && (err.cause && err.cause.message || err.message)) || err || '');
             const code = String((err && (err.cause && err.cause.code || err.code)) || '').toUpperCase();
             if ((err && err.name === 'AbortError') || /timeout|ETIMEDOUT/i.test(msg + ' ' + code)) return { errorCode: 'timeout', errorDetail: 'Connection timed out while checking for updates.' };
@@ -843,93 +806,81 @@ try {
             const t = setTimeout(() => ac.abort(), ms);
             try { return await fetch(url, { ...init, signal: ac.signal }); } finally { clearTimeout(t); }
           };
-          let customFeedError = null;
-          if (customFeed) {
-            if (!isSafeFeedUrl(customFeed)) {
-              customFeedError = {
-                httpStatus: undefined,
-                errorCode: 'invalid_response',
-                errorDetail: 'Custom update feed URL must use HTTPS (or localhost for testing).',
-              };
-            } else {
-              let feedLabel = 'Custom update feed';
-              try { feedLabel = `Custom update feed (${new URL(customFeed).host})`; } catch {}
-              const cleanFeed = customFeed.replace(/\/+$/, '');
-              const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
-              const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : `?_t=${Date.now()}`);
-              const feedBaseUrl = isDirectJson
-                ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
-                : cleanFeed;
-              try {
-                const fRes = await fetchTimed(manifestUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' } });
-                if (fRes.ok) {
-                  const remoteMf = await fRes.json();
-                  if (remoteMf && remoteMf.files && typeof remoteMf.files === 'object') {
-                    const latestVer = String(remoteMf.version || curVer).replace(/^v/i, '');
-                    const localMf = readLocalDeltaManifestElectron(appRoot, overlayDir);
-                    const changedFiles = [];
-                    let unchangedCount = 0;
-                    let deltaBytes = 0;
-                    let fullBytes = 0;
-                    for (const [rel, meta] of Object.entries(remoteMf.files || {})) {
-                      if (!isSafeDeltaRelPath(rel) || !meta || !meta.sha256) continue;
-                      const sz = Number(meta.size || 0);
-                      fullBytes += sz;
-                      const lm = localMf.files[rel];
-                      if (lm && String(lm.sha256 || '').toLowerCase() === String(meta.sha256).toLowerCase()) unchangedCount++;
-                      else { deltaBytes += sz; changedFiles.push({ path: rel, sha256: String(meta.sha256).toLowerCase(), size: sz, nativeCritical: Boolean(meta.nativeCritical) }); }
-                    }
-                    const savingsPct = fullBytes > 0 ? Math.max(0, Math.min(100, Math.round((1 - deltaBytes / fullBytes) * 1000) / 10)) : 0;
-                    return {
-                      success: true, ok: true, checkedAt: new Date().toISOString(), source: 'custom-feed', repoSlug,
-                      rateLimited: false, offlineOrUnavailable: false, distributionType, overlayActive: Boolean(overlayDir),
-                      currentVersion: curVer, latestVersion: latestVer, hasUpdate: compareSemver(latestVer, curVer) > 0,
-                      deltaSupported: Object.keys(remoteMf.files || {}).length > 0, changedFiles, unchangedCount, removedFiles: [],
-                      deltaBytes, fullBytes, savingsPct, feedBaseUrl,
-                      releaseUrl: feedBaseUrl || fallbackReleaseUrl, releaseNotes: `Photorium v${latestVer} differential update feed`,
-                    };
-                  }
-                  customFeedError = { errorCode: 'invalid_response', errorDetail: `${feedLabel} returned invalid JSON.` };
-                } else {
-                  const fCls = classifyErr(null, fRes.status, feedLabel);
-                  customFeedError = { httpStatus: fRes.status, errorCode: fCls.errorCode, errorDetail: fCls.errorDetail };
-                }
-              } catch (e) {
-                const fCls = classifyErr(e, undefined, feedLabel);
-                customFeedError = { errorCode: fCls.errorCode, errorDetail: fCls.errorDetail };
-              }
-            }
-          }
           const ghHeaders = {
-            'User-Agent': `Photorium-Studio-Desktop/${curVer}`,
+            'User-Agent': 'Photorium-Studio-Desktop/1.86.8',
             Accept: 'application/vnd.github+json',
             'Cache-Control': 'no-cache, no-store',
             Pragma: 'no-cache',
           };
-          if (process.env.GITHUB_TOKEN) ghHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+          const REPO_SLUG = 'Kirollos000/ShutterGlass-Studio';
           let data = null;
           let source = 'github-releases';
+          let targetLabel = REPO_SLUG;
+          let customFeedWarning = '';
+          let customFeedCls = null;
+          let customFeedStatus = null;
+          let customFeedBaseUrl = '';
           let rateLimited = false;
           let lastCls = { errorCode: 'unknown', errorDetail: '' };
           let lastStatus = null;
-          try {
-            const res = await fetchTimed(`https://api.github.com/repos/${repoSlug}/releases/latest?_t=${Date.now()}`, {
-              cache: 'no-store',
-              headers: ghHeaders,
-            });
-            if (res.ok) {
-              data = await res.json();
-            } else {
-              lastStatus = res.status;
-              lastCls = classifyErr(null, res.status);
-              if (lastCls.errorCode === 'rate_limited') rateLimited = true;
+
+          if (explicitFeed) {
+            const cleanFeed = explicitFeed.replace(/\/+$/, '');
+            const isJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
+            const mfUrl = isJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`;
+            try {
+              const cfRes = await fetchTimed(mfUrl + (mfUrl.includes('?') ? '' : `?_t=${Date.now()}`), {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
+              }, 7000);
+              if (cfRes.ok) {
+                const parsed = await cfRes.json();
+                if (parsed && parsed.files && typeof parsed.files === 'object') {
+                  customFeedBaseUrl = isJson
+                    ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
+                    : cleanFeed;
+                  data = { tag_name: `v${parsed.version || curVer}`, html_url: customFeedBaseUrl, body: `Photorium v${parsed.version || curVer}`, assets: [], _customManifest: parsed };
+                  source = 'custom-feed';
+                  targetLabel = cleanFeed;
+                } else {
+                  customFeedCls = { errorCode: 'invalid_response', errorDetail: `Custom feed (${cleanFeed}) returned invalid JSON.` };
+                  customFeedWarning = customFeedCls.errorDetail;
+                }
+              } else {
+                customFeedStatus = cfRes.status;
+                const c = classifyErr(null, cfRes.status);
+                customFeedCls = { errorCode: c.errorCode, errorDetail: `Custom feed (${cleanFeed}) returned HTTP ${cfRes.status}.` };
+                customFeedWarning = customFeedCls.errorDetail;
+              }
+            } catch (e) {
+              const c = classifyErr(e);
+              customFeedCls = { errorCode: c.errorCode, errorDetail: `Custom feed (${cleanFeed}) failed: ${c.errorDetail}` };
+              customFeedWarning = customFeedCls.errorDetail;
             }
-          } catch (e) {
-            lastCls = classifyErr(e);
+          }
+
+          if (!data) {
+            try {
+              const res = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: ghHeaders,
+              });
+              if (res.ok) {
+                data = await res.json();
+              } else {
+                lastStatus = res.status;
+                lastCls = res.status === 404
+                  ? { errorCode: 'not_found', errorDetail: `Release endpoint for ${REPO_SLUG} returned HTTP 404 (no published release found, or repo is private).` }
+                  : classifyErr(null, res.status);
+                if (lastCls.errorCode === 'rate_limited') rateLimited = true;
+              }
+            } catch (e) {
+              lastCls = classifyErr(e);
+            }
           }
           if (!data && !rateLimited) {
             try {
-              const listRes = await fetchTimed(`https://api.github.com/repos/${repoSlug}/releases?per_page=10&_t=${Date.now()}`, {
+              const listRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases?per_page=10&_t=${Date.now()}`, {
                 cache: 'no-store',
                 headers: ghHeaders,
               });
@@ -948,71 +899,61 @@ try {
               lastCls = classifyErr(e);
             }
           }
+          if (!data && !rateLimited) {
+            try {
+              const tagsRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/tags?per_page=5&_t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: ghHeaders,
+              });
+              if (tagsRes.ok) {
+                const tags = await tagsRes.json();
+                const validTags = (Array.isArray(tags) ? tags : [])
+                  .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+                  .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+                  .sort((a, b) => compareSemver(b.ver, a.ver));
+                if (validTags[0]) {
+                  data = { tag_name: validTags[0].name, html_url: `https://github.com/${REPO_SLUG}/releases/tag/${validTags[0].name}`, body: '', assets: [] };
+                  source = 'github-tags';
+                }
+              }
+            } catch {}
+          }
           if (!data) {
             // Zero-rate-limit GitHub HTML redirect probe
             try {
-              const redir = await fetchTimed(`https://github.com/${repoSlug}/releases/latest?_t=${Date.now()}`, {
+              const redir = await fetchTimed(`https://github.com/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
                 redirect: 'manual',
                 cache: 'no-store',
-                headers: { 'User-Agent': `Photorium-Studio-Desktop/${curVer}`, 'Cache-Control': 'no-cache, no-store' },
+                headers: { 'User-Agent': 'Photorium-Studio-Desktop/1.86.8', 'Cache-Control': 'no-cache, no-store' },
               }, 6000);
               const loc = redir.headers.get('location') || '';
               const m = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
               if (m && m[1]) {
-                data = { tag_name: `v${m[1]}`, html_url: `https://github.com/${repoSlug}/releases/tag/v${m[1]}`, body: '', assets: [] };
+                data = { tag_name: `v${m[1]}`, html_url: `https://github.com/${REPO_SLUG}/releases/tag/v${m[1]}`, body: '', assets: [] };
                 source = 'github-redirect-probe';
               }
             } catch (e) {
               if (!lastCls.errorDetail) lastCls = classifyErr(e);
             }
           }
-          let defaultBranch = 'main';
-          if (!data && !rateLimited && (lastStatus === 404 || lastCls.errorCode === 'not_found')) {
-            try {
-              const repoRes = await fetchTimed(`https://api.github.com/repos/${repoSlug}?_t=${Date.now()}`, {
-                cache: 'no-store',
-                headers: ghHeaders,
-              }, 5000);
-              if (repoRes.status === 404) {
-                lastStatus = 404;
-                lastCls = {
-                  errorCode: 'repo_inaccessible',
-                  errorDetail: `GitHub repository ${repoSlug} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo (or a public releases-only repo) Public, or configure a custom HTTPS update feed.`,
-                };
-              } else if (repoRes.ok) {
-                const repoJson = await repoRes.json();
-                if (repoJson && typeof repoJson.default_branch === 'string' && repoJson.default_branch.trim()) {
-                  defaultBranch = repoJson.default_branch.trim();
-                }
-                lastStatus = 404;
-                lastCls = {
-                  errorCode: 'not_found',
-                  errorDetail: `Repository ${repoSlug} is reachable, but has no published (non-draft) release yet (HTTP 404).`,
-                };
-              }
-            } catch {}
-          }
-          if (!data && lastCls.errorCode !== 'repo_inaccessible') {
+          if (!data) {
             // Raw GitHub & jsDelivr mirror fallbacks
-            const branches = Array.from(new Set([defaultBranch, 'main', 'master']));
-            outer: for (const br of branches) {
-              for (const [mSrc, verUrl] of [
-                ['github-raw-main', `https://raw.githubusercontent.com/${repoSlug}/${br}/VERSION?_t=${Date.now()}`],
-                ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${repoSlug}@${br}/VERSION?_t=${Date.now()}`],
-              ]) {
-                try {
-                  const vr = await fetchTimed(verUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
-                  if (vr.ok) {
-                    const v = (await vr.text()).trim().replace(/^v/i, '');
-                    if (/^\d+\.\d+\.\d+/.test(v)) {
-                      data = { tag_name: `v${v}`, html_url: fallbackReleaseUrl, body: `Photorium v${v}`, assets: [] };
-                      source = mSrc;
-                      break outer;
-                    }
+            for (const [mSrc, verUrl] of [
+              ['github-raw-main', `https://raw.githubusercontent.com/${REPO_SLUG}/main/VERSION?_t=${Date.now()}`],
+              ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/VERSION?_t=${Date.now()}`],
+            ]) {
+              try {
+                const vr = await fetchTimed(verUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
+                if (vr.ok) {
+                  const v = (await vr.text()).trim().replace(/^v/i, '');
+                  if (/^\d+\.\d+\.\d+/.test(v)) {
+                    data = { tag_name: `v${v}`, html_url: `https://github.com/${REPO_SLUG}/releases/latest`, body: `Photorium v${v}`, assets: [] };
+                    source = mSrc;
+                    break;
                   }
-                } catch (e) {
-                  if (!lastCls.errorDetail) lastCls = classifyErr(e);
                 }
+              } catch (e) {
+                if (!lastCls.errorDetail) lastCls = classifyErr(e);
               }
             }
           }
@@ -1023,58 +964,69 @@ try {
               ? data.assets.find((a) => String(a.name || '').toLowerCase() === 'delta-manifest.json')
               : null;
             const rawBaseUrl = latestVer
-              ? `https://raw.githubusercontent.com/${repoSlug}/v${latestVer}`
-              : `https://raw.githubusercontent.com/${repoSlug}/${defaultBranch}`;
+              ? `https://raw.githubusercontent.com/${REPO_SLUG}/v${latestVer}`
+              : `https://raw.githubusercontent.com/${REPO_SLUG}/main`;
             const mfCandidates = [
               deltaAsset && deltaAsset.browser_download_url,
-              latestVer ? `https://github.com/${repoSlug}/releases/download/v${latestVer}/delta-manifest.json` : '',
+              latestVer ? `https://github.com/${REPO_SLUG}/releases/download/v${latestVer}/delta-manifest.json` : '',
               `${rawBaseUrl}/public/static/data/delta-manifest.json?_t=${Date.now()}`,
-              `https://cdn.jsdelivr.net/gh/${repoSlug}@${defaultBranch}/public/static/data/delta-manifest.json?_t=${Date.now()}`,
+              `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/public/static/data/delta-manifest.json?_t=${Date.now()}`,
             ].filter(Boolean);
-            let diffInfo = { deltaSupported: false, changedFiles: [], unchangedCount: 0, removedFiles: [], deltaBytes: 0, fullBytes: 0, savingsPct: 0, feedBaseUrl: '' };
-            for (const mfUrl of mfCandidates) {
-              try {
-                const mfRes = await fetchTimed(mfUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
-                if (mfRes.ok) {
-                  const remoteMf = await mfRes.json();
-                  const localMf = readLocalDeltaManifestElectron(appRoot, overlayDir);
-                  const changedFiles = [];
-                  let unchangedCount = 0;
-                  let deltaBytes = 0;
-                  let fullBytes = 0;
-                  for (const [rel, meta] of Object.entries(remoteMf.files || {})) {
-                    if (!isSafeDeltaRelPath(rel) || !meta || !meta.sha256) continue;
-                    const sz = Number(meta.size || 0);
-                    fullBytes += sz;
-                    const lm = localMf.files[rel];
-                    if (lm && String(lm.sha256 || '').toLowerCase() === String(meta.sha256).toLowerCase()) {
-                      unchangedCount++;
-                    } else {
-                      deltaBytes += sz;
-                      changedFiles.push({ path: rel, sha256: String(meta.sha256).toLowerCase(), size: sz, nativeCritical: Boolean(meta.nativeCritical) });
-                    }
-                  }
-                  const savingsPct = fullBytes > 0 ? Math.max(0, Math.min(100, Math.round((1 - deltaBytes / fullBytes) * 1000) / 10)) : 0;
-                  diffInfo = {
-                    deltaSupported: Object.keys(remoteMf.files || {}).length > 0,
-                    changedFiles,
-                    unchangedCount,
-                    removedFiles: [],
-                    deltaBytes,
-                    fullBytes,
-                    savingsPct,
-                    feedBaseUrl: mfUrl.includes('cdn.jsdelivr.net') ? `https://cdn.jsdelivr.net/gh/${repoSlug}@${defaultBranch}` : rawBaseUrl,
-                  };
-                  break;
+            let diffInfo = { deltaSupported: false, changedFiles: [], unchangedCount: 0, removedFiles: [], deltaBytes: 0, fullBytes: 0, savingsPct: 0, feedBaseUrl: customFeedBaseUrl || '' };
+            const computeDiffFromRemote = (remoteMf, feedBase) => {
+              const localMf = readLocalDeltaManifestElectron(appRoot, overlayDir);
+              const changedFiles = [];
+              let unchangedCount = 0;
+              let deltaBytes = 0;
+              let fullBytes = 0;
+              for (const [rel, meta] of Object.entries(remoteMf.files || {})) {
+                if (!isSafeDeltaRelPath(rel) || !meta || !meta.sha256) continue;
+                const sz = Number(meta.size || 0);
+                fullBytes += sz;
+                const lm = localMf.files[rel];
+                if (lm && String(lm.sha256 || '').toLowerCase() === String(meta.sha256).toLowerCase()) {
+                  unchangedCount++;
+                } else {
+                  deltaBytes += sz;
+                  changedFiles.push({ path: rel, sha256: String(meta.sha256).toLowerCase(), size: sz, nativeCritical: Boolean(meta.nativeCritical) });
                 }
-              } catch {}
+              }
+              const savingsPct = fullBytes > 0 ? Math.max(0, Math.min(100, Math.round((1 - deltaBytes / fullBytes) * 1000) / 10)) : 0;
+              return {
+                deltaSupported: Object.keys(remoteMf.files || {}).length > 0,
+                changedFiles,
+                unchangedCount,
+                removedFiles: [],
+                deltaBytes,
+                fullBytes,
+                savingsPct,
+                feedBaseUrl: feedBase,
+              };
+            };
+            if (data._customManifest) {
+              diffInfo = computeDiffFromRemote(data._customManifest, customFeedBaseUrl);
+            } else {
+              for (const mfUrl of mfCandidates) {
+                try {
+                  const mfRes = await fetchTimed(mfUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
+                  if (mfRes.ok) {
+                    const remoteMf = await mfRes.json();
+                    diffInfo = computeDiffFromRemote(
+                      remoteMf,
+                      mfUrl.includes('cdn.jsdelivr.net') ? `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main` : rawBaseUrl,
+                    );
+                    break;
+                  }
+                } catch {}
+              }
             }
             return {
               success: true,
               ok: true,
               checkedAt: new Date().toISOString(),
               source,
-              repoSlug,
+              targetLabel,
+              customFeedWarning: customFeedWarning || undefined,
               rateLimited,
               offlineOrUnavailable: false,
               distributionType,
@@ -1083,23 +1035,24 @@ try {
               latestVersion: latestVer || curVer,
               hasUpdate,
               ...diffInfo,
-              releaseUrl: data.html_url || fallbackReleaseUrl,
+              releaseUrl: data.html_url || `https://github.com/${REPO_SLUG}/releases/latest`,
               releaseNotes: data.body || '',
             };
           }
-          if (customFeedError) {
+          if (customFeedCls) {
             return {
               success: false,
               ok: false,
               offlineOrUnavailable: true,
-              repoSlug,
               rateLimited,
-              httpStatus: customFeedError.httpStatus ?? lastStatus,
-              errorCode: customFeedError.errorCode,
-              errorDetail: `${customFeedError.errorDetail} Fallback check (${repoSlug}): ${lastCls.errorDetail || 'unavailable'}.`,
-              error: customFeedError.errorDetail,
+              httpStatus: customFeedStatus || lastStatus,
+              errorCode: customFeedCls.errorCode,
+              errorDetail: `${customFeedCls.errorDetail} Fallback checks for ${REPO_SLUG} also failed (${lastCls.errorDetail || 'unreachable'}).`,
+              error: customFeedCls.errorDetail,
               checkedAt: new Date().toISOString(),
               source: 'custom-feed',
+              targetLabel: explicitFeed.replace(/\/+$/, ''),
+              customFeedWarning: customFeedCls.errorDetail,
               currentVersion: curVer,
               latestVersion: curVer,
               hasUpdate: false,
@@ -1110,14 +1063,14 @@ try {
             success: false,
             ok: false,
             offlineOrUnavailable: true,
-            repoSlug,
             rateLimited,
             httpStatus: lastStatus,
             errorCode: lastCls.errorCode,
-            errorDetail: lastCls.errorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
-            error: lastCls.errorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
+            errorDetail: lastCls.errorDetail || `Could not reach ${REPO_SLUG} GitHub Releases or fallback mirrors.`,
+            error: lastCls.errorDetail || `Could not reach ${REPO_SLUG} GitHub Releases or fallback mirrors.`,
             checkedAt: new Date().toISOString(),
             source: 'unavailable',
+            targetLabel: REPO_SLUG,
             currentVersion: curVer,
             latestVersion: curVer,
             hasUpdate: false,
@@ -1132,6 +1085,8 @@ try {
             errorDetail: e && e.message ? e.message : String(e),
             error: e && e.message ? e.message : String(e),
             checkedAt: new Date().toISOString(),
+            source: 'unavailable',
+            targetLabel: explicitFeed || 'Kirollos000/ShutterGlass-Studio',
             currentVersion: curVer,
             latestVersion: curVer,
             hasUpdate: false,

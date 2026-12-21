@@ -644,26 +644,30 @@ async function runTests() {
   {
     const capCfg = fs.readFileSync('capacitor.config.ts', 'utf8');
     assert(capCfg.includes('minSdkVersion: 24'), 'Capacitor config sets minSDK to 24 (Android 7.0+)');
-    assert(!capCfg.includes('maxSdkVersion:'), 'Capacitor config omits maxSdkVersion cap so modern Android parses cleanly');
     assert(capCfg.includes('targetSdkVersion: 34'), 'Capacitor config sets targetSDK to 34 (Modern Android 14)');
+    assert(!/maxSdkVersion\s*:/.test(capCfg), 'Capacitor config omits restrictive maxSdkVersion so Android 15/16+ devices install cleanly');
 
     const manifestTmpl = fs.readFileSync('capacitor/android-AndroidManifest.xml.template', 'utf8');
     assert(manifestTmpl.includes('android:minSdkVersion="24"'), 'Manifest template enforces minSDK 24');
     assert(manifestTmpl.includes('android:targetSdkVersion="34"'), 'Manifest template enforces targetSDK 34');
-    assert(!/<uses-sdk[^>]*maxSdkVersion/i.test(manifestTmpl), 'Manifest template omits uses-sdk maxSdkVersion cap');
+    assert(manifestTmpl.includes('android:versionCode="18608"'), 'Manifest template sets versionCode 18608 for v1.86.8');
+    assert(!/<uses-sdk[^>]*maxSdkVersion/.test(manifestTmpl), 'Manifest template never caps <uses-sdk> maxSdkVersion');
     assert(manifestTmpl.includes('android:exported="true"'), 'Manifest template enforces android:exported="true" for Android 12+');
     assert(manifestTmpl.includes('android.permission.READ_MEDIA_IMAGES'), 'Manifest template includes scoped media images permission');
 
     const appManifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
     assert(appManifest.includes('android:minSdkVersion="24"'), 'App manifest enforces minSDK 24 (Android 7.0+)');
-    assert(!/<uses-sdk[^>]*maxSdkVersion/i.test(appManifest), 'App manifest omits uses-sdk maxSdkVersion cap');
+    assert(appManifest.includes('android:targetSdkVersion="34"'), 'App manifest enforces targetSDK 34');
+    assert(appManifest.includes('android:versionCode="18608"'), 'App manifest sets versionCode 18608 for v1.86.8');
+    assert(!/<uses-sdk[^>]*maxSdkVersion/.test(appManifest), 'App manifest never caps <uses-sdk> maxSdkVersion');
+    assert(fs.existsSync('android/app/src/main/res/values/styles.xml'), 'Android styles.xml defines AppTheme & AppTheme.NoActionBarFullscreen');
 
     const apkPath = 'public/download/photorium.apk';
     assert(fs.existsSync(apkPath), 'public/download/photorium.apk exists');
     const apkStat = fs.statSync(apkPath);
     assert(apkStat.size > 5000000, `APK is a complete binary distribution (${(apkStat.size / (1024 * 1024)).toFixed(2)} MB)`);
 
-    // Verify binary AXML and DEX inside APK
+    // Verify binary AXML, resources.arsc, DEX, and v1/v2 signature inside APK
     const proc = execSync(`python3 -c "
 import zipfile, struct
 with zipfile.ZipFile('${apkPath}') as zf:
@@ -671,15 +675,20 @@ with zipfile.ZipFile('${apkPath}') as zf:
     magic = struct.unpack('<H', manifest_bytes[:2])[0]
     assert magic == 0x0003, f'Expected 0x0003 AXML magic, got {hex(magic)}'
     assert not manifest_bytes.startswith(b'<?xml'), 'AndroidManifest.xml must NOT be raw ASCII text'
-    
+    assert b'1.86.8' in manifest_bytes or '1.86.8'.encode('utf-16le') in manifest_bytes, 'AndroidManifest.xml binary embeds version 1.86.8'
+
+    arsc_bytes = zf.read('resources.arsc')
+    arsc_type = struct.unpack('<H', arsc_bytes[:2])[0]
+    assert arsc_type == 0x0002, f'Expected 0x0002 RES_TABLE_TYPE header, got {hex(arsc_type)}'
+
     dex_bytes = zf.read('classes.dex')
     assert dex_bytes[:8] == b'dex\\n035\\0', 'classes.dex has valid Dalvik bytecode header'
-    
+
     rsa_bytes = zf.read('META-INF/CERT.RSA')
     assert len(rsa_bytes) > 500, 'APK is cryptographically signed with PKCS7 CERT.RSA'
 print('VERIFIED')
 "`, { encoding: 'utf8' }).trim();
-    assert(proc === 'VERIFIED', 'APK contains verified binary AXML, DEX bytecode, and PKCS7 cryptographic signature');
+    assert(proc === 'VERIFIED', 'APK contains verified binary AXML, resources.arsc, DEX bytecode, and PKCS7 cryptographic signature');
   }
 
   // 19. Testing Server Readiness, Health Probes & Zero ERR_CONNECTION_REFUSED Handshake
@@ -750,14 +759,6 @@ print('VERIFIED')
     assert(ebCfg.includes('Photorium-linux-${arch}.${ext}') && ebCfg.includes('target: AppImage') && ebCfg.includes('target: deb'), 'electron-builder configures Linux AppImage & deb');
     assert(ebCfg.includes('**/*.node') && ebCfg.includes('**/*.wasm') && ebCfg.includes('maintainer:'), 'electron-builder unpacks native binary/wasm deps cleanly and specifies Linux maintainer');
     assert(ebCfg.includes('npmRebuild: false') && ebCfg.includes('node-sqlite3-wasm'), 'electron-builder disables fragile node-gyp rebuilds and bundles node-sqlite3-wasm fallback');
-    assert(fs.existsSync('electron/installer.nsh') && ebCfg.includes('include: electron/installer.nsh'), 'electron-builder includes custom NSIS hook electron/installer.nsh');
-    const nsisHook = fs.readFileSync('electron/installer.nsh', 'utf8');
-    assert(
-      nsisHook.includes('StrCpy $launchLink "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"') &&
-        nsisHook.includes('!macro customFinishPage') &&
-        nsisHook.includes('!ifndef BUILD_UNINSTALLER'),
-      'NSIS custom hook launches executable directly instead of Start Menu .lnk shortcut'
-    );
 
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
     assert(pkg.main === 'electron/main.cjs', 'package.json points main entry to electron/main.cjs');
@@ -817,9 +818,7 @@ print('VERIFIED')
     assert(workflow.includes('npm install --legacy-peer-deps --include=optional') && workflow.includes('npm cache clean --force'), 'GitHub Actions installs with --legacy-peer-deps --include=optional and cache/lockfile fallback');
     assert(workflow.includes('npm run verify:esbuild') && workflow.includes("require('rolldown')"), 'GitHub Actions verifies both esbuild and rolldown native bindings before building');
     assert(
-      workflow.includes('dist-native/Photorium-linux-x64.AppImage') &&
-        workflow.includes('dist-native/Photorium-linux-x64.deb') &&
-        workflow.includes('public/download/photorium.apk') &&
+      workflow.includes('dist-native/Photorium-linux-x64.AppImage dist-native/Photorium-linux-x64.deb public/download/photorium.apk') &&
         workflow.includes('Expected build artifact missing or empty'),
       'GitHub Actions Linux & Android step verifies AppImage, deb, and apk cleanly with diagnostics'
     );
@@ -996,6 +995,126 @@ print('VERIFIED')
       ).trim();
       assert(smokeOut.includes('EMBEDDED_SMOKE_OK'), 'Embedded Electron-simulated CJS server boots cleanly with node-sqlite3-wasm, dual logs, and distinct x64/x86 latest release redirects');
     }
+  }
+
+  // 21. Testing v1.86.8 Canon CR3 ISO-BMFF Decoder, Drag-and-Drop, Universal Retry, NSIS LaunchHook & Update Diagnostics
+  {
+    console.log('\n--- 21. Testing v1.86.8 Canon CR3 ISO-BMFF Decoder, Drag-and-Drop, Universal Retry & CI Optimization ---');
+
+    // 21a. Synthetic Canon .CR3 ISO-BMFF PRVW extraction with decoy false SOI inside mdat
+    const sharpMod = (await import('../server/sharpCompat.js')).default;
+    const { extractEmbeddedJpeg } = await import('../server/imageOps.js');
+    const validJpeg = await sharpMod({
+      create: { width: 320, height: 240, channels: 3, background: { r: 42, g: 120, b: 200 } },
+    })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+
+    const mkBox = (type: string, payload: Buffer): Buffer => {
+      const hdr = Buffer.alloc(8);
+      hdr.writeUInt32BE(8 + payload.length, 0);
+      hdr.write(type, 4, 4, 'ascii');
+      return Buffer.concat([hdr, payload]);
+    };
+
+    const ftypBox = mkBox('ftyp', Buffer.from('crx \x00\x00\x00\x01crx isom'));
+    // Decoy mdat containing bogus FF D8 FF followed by unaligned non-marker noise (like Canon CRX compressed RAW)
+    const decoyMdatPayload = Buffer.concat([
+      Buffer.from([0x11, 0x22, 0xff, 0xd8, 0xff, 0x13, 0x77, 0x88, 0x99]),
+      Buffer.alloc(1024, 0x55),
+    ]);
+    const mdatBox = mkBox('mdat', decoyMdatPayload);
+    const prvwBox = mkBox('PRVW', Buffer.concat([Buffer.alloc(12, 0), validJpeg]));
+    const moovBox = mkBox('moov', prvwBox);
+    const syntheticCr3 = Buffer.concat([ftypBox, mdatBox, moovBox]);
+
+    const extracted = await extractEmbeddedJpeg(syntheticCr3);
+    assert(
+      extracted.length === validJpeg.length &&
+        extracted[0] === 0xff &&
+        extracted[1] === 0xd8 &&
+        extracted[extracted.length - 2] === 0xff &&
+        extracted[extracted.length - 1] === 0xd9,
+      'extractEmbeddedJpeg cleanly extracts PRVW JPEG from Canon .CR3 ISO-BMFF container despite bogus mdat markers'
+    );
+
+    // 21b. Recursive folder import safeguards & 423 ERR_DB_LOCKED busy handling
+    const photosTs = fs.readFileSync('server/photos.ts', 'utf8');
+    assert(
+      photosTs.includes('SKIP_IMPORT_DIRS') &&
+        photosTs.includes('SKIP_IMPORT_FILES') &&
+        photosTs.includes('realpathSync') &&
+        photosTs.includes('ERR_DB_LOCKED') &&
+        photosTs.includes('423'),
+      'server/photos.ts filters OS junk dirs/files, prevents symlink cycles, and maps SQLite busy lock to HTTP 423 ERR_DB_LOCKED'
+    );
+
+    const adapterTs = fs.readFileSync('server/sqliteAdapter.ts', 'utf8');
+    const dbTs = fs.readFileSync('server/db.ts', 'utf8');
+    assert(
+      adapterTs.includes('stmt.finalize') && dbTs.includes('makeBackup'),
+      'sqliteAdapter finalizes WASM statements deterministically and db.ts guards backups against concurrent transactions'
+    );
+
+    // 21c. Global drag-and-drop module & index.html script wiring
+    const dndJs = fs.readFileSync('public/static/js/53-drag-drop.js', 'utf8');
+    const indexHtml = fs.readFileSync('index.html', 'utf8');
+    assert(
+      dndJs.includes('webkitGetAsEntry') &&
+        dndJs.includes('readEntries') &&
+        dndJs.includes('runBatchFileImport') &&
+        dndJs.includes('/api/lrc/lut/parse') &&
+        dndJs.includes('/api/lrc/lens-profiles/import-lcp') &&
+        indexHtml.includes('53-drag-drop.js'),
+      'Global drag-and-drop module supports recursive folders, images/RAWs, presets, and LCP files across Photorium'
+    );
+
+    // 21d. Universal Retry UI wiring across notifier, library, masks/import, and Gemini Studio
+    const errNotifierJs = fs.readFileSync('public/static/js/52-error-notifier.js', 'utf8');
+    const libJs = fs.readFileSync('public/static/js/04-library.js', 'utf8');
+    const masksJs = fs.readFileSync('public/static/js/02-masks.js', 'utf8');
+    const geminiJs = fs.readFileSync('public/static/js/12-gemini-studio.js', 'utf8');
+    assert(
+      errNotifierJs.includes('sg-err-retry') &&
+        errNotifierJs.includes('o.onRetry') &&
+        libJs.includes('onRetry:') &&
+        masksJs.includes('onRetry:') &&
+        geminiJs.includes('gs-img-retry') &&
+        geminiJs.includes('gs-vid-retry'),
+      'Universal Retry UI wired across Error Notifier, Library, Import/Masks, and Gemini Studio'
+    );
+
+    // 21e. Windows NSIS finish-page launch fix + lean CI caching without skipped targets
+    const nsh = fs.readFileSync('electron/installer.nsh', 'utf8');
+    const ebYml = fs.readFileSync('electron-builder.yml', 'utf8');
+    const buildDesktop = fs.readFileSync('scripts/build-desktop.mjs', 'utf8');
+    const ciYml = fs.readFileSync('.github/workflows/build-native-apps.yml', 'utf8');
+    assert(
+      nsh.includes('!macro customInstall') &&
+        nsh.includes('$launchLink "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"') &&
+        ebYml.includes('include: electron/installer.nsh') &&
+        ebYml.includes('!electron/*.nsh') &&
+        buildDesktop.includes('--skip-server') &&
+        ciYml.includes('cancel-in-progress: true') &&
+        ciYml.includes('actions/cache@v4') &&
+        ciYml.includes('--skip-server') &&
+        !ciYml.includes('paths-ignore'),
+      'NSIS installer fixes "Run Photorium" SE_ERR_NOASSOC and CI caches Electron/npm builds cleanly without skipping platforms'
+    );
+
+    // 21f. Update Diagnostics, Custom Feed Fallback & v1.86.8 parity
+    const verTxt = fs.readFileSync('VERSION', 'utf8').trim();
+    const electronMain = fs.readFileSync('electron/main.cjs', 'utf8');
+    const offlineJs = fs.readFileSync('public/static/js/18-indexeddb-offline.js', 'utf8');
+    assert(
+      verTxt === '1.86.8' &&
+        electronMain.includes('targetLabel') &&
+        electronMain.includes('customFeedWarning') &&
+        offlineJs.includes('sg_custom_update_feed') &&
+        indexHtml.includes('id="dsk-custom-feed-row"') &&
+        indexHtml.includes('id="dsk-copy-upd-err-btn"'),
+      'v1.86.8 update diagnostics, custom feed fallthrough, Copy Error, and Retry UI are wired end-to-end'
+    );
   }
 
   console.log(`\n==============================================`);

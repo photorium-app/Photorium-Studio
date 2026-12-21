@@ -19,7 +19,6 @@ import {
   sourceId,
   type PhotoRow,
 } from './db.js';
-import { isSqliteBusyOrLockError, withSqliteBusyRetry } from './sqliteAdapter.js';
 import {
   RAW_EXTS,
   DEFAULT_MAX,
@@ -210,7 +209,7 @@ export function registerPhotoRoutes(app: Express): void {
   });
 
   app.get('/sw.js', (_req: Request, res: Response) => {
-    const releaseVer = String(getReleaseVersion() || '1.86.6').replace(/[^a-zA-Z0-9._-]/g, '');
+    const releaseVer = String(getReleaseVersion() || '1.86.8').replace(/[^a-zA-Z0-9._-]/g, '');
     const swCode = `
 const CACHE_NAME = 'photorium-shell-${releaseVer}';
 const PRECACHE_URLS = [
@@ -419,57 +418,48 @@ self.addEventListener('fetch', (event) => {
     });
   });
 
-  // Zero-copy recursive folder/file import (Electron desktop only — validates paths strictly, skips OS junk dirs)
-  const IGNORED_DIR_NAMES = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trash', '.trashes', 'node_modules']);
-  function collectSupportedFiles(inputPaths: string[], maxCount = 5000): {
-    files: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }>;
-    folderCount: number;
-    skippedUnsupported: number;
-  } {
-    const files: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> = [];
-    const visitedDirs = new Set<string>();
-    const visitedFiles = new Set<string>();
-    let folderCount = 0;
-    let skippedUnsupported = 0;
+  const SKIP_IMPORT_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trash', '.git', 'node_modules']);
+  const SKIP_IMPORT_FILES = new Set(['thumbs.db', 'desktop.ini', '.ds_store']);
 
+  // Zero-copy native folder/file import (Electron desktop only — validates paths strictly)
+  function collectSupportedFiles(inputPaths: string[], maxCount = 5000): Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> {
+    const out: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> = [];
+    const visitedDirs = new Set<string>();
     const walk = (rawPath: string) => {
-      if (files.length >= maxCount || typeof rawPath !== 'string' || !rawPath.trim()) return;
+      if (out.length >= maxCount || typeof rawPath !== 'string' || !rawPath.trim()) return;
       const abs = path.resolve(rawPath);
       let stat: fs.Stats;
       try { stat = fs.lstatSync(abs); } catch { return; }
       if (stat.isSymbolicLink()) return;
       if (stat.isDirectory()) {
-        const lowerName = path.basename(abs).toLowerCase();
-        if (IGNORED_DIR_NAMES.has(lowerName)) return;
+        const dirNameLower = path.basename(abs).toLowerCase();
+        if (SKIP_IMPORT_DIRS.has(dirNameLower)) return;
         let canonical = abs;
-        try { canonical = fs.realpathSync(abs); } catch {}
+        try { canonical = fs.realpathSync(abs); } catch { return; }
         if (visitedDirs.has(canonical)) return;
         visitedDirs.add(canonical);
-        folderCount++;
         let entries: string[];
-        try { entries = fs.readdirSync(abs).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch { return; }
+        try {
+          entries = fs.readdirSync(abs).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+        } catch {
+          return;
+        }
         for (const entry of entries) {
-          if (entry.startsWith('.')) continue;
-          if (IGNORED_DIR_NAMES.has(entry.toLowerCase())) continue;
+          if (entry.startsWith('.') || entry.startsWith('._')) continue;
           walk(path.join(abs, entry));
-          if (files.length >= maxCount) break;
+          if (out.length >= maxCount) break;
         }
         return;
       }
       if (!stat.isFile()) return;
       const base = path.basename(abs);
-      if (base.startsWith('._') || base.toLowerCase() === 'thumbs.db' || base.toLowerCase() === 'desktop.ini') return;
+      if (base.startsWith('.') || base.startsWith('._') || SKIP_IMPORT_FILES.has(base.toLowerCase())) return;
       const ext = (path.extname(base).slice(1) || '').toLowerCase();
-      if (!SUPPORTED_IMPORT_EXTS.has(ext)) {
-        skippedUnsupported++;
-        return;
-      }
-      if (visitedFiles.has(abs)) return;
-      visitedFiles.add(abs);
-      files.push({ absPath: abs, filename: base, ext, size: stat.size, isRaw: RAW_EXTS.has(ext) });
+      if (!SUPPORTED_IMPORT_EXTS.has(ext)) return;
+      out.push({ absPath: abs, filename: base, ext, size: stat.size, isRaw: RAW_EXTS.has(ext) });
     };
     for (const p of inputPaths) walk(p);
-    return { files, folderCount, skippedUnsupported };
+    return out;
   }
 
   function estimateImportSeconds(files: Array<{ size: number; isRaw: boolean }>, workers: number): number {
@@ -495,8 +485,7 @@ self.addEventListener('fetch', (event) => {
       res.status(400).json({ error: 'No file or folder paths provided.' });
       return;
     }
-    const scan = collectSupportedFiles(rawPaths, 5000);
-    const discovered = scan.files;
+    const discovered = collectSupportedFiles(rawPaths, 5000);
     const rawCount = discovered.filter((f) => f.isRaw).length;
     const jpegCount = discovered.length - rawCount;
     const totalBytes = discovered.reduce((s, f) => s + f.size, 0);
@@ -507,8 +496,6 @@ self.addEventListener('fetch', (event) => {
       res.json({
         ok: true,
         count: discovered.length,
-        folderCount: scan.folderCount,
-        skippedUnsupported: scan.skippedUnsupported,
         rawCount,
         jpegCount,
         totalBytes,
@@ -529,9 +516,6 @@ self.addEventListener('fetch', (event) => {
       workers
     );
     if (batchRes.newIds.length || batchRes.ids.length) autoBackup(300).catch(() => {});
-    const failedPaths = batchRes.errorItems
-      .map((ei) => (typeof ei.index === 'number' && discovered[ei.index] ? discovered[ei.index].absPath : ''))
-      .filter(Boolean);
     res.json({
       ids: batchRes.ids,
       new: batchRes.newIds,
@@ -543,7 +527,6 @@ self.addEventListener('fetch', (event) => {
       totalReceived: batchRes.totalReceived,
       errors: batchRes.errors,
       errorItems: batchRes.errorItems,
-      failedPaths,
       processed: discovered.length,
       workers,
       estimatedSeconds,
@@ -645,49 +628,35 @@ self.addEventListener('fetch', (event) => {
     });
   });
 
-  const sendCatalogError = (res: Response, route: string, err: any) => {
-    const busy = isSqliteBusyOrLockError(err);
-    const code = busy ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL';
-    const message = String(err?.message || err || 'Catalog query failed');
-    const line = `[${new Date().toISOString()}] CRASH: [${route}] ${code}: ${err?.stack || message}\n`;
-    try {
-      const crashPath = process.env.PHOTORIUM_CRASH_LOG_PATH;
-      if (crashPath) fs.appendFileSync(crashPath, line, 'utf8');
-      process.stderr.write(line);
-    } catch {}
-    res.status(busy ? 503 : 500).json({ ok: false, code, error: message, route });
-  };
-
   app.get('/photos', (req: Request, res: Response) => {
     try {
       const q = req.query;
       const f = String(q.f || '');
       const needMeta = f === 'soft' || f === 'bursts' || f === 'top';
-      const result = withSqliteBusyRetry(() => {
-        let meta: Record<number, any> | undefined;
-        if (needMeta) {
-          const masterRows = db.prepare('SELECT id, master, sharp, taken, camera FROM photos WHERE master IS NULL').all() as PhotoRow[];
-          meta = libraryMeta(masterRows);
-        }
-        return queryIndexedCatalog(
-          db,
-          {
-            rating: Number(q.rating || 0),
-            flag: String(q.flag || ''),
-            coll: String(q.coll || ''),
-            q: String(q.q || ''),
-            sort: String(q.sort || 'id'),
-            f,
-            cam: String(q.cam || ''),
-            lens: String(q.lens || ''),
-            isoBand: String(q.isoBand || ''),
-            rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
-            limit: q.limit !== undefined ? Number(q.limit) : undefined,
-            offset: q.offset !== undefined ? Number(q.offset) : undefined,
-          },
-          meta
-        );
-      });
+      let meta: Record<number, any> | undefined;
+      if (needMeta) {
+        const masterRows = db.prepare('SELECT id, master, sharp, taken, camera FROM photos WHERE master IS NULL').all() as PhotoRow[];
+        meta = libraryMeta(masterRows);
+      }
+
+      const result = queryIndexedCatalog(
+        db,
+        {
+          rating: Number(q.rating || 0),
+          flag: String(q.flag || ''),
+          coll: String(q.coll || ''),
+          q: String(q.q || ''),
+          sort: String(q.sort || 'id'),
+          f,
+          cam: String(q.cam || ''),
+          lens: String(q.lens || ''),
+          isoBand: String(q.isoBand || ''),
+          rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
+          limit: q.limit !== undefined ? Number(q.limit) : undefined,
+          offset: q.offset !== undefined ? Number(q.offset) : undefined,
+        },
+        meta
+      );
 
       if (!needMeta && result.items.length > 0 && result.items.length <= 2000) {
         const sharps = result.items.map((x) => x.sharp).filter((v): v is number => typeof v === 'number' && v > 0).sort((a, b) => a - b);
@@ -703,7 +672,13 @@ self.addEventListener('fetch', (event) => {
       res.set('X-Catalog-Total', String(result.total));
       res.json(result.items);
     } catch (err: any) {
-      sendCatalogError(res, 'GET /photos', err);
+      const msg = String(err?.message || 'Catalog query failed');
+      const isBusy = /busy|locked|statements in progress/i.test(msg);
+      res.status(isBusy ? 423 : 500).json({
+        ok: false,
+        code: isBusy ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL',
+        error: msg,
+      });
     }
   });
 
@@ -712,38 +687,38 @@ self.addEventListener('fetch', (event) => {
       const q = req.query;
       const limit = Math.min(1000, Math.max(10, Number(q.limit || 250)));
       const offset = Math.max(0, Number(q.offset || 0));
-      const result = withSqliteBusyRetry(() =>
-        queryIndexedCatalog(db, {
-          rating: Number(q.rating || 0),
-          flag: String(q.flag || ''),
-          coll: String(q.coll || ''),
-          q: String(q.q || ''),
-          sort: String(q.sort || 'id'),
-          cam: String(q.cam || ''),
-          lens: String(q.lens || ''),
-          isoBand: String(q.isoBand || ''),
-          rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
-          limit,
-          offset,
-        })
-      );
+      const result = queryIndexedCatalog(db, {
+        rating: Number(q.rating || 0),
+        flag: String(q.flag || ''),
+        coll: String(q.coll || ''),
+        q: String(q.q || ''),
+        sort: String(q.sort || 'id'),
+        cam: String(q.cam || ''),
+        lens: String(q.lens || ''),
+        isoBand: String(q.isoBand || ''),
+        rawOnly: q.rawOnly === '1' || q.rawOnly === 'true',
+        limit,
+        offset,
+      });
       res.json(result);
     } catch (err: any) {
-      sendCatalogError(res, 'GET /api/catalog/page', err);
+      const msg = String(err?.message || 'Catalog page query failed');
+      const isBusy = /busy|locked|statements in progress/i.test(msg);
+      res.status(isBusy ? 423 : 500).json({ ok: false, code: isBusy ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL', error: msg });
     }
   });
 
   app.get('/api/catalog/facets', (_req: Request, res: Response) => {
     try {
-      res.json(withSqliteBusyRetry(() => getIndexedCatalogFacets(db)));
+      res.json(getIndexedCatalogFacets(db));
     } catch (err: any) {
-      sendCatalogError(res, 'GET /api/catalog/facets', err);
+      res.status(500).json({ ok: false, code: 'ERR_APP_INTERNAL', error: err?.message || 'Facets query failed' });
     }
   });
 
   app.get('/facets', (_req: Request, res: Response) => {
     try {
-      const facets = withSqliteBusyRetry(() => getIndexedCatalogFacets(db));
+      const facets = getIndexedCatalogFacets(db);
       res.json({
         cameras: facets.cameras.map((c) => c.value),
         lenses: facets.lenses.map((l) => l.value),
@@ -752,7 +727,7 @@ self.addEventListener('fetch', (event) => {
         queryMs: facets.queryMs,
       });
     } catch (err: any) {
-      sendCatalogError(res, 'GET /facets', err);
+      res.status(500).json({ ok: false, code: 'ERR_APP_INTERNAL', error: err?.message || 'Facets query failed' });
     }
   });
 
@@ -1008,16 +983,10 @@ self.addEventListener('fetch', (event) => {
 
   // Collections
   app.get('/collections', (_req: Request, res: Response) => {
-    try {
-      const rows = withSqliteBusyRetry(() =>
-        db
-          .prepare('SELECT c.id, c.name, COUNT(p.photo_id) AS n FROM collections c LEFT JOIN cp p ON p.collection_id = c.id GROUP BY c.id ORDER BY LOWER(c.name)')
-          .all()
-      );
-      res.json(rows);
-    } catch (err: any) {
-      sendCatalogError(res, 'GET /collections', err);
-    }
+    const rows = db
+      .prepare('SELECT c.id, c.name, COUNT(p.photo_id) AS n FROM collections c LEFT JOIN cp p ON p.collection_id = c.id GROUP BY c.id ORDER BY LOWER(c.name)')
+      .all();
+    res.json(rows);
   });
 
   app.post('/collections', (req: Request, res: Response) => {

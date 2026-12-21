@@ -191,6 +191,7 @@
         </div>
         <div class="gs-actions">
           <button type="button" id="gs-img-go" class="gs-btn-primary">✦ Generate / Edit Image</button>
+          <button type="button" id="gs-img-retry" hidden>Retry</button>
           <span id="gs-img-status" class="gs-status"></span>
         </div>
       </div>
@@ -230,6 +231,7 @@
         </div>
         <div class="gs-actions">
           <button type="button" id="gs-vid-go" class="gs-btn-primary">✦ Animate to Video</button>
+          <button type="button" id="gs-vid-retry" hidden>Retry</button>
           <span id="gs-vid-status" class="gs-status"></span>
         </div>
       </div>
@@ -393,7 +395,7 @@
   const chatSend = dlg.querySelector('#gs-chat-send');
   const chatStatus = dlg.querySelector('#gs-chat-status');
 
-  function appendChatMsg(role, text, tag = '') {
+  function appendChatMsg(role, text, tag = '', onRetry = null) {
     const div = document.createElement('div');
     div.className = `gs-msg ${role === 'user' ? 'user' : 'model'}`;
     div.innerHTML = `
@@ -403,12 +405,22 @@
       </div>
       <div class="gs-msg-body">${esc(text)}</div>
     `;
+    if (typeof onRetry === 'function') {
+      const act = document.createElement('div');
+      act.style.cssText = 'margin-top:6px;display:flex;gap:6px';
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.textContent = 'Retry';
+      rb.onclick = () => { div.remove(); onRetry(); };
+      act.appendChild(rb);
+      div.appendChild(act);
+    }
     chatThread.appendChild(div);
     chatThread.scrollTop = chatThread.scrollHeight;
   }
 
-  async function sendChat() {
-    const message = chatInput.value.trim();
+  async function sendChat(overridePayload = null) {
+    const message = overridePayload ? overridePayload.message : chatInput.value.trim();
     if (!message) return;
     if (!serverHasEnvKey && !getGeminiKey()) {
       keyBar.hidden = false;
@@ -417,13 +429,17 @@
       chatStatus.textContent = 'Missing Gemini API Key. Paste your Gemini API key above to use Gemini Studio.';
       return;
     }
-    const model = dlg.querySelector('#gs-chat-model').value || 'gemini-2.5-flash';
-    appendChatMsg('user', message);
-    chatInput.value = '';
+    const model = overridePayload ? overridePayload.model : (dlg.querySelector('#gs-chat-model').value || 'gemini-2.5-flash');
+    const refUrl = overridePayload ? overridePayload.imageDataUrl : chatRefDataUrl;
+    if (!overridePayload) {
+      appendChatMsg('user', message);
+      chatInput.value = '';
+    }
     chatSend.disabled = true;
     chatStatus.className = 'gs-status';
     chatStatus.textContent = `Sending to ${model}...`;
 
+    const retryThisChat = () => sendChat({ message, model, imageDataUrl: refUrl });
     try {
       const res = await fetch('/api/gemini/chat', {
         method: 'POST',
@@ -433,7 +449,7 @@
           model,
           message,
           history: chatHistory,
-          imageDataUrl: chatRefDataUrl || undefined,
+          imageDataUrl: refUrl || undefined,
         }),
       });
       const j = await res.json().catch(() => ({}));
@@ -444,16 +460,26 @@
       chatStatus.className = 'gs-status ok';
       chatStatus.textContent = `Responded via ${j.modelUsed || j.model || model}`;
     } catch (err) {
-      appendChatMsg('model', err.message || 'Chat request failed.', 'error');
+      const em = err.message || 'Chat request failed.';
+      appendChatMsg('model', em, 'error', retryThisChat);
       chatStatus.className = 'gs-status err';
-      chatStatus.textContent = err.message || 'Chat request failed.';
-      if (/API key/i.test(String(err.message))) keyBar.hidden = false;
+      chatStatus.textContent = em;
+      if (/API key/i.test(String(em))) keyBar.hidden = false;
+      if (window.sgNotifyError) {
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          title: 'Gemini chat failed',
+          message: em,
+          retryLabel: 'Retry Chat',
+          onRetry: retryThisChat,
+        });
+      }
     } finally {
       chatSend.disabled = false;
     }
   }
 
-  chatSend.onclick = sendChat;
+  chatSend.onclick = () => sendChat();
   chatInput.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -470,13 +496,14 @@
 
   // Image generation / edit logic
   const imgGo = dlg.querySelector('#gs-img-go');
+  const imgRetry = dlg.querySelector('#gs-img-retry');
   const imgStatus = dlg.querySelector('#gs-img-status');
   const imgStage = dlg.querySelector('#gs-img-stage');
   const imgOut = dlg.querySelector('#gs-img-out');
   const imgSave = dlg.querySelector('#gs-img-save');
   const imgDl = dlg.querySelector('#gs-img-dl');
 
-  imgGo.onclick = async () => {
+  const runImgGen = async () => {
     const prompt = dlg.querySelector('#gs-img-prompt').value.trim();
     if (!prompt) {
       imgStatus.className = 'gs-status err';
@@ -491,6 +518,7 @@
       return;
     }
     imgGo.disabled = true;
+    if (imgRetry) imgRetry.hidden = true;
     imgStatus.className = 'gs-status';
     imgStatus.textContent = imgRefDataUrl ? 'Editing image with Gemini...' : 'Creating image with Gemini...';
     try {
@@ -514,15 +542,28 @@
       imgStatus.className = 'gs-status ok';
       imgStatus.textContent = `Ready (${j.modelUsed || j.model || 'gemini-nano-banana-2.1'}).`;
     } catch (err) {
+      const em = err.message || 'Image generation failed.';
       imgStatus.className = 'gs-status err';
-      imgStatus.textContent = err.message || 'Image generation failed.';
-      if (/API key/i.test(String(err.message))) keyBar.hidden = false;
+      imgStatus.textContent = em;
+      if (imgRetry) imgRetry.hidden = false;
+      if (/API key/i.test(String(em))) keyBar.hidden = false;
+      if (window.sgNotifyError) {
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          title: 'Gemini image generation failed',
+          message: em,
+          retryLabel: 'Retry Image',
+          onRetry: runImgGen,
+        });
+      }
     } finally {
       imgGo.disabled = false;
     }
   };
+  imgGo.onclick = runImgGen;
+  if (imgRetry) imgRetry.onclick = runImgGen;
 
-  imgSave.onclick = async () => {
+  const runImgSave = async () => {
     if (!lastGeneratedImageUrl) return;
     imgSave.disabled = true;
     imgStatus.className = 'gs-status';
@@ -544,12 +585,23 @@
       imgStatus.className = 'gs-status ok';
       imgStatus.textContent = `Saved "${j.filename}" to Library.`;
     } catch (err) {
+      const em = err.message || 'Failed to save image.';
       imgStatus.className = 'gs-status err';
-      imgStatus.textContent = err.message || 'Failed to save image.';
+      imgStatus.textContent = em;
+      if (window.sgNotifyError) {
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          title: 'Could not save AI image',
+          message: em,
+          retryLabel: 'Retry Save',
+          onRetry: runImgSave,
+        });
+      }
     } finally {
       imgSave.disabled = false;
     }
   };
+  imgSave.onclick = runImgSave;
 
   // Video generation logic
   dlg.querySelectorAll('[data-vid-ar]').forEach((b) => {
@@ -560,12 +612,13 @@
   });
 
   const vidGo = dlg.querySelector('#gs-vid-go');
+  const vidRetry = dlg.querySelector('#gs-vid-retry');
   const vidStatus = dlg.querySelector('#gs-vid-status');
   const vidStage = dlg.querySelector('#gs-vid-stage');
   const vidOut = dlg.querySelector('#gs-vid-out');
   const vidDl = dlg.querySelector('#gs-vid-dl');
 
-  vidGo.onclick = async () => {
+  const runVidGen = async () => {
     const prompt = dlg.querySelector('#gs-vid-prompt').value.trim();
     if (!prompt && !vidRefDataUrl) {
       vidStatus.className = 'gs-status err';
@@ -580,6 +633,7 @@
       return;
     }
     vidGo.disabled = true;
+    if (vidRetry) vidRetry.hidden = true;
     vidStatus.className = 'gs-status';
     vidStatus.textContent = 'Starting Gemini Video render job...';
     try {
@@ -615,13 +669,26 @@
         }
       }
     } catch (err) {
+      const em = err.message || 'Video generation failed.';
       vidStatus.className = 'gs-status err';
-      vidStatus.textContent = err.message || 'Video generation failed.';
-      if (/API key/i.test(String(err.message))) keyBar.hidden = false;
+      vidStatus.textContent = em;
+      if (vidRetry) vidRetry.hidden = false;
+      if (/API key/i.test(String(em))) keyBar.hidden = false;
+      if (window.sgNotifyError) {
+        window.sgNotifyError({
+          code: 'ERR_APP_INTERNAL',
+          title: 'Gemini video render failed',
+          message: em,
+          retryLabel: 'Retry Video',
+          onRetry: runVidGen,
+        });
+      }
     } finally {
       vidGo.disabled = false;
     }
   };
+  vidGo.onclick = runVidGen;
+  if (vidRetry) vidRetry.onclick = runVidGen;
 
   function openGeminiModal(tab) {
     try { window.__sgPopovers?.closeAll?.(); } catch (_) {}

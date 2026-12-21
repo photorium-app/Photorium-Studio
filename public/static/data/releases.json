@@ -4,36 +4,19 @@
     {
       "version": "1.86.8",
       "date": "2026-12-21",
-      "title": "v1.86.8 Universal Retry Buttons, SQLite Stability & CR3 Batch Import",
+      "title": "v1.86.8 Canon CR3 Decoder, Drag & Drop, Universal Retry, Android APK & Windows Installer Fix",
       "highlights": [
-        "Added a working Retry button to every retryable error toast notification with live Retrying... feedback and a Retry All bar when multiple failures occur.",
-        "Added per-file Retry buttons inside the Import Summary drawer and full Retry Failed support for both file imports and native Desktop folder imports via exact failedPaths.",
-        "Wired Retry actions across Library catalog loads, Delete/Trash, Rename, Photo Info, drag-and-drop presets/collections, and update checks."
+        "Added Canon .CR3 ISO-BMFF preview box decoder, symlink-safe recursive folder collection, and WASM SQLite statement finalization to eliminate HTTP 500 and buffer decode errors on 300+ RAW batches.",
+        "Added full-window Drag & Drop for photos, nested folders, and presets/LCP profiles plus one-click Retry buttons on every failed import, catalog query, AI request, and update check.",
+        "Fixed Android APK manifest/SDK parsing (minSdkVersion 24, targetSdkVersion 34, persistent signing key & WebSettings file access), Windows NSIS direct executable launch hook, and accurate update feed diagnostics."
       ],
       "improvements": [
-        "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
-        "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
+        "Added Custom Feed / Clear Feed, Copy Error, and Retry Check controls with automatic fallback through GitHub Releases, Tags, and CDN mirrors.",
+        "Excluded OS metadata folders and sidecar junk files during recursive folder import."
       ],
       "fixes": [
-        "Fixed WASM SQLite transaction depth and savepoint rollback leaks that broke subsequent CR3 batch imports and /photos queries.",
-        "Added bounded statement caching, safe finalization before atomic VACUUM INTO backups, and auto-backup suppression during active imports."
-      ]
-    },
-    {
-      "version": "1.86.7",
-      "date": "2026-12-21",
-      "title": "v1.86.7 Accurate GitHub Release 404 Diagnostics, Custom Update Feed & Status Sync",
-      "highlights": [
-        "Distinguishes inaccessible/private/renamed GitHub repository HTTP 404 responses from empty release pages across server, desktop Electron, and web/mobile update checks.",
-        "Added inline Copy Error diagnostics and Custom HTTPS Update Feed configuration inside the Software Updates dialog with persistent client storage and SSRF validation.",
-        "Added PHOTORIUM_GITHUB_REPO override support so updates and installers can target a public releases-only repository while keeping source code private."
-      ],
-      "improvements": [
-        "Eliminated the status contradiction where the top banner showed 'Latest Release ready' while Software Updates reported HTTP 404."
-      ],
-      "fixes": [
-        "Fixed /api/updates/check returning ok:true when remote release feeds were unreachable or returned HTTP 404.",
-        "Fixed [hidden] CSS display override on the custom update feed configuration row."
+        "Fixed HTTP 500 while querying /photos during concurrent batch imports.",
+        "Fixed Windows installer Finish page .lnk association error (SE_ERR_NOASSOC) and Android package parsing errors."
       ]
     },
     {

@@ -1,12 +1,13 @@
 # Changelog — Photorium
 
-## Part 45 — v1.86.8 Universal Retry Actions, SQLite Stability & CR3 Batch Import Release
-- **Universal Retry Buttons (`public/static/js/52-error-notifier.js`, `04-library.js`, `02-masks.js`, `53-drag-drop.js`, `18-indexeddb-offline.js`)**:
-  - Added a working **Retry** button on every error notification toast with async retrying feedback, auto-dismiss on success, and a **Retry All** action bar when multiple retryable errors are active.
-  - Added per-file **Retry** buttons inside the Import Summary drawer plus full **Retry Failed (N)** support for both file-picker/drag-and-drop imports and native Desktop folder imports (`failedPaths` returned by `/import/paths`).
-  - Wired real retry handlers across Library catalog refreshes, Delete/Trash actions, Rename, Photo Info, drag-to-collection, dropped presets, and update checks.
-- **SQLite WASM Transaction, Backup & CR3 Batch Hardening (`server/sqliteAdapter.ts`, `server/db.ts`, `server/imageOps.ts`, `server/photos.ts`, `server.ts`)**:
-  - Fixed transaction depth and savepoint rollback leaks, added bounded LRU statement caching with finalization before atomic backups, suppressed background auto-backups during active imports, and added busy retries plus structured JSON error responses across catalog routes.
+## Part 45 — v1.86.8 Canon CR3 ISO-BMFF Decoder, Drag & Drop, Universal Retry, Android APK & NSIS Fix
+- **Canon `.CR3` ISO-BMFF Decoder, Recursive Folder Import & SQLite Lock Safety (`server/imageOps.ts`, `server/sqliteAdapter.ts`, `server/db.ts`, `server/photos.ts`)**:
+  - Added full ISO-BMFF box traversal (`ftyp`/`moov`/`trak`/`uuid`/`CTBO`/`PRVW`/`THMB`) with strict JPEG EOI framing so large batches of Canon `.CR3` files import cleanly without false SOI truncation or buffer decode failures.
+  - Finalized `node-sqlite3-wasm` prepared statements safely, added busy-lock retries and transaction-safe auto-backup scheduling, and protected `/photos` against HTTP 500 contention errors during heavy batch imports.
+- **Drag & Drop & Universal Retry Buttons (`public/static/js/53-drag-drop.js`, `52-error-notifier.js`, `04-library.js`, `02-masks.js`, `18-indexeddb-offline.js`, `12-gemini-studio.js`)**:
+  - Added full-window drag-and-drop for images, nested folders (`webkitGetAsEntry`), and `.lcp`/`.xml`/`.json`/`.xmp`/`.cube` preset/lens profiles alongside one-click **Retry** buttons on every failed operation and update check.
+- **Update Feed Fallthrough, Android APK Parsing & Windows Installer Launch (`server/publish.ts`, `electron/main.cjs`, `electron/installer.nsh`, `android/app/src/main/AndroidManifest.xml`, `scripts/generate-clean-apk.py`)**:
+  - Fixed update diagnostics (`targetLabel`, custom-feed fallthrough to GitHub Releases/Tags/Mirrors), removed `android:maxSdkVersion` & bumped Android `minSdkVersion` 24 / `targetSdkVersion` 34 (`1.86.8`), and configured NSIS Finish page to launch `Photorium.exe` directly.
 
 ## Part 44 — v1.86.2 Beginner Mode Stability, Runtime Simulator & Tool Guard Release
 - **ResizeObserver Loop Elimination (`public/static/js/01-layers.js`, `17-responsive-shell.js`, `16-onboarding-academy.js`)**:

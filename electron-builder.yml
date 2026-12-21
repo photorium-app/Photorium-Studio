@@ -19,9 +19,12 @@ files:
   - "electron/**/*"
   - "!electron/*.nsh"
   - "dist/**/*"
+  - "!dist/download/**/*"
+  - "!dist/assets/aistudio/**/*"
   - "dist-server/**/*"
   - "public/static/**/*"
   - "public/assets/**/*"
+  - "!public/assets/aistudio/**/*"
   - "public/legal/**/*"
   - "public/store/**/*"
   - "public/pricing.html"
@@ -56,9 +59,6 @@ files:
   - "!node_modules/@tailwindcss/**/*"
   - "!node_modules/tsx/**/*"
   - "!node_modules/typescript/**/*"
-  - "!dist/download/**/*"
-  - "!dist/assets/aistudio/**/*"
-  - "!public/assets/aistudio/**/*"
   - "!public/download/**/*"
   - "!library/**/*"
   - "!android/**/*"
@@ -77,8 +77,9 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Photorium Studio
+  runAfterFinish: true
   include: electron/installer.nsh
+  shortcutName: Photorium Studio
   artifactName: Photorium-Setup-win-${arch}.${ext}
 mac:
   category: public.app-category.photography

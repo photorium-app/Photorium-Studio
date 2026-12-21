@@ -1,5 +1,6 @@
 node_modules/
 build/
+.build-cache/
 dist/
 dist-server/
 dist-native/
@@ -8,4 +9,3 @@ coverage/
 *.log
 .env*
 !.env.example
-.build-cache/

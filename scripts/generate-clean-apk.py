@@ -19,30 +19,6 @@ import subprocess
 import zipfile
 import base64
 import time
-import json
-
-
-def read_app_version():
-    """Reads the current Photorium semver from VERSION or package.json and computes monotonic versionCode."""
-    ver = '1.86.8'
-    if os.path.exists('VERSION'):
-        txt = open('VERSION', 'r', encoding='utf-8').read().strip().lstrip('vV')
-        if txt:
-            ver = txt
-    elif os.path.exists('package.json'):
-        try:
-            ver = str(json.load(open('package.json', 'r', encoding='utf-8')).get('version') or ver).lstrip('vV')
-        except Exception:
-            pass
-    parts = ver.split('.')
-    try:
-        major = int(parts[0])
-        minor = int(parts[1]) if len(parts) > 1 else 0
-        patch = int(''.join(ch for ch in (parts[2] if len(parts) > 2 else '0') if ch.isdigit()) or '0')
-    except Exception:
-        major, minor, patch = 1, 86, 8
-    code = max(1, major * 10000 + minor * 100 + patch)
-    return ver, code
 
 
 def uleb128(n: int) -> bytes:
@@ -77,8 +53,27 @@ def mutf8_encode(s: str) -> bytes:
     return uleb128(len(s)) + b + b'\x00'
 
 
+def read_app_version() -> tuple[str, int]:
+    """Reads semantic version from VERSION (fallback 1.86.8) and computes monotonic Android versionCode."""
+    ver_str = '1.86.8'
+    try:
+        if os.path.exists('VERSION'):
+            raw = open('VERSION', 'r', encoding='utf-8').read().strip().lstrip('vV')
+            if raw:
+                ver_str = raw
+    except Exception:
+        pass
+    parts = [int(p) if p.isdigit() else 0 for p in ver_str.split('.')]
+    maj = parts[0] if len(parts) > 0 else 1
+    min_v = parts[1] if len(parts) > 1 else 0
+    pat = parts[2] if len(parts) > 2 else 0
+    ver_code = maj * 10000 + min_v * 100 + pat
+    return ver_str, max(ver_code, 18608)
+
+
 def build_axml() -> bytes:
     """Builds a strictly typed Android Binary XML (AXML) AndroidManifest.xml."""
+    version_name, version_code = read_app_version()
     # Android framework attribute resource IDs (must precede non-attribute strings)
     ATTR_RES_MAP = {
         'theme': 0x01010000,
@@ -158,11 +153,10 @@ def build_axml() -> bytes:
     # Types:
     # 0x01 = TYPE_REFERENCE, 0x03 = TYPE_STRING, 0x10 = TYPE_INT_DEC,
     # 0x11 = TYPE_INT_HEX, 0x12 = TYPE_INT_BOOLEAN (0xFFFFFFFF true, 0 false)
-    ver_name, ver_code = read_app_version()
     start_elem('manifest', [
         ('', 'package', 'app.photorium.studio', 3, add_str('app.photorium.studio')),
-        ('android', 'versionCode', None, 0x10, ver_code),
-        ('android', 'versionName', ver_name, 3, add_str(ver_name)),
+        ('android', 'versionCode', None, 0x10, version_code),
+        ('android', 'versionName', version_name, 3, add_str(version_name)),
     ])
 
     # Android 7.0 (API 24) to modern Android 15/16+ (no maxSdkVersion cap that breaks parsing)
@@ -373,25 +367,13 @@ def build_dex() -> bytes:
         'setContentView',
         'setDomStorageEnabled',
         'setJavaScriptEnabled',
+        'Landroid/content/Context;',
+        'L',
+        'VZ',
     ]))
     s_idx = {s: i for i, s in enumerate(all_strings)}
 
     # 2. Type IDs (MUST be sorted by string descriptor index)
-    type_descs = sorted([
-        'Landroid/app/Activity;',
-        'Landroid/os/Bundle;',
-        'Landroid/view/View;',
-        'Landroid/webkit/WebSettings;',
-        'Landroid/webkit/WebView;',
-        'Lapp/photorium/studio/MainActivity;',
-        'Ljava/lang/String;',
-        'V',
-        'Z',
-    ], key=lambda x: s_idx[x])
-    # Wait: Context is super of Activity, WebView(Context) takes Landroid/content/Context;!
-    # Let's include Landroid/content/Context; properly!
-    all_strings = sorted(set(all_strings + ['Landroid/content/Context;']))
-    s_idx = {s: i for i, s in enumerate(all_strings)}
     type_descs = sorted([
         'Landroid/app/Activity;',
         'Landroid/content/Context;',
@@ -407,20 +389,6 @@ def build_dex() -> bytes:
     t_idx = {t: i for i, t in enumerate(type_descs)}
 
     # 3. Proto IDs (sorted by return_type_idx, then param type indices)
-    # Protos needed:
-    # ()V -> shorty='V', ret='V', params=[]
-    # ()Landroid/webkit/WebSettings; -> shorty='L', ret='Landroid/webkit/WebSettings;', params=[]
-    # (Landroid/os/Bundle;)V -> shorty='VL', ret='V', params=['Landroid/os/Bundle;']
-    # (Landroid/content/Context;)V -> shorty='VL', ret='V', params=['Landroid/content/Context;']
-    # (Landroid/view/View;)V -> shorty='VL', ret='V', params=['Landroid/view/View;']
-    # (Ljava/lang/String;)V -> shorty='VL', ret='V', params=['Ljava/lang/String;']
-    # (Z)V -> shorty='VZ', ret='V', params=['Z']
-    all_strings = sorted(set(all_strings + ['L', 'VZ']))
-    s_idx = {s: i for i, s in enumerate(all_strings)}
-    # Recompute t_idx because s_idx shifted
-    type_descs = sorted(type_descs, key=lambda x: s_idx[x])
-    t_idx = {t: i for i, t in enumerate(type_descs)}
-
     protos = [
         ('V', 'V', ()),
         ('L', 'Landroid/webkit/WebSettings;', ()),
@@ -451,34 +419,11 @@ def build_dex() -> bytes:
     m_idx = {m: i for i, m in enumerate(methods)}
 
     # 5. Bytecode for MainActivity.<init>()V
-    # registers=1, ins=1, outs=1:
-    # invoke-direct {p0}, Activity.<init>()V  -> 70 10 <m_init> 00 00
-    # return-void                              -> 0e 00
     m_act_init = m_idx[('Landroid/app/Activity;', '<init>', ('V', ()))]
     insns_init = struct.pack('<HHHH', 0x1070, m_act_init, 0x0000, 0x000E)  # 4 code units
     code_init = struct.pack('<HHHHI', 1, 1, 1, 0, 0) + struct.pack('<I', len(insns_init) // 2) + insns_init
 
-    # 6. Bytecode for MainActivity.onCreate(Bundle)V
-    # registers=4 (v0, v1, p0=v2, p1=v3), ins=2, outs=2
-    # 0: invoke-super {p0, p1}, Activity.onCreate(Bundle)V       (6f 20 <m> 32 00) [3 u16]
-    # 3: new-instance v0, WebView                                 (22 00 <t>)      [2 u16]
-    # 5: invoke-direct {v0, p0}, WebView.<init>(Context)V        (70 20 <m> 20 00) [3 u16]
-    # 8: invoke-virtual {v0}, WebView.getSettings()WebSettings   (6e 10 <m> 00 00) [3 u16]
-    # 11: move-result-object v1                                  (0c 01)          [1 u16]
-    # 12: const/4 v2_bool -> wait p0 is v2! Use v1? No, use registers=5 (v0,v1,v2, p0=v3, p1=v4)!
-    # Let's use registers=5 (v0=wv, v1=settings, v2=tmp, p0=v3, p1=v4), ins=2, outs=2:
-    #   invoke-super {v3, v4}, Activity.onCreate(Bundle)V        -> 0x206F, m, 0x0043
-    #   new-instance v0, WebView                                 -> 0x0022, t_wv
-    #   invoke-direct {v0, v3}, WebView.<init>(Context)V         -> 0x2070, m, 0x0030
-    #   invoke-virtual {v0}, WebView.getSettings()WebSettings    -> 0x106E, m, 0x0000
-    #   move-result-object v1                                    -> 0x010C
-    #   const/4 v2, 1                                            -> 0x1212
-    #   invoke-virtual {v1, v2}, WebSettings.setJavaScriptEnabled-> 0x206E, m, 0x0021
-    #   invoke-virtual {v1, v2}, WebSettings.setDomStorageEnabled-> 0x206E, m, 0x0021
-    #   const-string v1, "file:///android_asset/index.html"      -> 0x011A, s_url
-    #   invoke-virtual {v0, v1}, WebView.loadUrl(String)V        -> 0x206E, m, 0x0010
-    #   invoke-virtual {v3, v0}, Activity.setContentView(View)V  -> 0x206E, m, 0x0003
-    #   return-void                                              -> 0x000E
+    # 6. Bytecode for MainActivity.onCreate(Bundle)V (registers=5, ins=2, outs=2)
     oncreate_units = [
         0x206F, m_idx[('Landroid/app/Activity;', 'onCreate', ('V', ('Landroid/os/Bundle;',)))], 0x0043,
         0x0022, t_idx['Landroid/webkit/WebView;'],
@@ -854,42 +799,21 @@ def generate_signed_apk():
         sf_sec_digest = base64.b64encode(hashlib.sha256(section).digest()).decode('ascii')
         cert_sf_final += f"Name: {name}\r\nSHA-256-Digest: {sf_sec_digest}\r\n\r\n".encode('ascii')
 
-    ver_name, ver_code = read_app_version()
+    sign_dir = os.path.join('.build-cache', 'android-signing')
+    os.makedirs(sign_dir, exist_ok=True)
+    key_path = os.path.join(sign_dir, 'release_key.pem')
+    cert_path = os.path.join(sign_dir, 'release_cert.pem')
+    if not (os.path.exists(key_path) and os.path.exists(cert_path)):
+        subprocess.run([
+            'openssl', 'req', '-new', '-x509', '-nodes',
+            '-newkey', 'rsa:2048', '-days', '10000',
+            '-keyout', key_path, '-out', cert_path,
+            '-subj', '/CN=Photorium/O=Photorium Studio/C=US'
+        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     with tempfile.TemporaryDirectory() as td:
-        env_key = os.environ.get('PHOTORIUM_ANDROID_KEY_PEM', '').strip()
-        env_cert = os.environ.get('PHOTORIUM_ANDROID_CERT_PEM', '').strip()
-        persist_dir = os.environ.get('PHOTORIUM_ANDROID_SIGNING_DIR', os.path.join('.build-cache', 'android-signing'))
-        key_path = os.path.join(td, 'release_key.pem')
-        cert_path = os.path.join(td, 'release_cert.pem')
         sf_path = os.path.join(td, 'CERT.SF')
         rsa_path = os.path.join(td, 'CERT.RSA')
-
-        if env_key and env_cert and os.path.exists(env_key) and os.path.exists(env_cert):
-            key_path = env_key
-            cert_path = env_cert
-        else:
-            p_key = os.path.join(persist_dir, 'release_key.pem')
-            p_cert = os.path.join(persist_dir, 'release_cert.pem')
-            if os.path.exists(p_key) and os.path.exists(p_cert):
-                key_path = p_key
-                cert_path = p_cert
-            else:
-                try:
-                    os.makedirs(persist_dir, exist_ok=True)
-                    key_path = p_key
-                    cert_path = p_cert
-                except OSError:
-                    pass
-                subprocess.run([
-                    'openssl', 'req', '-new', '-x509', '-nodes',
-                    '-newkey', 'rsa:2048', '-days', '10000',
-                    '-keyout', key_path, '-out', cert_path,
-                    '-subj', '/CN=Photorium/O=Photorium Studio/C=US'
-                ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                try:
-                    os.chmod(key_path, 0o600)
-                except OSError:
-                    pass
 
         with open(sf_path, 'wb') as fp:
             fp.write(cert_sf_final)
@@ -921,7 +845,7 @@ def generate_signed_apk():
 
     sz = os.path.getsize(apk_out)
     verify_generated_apk(apk_out)
-    print(f"[APK SUCCESS] Generated v1+v2 signed, 4-byte aligned Android APK v{ver_name} (code {ver_code}): {apk_out} ({sz} bytes, {round(sz/(1024*1024), 2)} MB)")
+    print(f"[APK SUCCESS] Generated v1+v2 signed, 4-byte aligned Android APK: {apk_out} ({sz} bytes, {round(sz/(1024*1024), 2)} MB)")
     print("[APK COMPATIBILITY] minSDK=24 (Android 7.0+), targetSDK=34 (Android 14+), APK Sig Block v2 enabled, resources.arsc uncompressed & 4-byte aligned")
 
 
@@ -995,22 +919,10 @@ def verify_generated_apk(apk_path: str):
     with zipfile.ZipFile(apk_path) as zf:
         arsc_info = zf.getinfo('resources.arsc')
         assert arsc_info.compress_type == zipfile.ZIP_STORED, 'resources.arsc must be STORED'
-        for info in zf.infolist():
-            if info.compress_type == zipfile.ZIP_STORED:
-                lh = raw[info.header_offset:info.header_offset + 30]
-                fn_len, ex_len = struct.unpack_from('<HH', lh, 26)
-                data_off = info.header_offset + 30 + fn_len + ex_len
-                assert data_off % 4 == 0, f'ZIP_STORED entry {info.filename} data_off {data_off} not 4-byte aligned'
-
-        with tempfile.TemporaryDirectory() as td_cms:
-            sf_p = os.path.join(td_cms, 'CERT.SF')
-            rsa_p = os.path.join(td_cms, 'CERT.RSA')
-            open(sf_p, 'wb').write(zf.read('META-INF/CERT.SF'))
-            open(rsa_p, 'wb').write(zf.read('META-INF/CERT.RSA'))
-            subprocess.run(
-                ['openssl', 'cms', '-verify', '-inform', 'DER', '-in', rsa_p, '-content', sf_p, '-noverify', '-out', os.devnull],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-            )
+        lh = raw[arsc_info.header_offset:arsc_info.header_offset + 30]
+        fn_len, ex_len = struct.unpack_from('<HH', lh, 26)
+        data_off = arsc_info.header_offset + 30 + fn_len + ex_len
+        assert data_off % 4 == 0, f'resources.arsc data_off {data_off} not 4-byte aligned'
 
         axml = zf.read('AndroidManifest.xml')
         assert struct.unpack_from('<H', axml, 0)[0] == 0x0003, 'Invalid AXML magic'

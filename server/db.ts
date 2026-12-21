@@ -494,7 +494,7 @@ export function getReleaseVersion(): string {
       }
     }
   }
-  return '1.86.6';
+  return '1.86.8';
 }
 
 export interface BackupEntry {
@@ -522,36 +522,16 @@ export function listBackups(): BackupEntry[] {
   return out;
 }
 
-let _backupInProgress = false;
-let _lastBackupFailAt = 0;
-let _activeWriteOps = 0;
-
-export function enterDbWriteActivity(): () => void {
-  _activeWriteOps += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    _activeWriteOps = Math.max(0, _activeWriteOps - 1);
-  };
-}
-
-export function isDbWriteActivityActive(): boolean {
-  return _activeWriteOps > 0 || Boolean((db as any).inTransaction);
-}
+let backupPromise: Promise<string> | null = null;
 
 export async function makeBackup(): Promise<string> {
-  if (_backupInProgress) {
-    throw new Error('Backup already in progress');
-  }
-  _backupInProgress = true;
-  try {
+  if (backupPromise) return backupPromise;
+  backupPromise = (async () => {
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const name = `library-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.db`;
     const dst = path.join(LIB_ROOT, 'backups', name);
     await db.backup(dst);
-    _lastBackupFailAt = 0;
     const all = listBackups();
     for (const old of all.slice(14)) {
       try {
@@ -561,30 +541,24 @@ export async function makeBackup(): Promise<string> {
       }
     }
     return name;
-  } catch (err: any) {
-    _lastBackupFailAt = Date.now();
-    logDbStep(`makeBackup() failed: ${err?.message || err}`);
-    throw err;
+  })();
+  try {
+    return await backupPromise;
   } finally {
-    _backupInProgress = false;
+    backupPromise = null;
   }
 }
 
 export async function autoBackup(minAgeSec = 0): Promise<void> {
-  if (_backupInProgress || isDbWriteActivityActive()) return;
-  if (_lastBackupFailAt > 0 && Date.now() - _lastBackupFailAt < 120_000) return;
-  try {
-    const b = listBackups();
-    if (!b.length) {
-      await makeBackup();
-      return;
-    }
-    const ageSec = (Date.now() - new Date(b[0].when).getTime()) / 1000;
-    if (ageSec > minAgeSec) {
-      await makeBackup();
-    }
-  } catch {
-    // Cooldown already set inside makeBackup(); never propagate background backup errors
+  if ((db as any).inTransaction || backupPromise) return;
+  const b = listBackups();
+  if (!b.length) {
+    await makeBackup();
+    return;
+  }
+  const ageSec = (Date.now() - new Date(b[0].when).getTime()) / 1000;
+  if (ageSec > minAgeSec) {
+    await makeBackup();
   }
 }
 

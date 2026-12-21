@@ -1,409 +1,374 @@
-/* Photorium Global Drag & Drop System (v1.86.6)
- * - Full-window recursive File & Folder import (bypasses Chrome 100-entry directory cap)
- * - Lightroom Classic .xmp / .lrtemplate / .cube preset & LUT drop import
- * - In-app Library thumbnail drag-to-Collection (multi-select aware)
- */
+/* Photorium Global Drag & Drop Import (Photos, Recursive RAW Folders, Presets, LUTs & Lens Profiles) v1.86.8 */
 (() => {
   'use strict';
+  if (window.__SG_DRAG_DROP_INIT__) return;
+  window.__SG_DRAG_DROP_INIT__ = true;
 
-  const PRESET_RE = /\.(xmp|lrtemplate|cube)$/i;
-  const OWN_DROP_SEL = '#sg-exif-dlg[open], #sg-sorter-dlg[open], #cs-dlg[open], #sg-style-dlg[open], #sg-lrc2026-dlg[open], #ai-style-dlg[open], .sg-own-drop';
-  const INTERNAL_MIME = 'application/x-photorium-photo-ids';
+  const PRESET_EXT_RE = /\.(xmp|lrtemplate|cube)$/i;
+  const LCP_EXT_RE = /\.(lcp|xml|json)$/i;
+  const JUNK_DIRS = new Set([
+    '__macosx',
+    '$recycle.bin',
+    'system volume information',
+    '.trash',
+    '.trashes',
+    '.git',
+    'node_modules',
+    '.thumbs',
+  ]);
+  const JUNK_FILES = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
 
-  if (!document.getElementById('sg-dnd-css')) {
-    const css = document.createElement('style');
-    css.id = 'sg-dnd-css';
-    css.textContent = `
-      #sg-dnd-overlay{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,11,24,.78);backdrop-filter:blur(8px);pointer-events:none;opacity:0;transition:opacity .15s ease}
-      #sg-dnd-overlay.is-active{opacity:1;pointer-events:auto}
-      #sg-dnd-overlay[hidden]{display:none}
-      .sg-dnd-card{max-width:460px;width:min(90vw,460px);padding:34px 28px;border-radius:20px;border:2px dashed rgba(61,214,255,.78);background:linear-gradient(180deg,rgba(15,24,46,.95),rgba(10,16,32,.95));box-shadow:0 28px 80px rgba(0,0,0,.65);text-align:center;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,sans-serif}
-      .sg-dnd-icon{width:56px;height:56px;margin:0 auto 14px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:rgba(61,214,255,.16);border:1px solid rgba(61,214,255,.45);color:#7dd3fc}
-      .sg-dnd-card h3{margin:0 0 6px;font-size:19px;font-weight:700;color:#fff}
-      .sg-dnd-card p{margin:0;font-size:13px;color:#94a3b8;line-height:1.45}
-      .sg-dnd-pills{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:14px}
-      .sg-dnd-pills span{font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#cbd5e1}
-      #sg-coll-dropdock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147482100;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;max-width:min(92vw,760px);padding:10px 14px;border-radius:14px;background:rgba(12,18,34,.96);border:1px solid rgba(61,214,255,.45);box-shadow:0 20px 50px rgba(0,0,0,.65);font:12.5px Inter,system-ui,sans-serif;color:#e2e8f0;backdrop-filter:blur(10px)}
-      #sg-coll-dropdock[hidden]{display:none}
-      .sg-cdd-lbl{font-weight:700;color:#7dd3fc;margin-right:4px;white-space:nowrap}
-      .sg-cdd-chip{padding:6px 12px;border-radius:8px;border:1px dashed rgba(255,255,255,.28);background:rgba(255,255,255,.06);color:#f1f5f9;font-size:12px;font-weight:600;cursor:default;transition:background .12s,border-color .12s,transform .12s}
-      .sg-cdd-chip.is-over{background:rgba(61,214,255,.26);border:1px solid #3dd6ff;color:#fff;transform:scale(1.05)}
-      #fc.sg-drop-hover,#ac.sg-drop-hover{outline:2px solid #3dd6ff;outline-offset:2px}
-      #th img.sg-dragging{opacity:.42}
-    `;
-    document.head.appendChild(css);
+  function isIgnoredEntryName(name, isDir) {
+    const base = String(name || '').trim().toLowerCase();
+    if (!base) return true;
+    if (base.startsWith('._') || base.startsWith('.')) return true;
+    return isDir ? JUNK_DIRS.has(base) : JUNK_FILES.has(base);
   }
 
-  function ensureOverlay() {
-    let el = document.getElementById('sg-dnd-overlay');
-    if (el) return el;
-    el = document.createElement('div');
-    el.id = 'sg-dnd-overlay';
-    el.hidden = true;
-    el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `
-      <div class="sg-dnd-card">
-        <div class="sg-dnd-icon">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>
-          </svg>
-        </div>
-        <h3>Drop photos, folders, or presets</h3>
-        <p>Release anywhere to import into your Photorium Library with full progress, duplicate detection, and error reporting.</p>
-        <div class="sg-dnd-pills">
-          <span>RAW (CR3 / NEF / ARW / DNG)</span>
-          <span>JPEG / PNG / WebP / HEIC</span>
-          <span>Folders (300+)</span>
-          <span>.xmp / .cube Presets</span>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(el);
-    return el;
-  }
-
-  function hasExternalFiles(dt) {
-    if (!dt) return false;
-    const types = Array.from(dt.types || []);
-    if (types.includes(INTERNAL_MIME)) return false;
-    return types.includes('Files');
-  }
-
-  function readAllDirEntries(dirReader) {
-    return new Promise((resolve) => {
-      const all = [];
-      const pump = () => {
-        dirReader.readEntries(
-          (batch) => {
-            if (!batch || !batch.length) {
-              resolve(all);
-              return;
-            }
-            all.push(...batch);
-            pump();
-          },
-          () => resolve(all)
-        );
-      };
-      pump();
-    });
-  }
-
-  const IGNORED_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trash', '.trashes', 'node_modules']);
-  async function walkEntry(entry, outFiles) {
-    if (!entry) return;
-    const name = String(entry.name || '');
-    const lower = name.toLowerCase();
-    if (entry.isFile) {
-      if (name.startsWith('._') || lower === 'thumbs.db' || lower === 'desktop.ini') return;
-      await new Promise((resolve) => {
-        entry.file(
-          (file) => {
-            if (file) outFiles.push(file);
-            resolve();
-          },
-          () => resolve()
-        );
-      });
-    } else if (entry.isDirectory && typeof entry.createReader === 'function') {
-      if (name.startsWith('.') || IGNORED_DIRS.has(lower)) return;
-      const reader = entry.createReader();
-      const children = await readAllDirEntries(reader);
-      for (const child of children) {
-        await walkEntry(child, outFiles);
-      }
-    }
-  }
-
-  async function extractDroppedFiles(dataTransfer) {
-    const items = Array.from(dataTransfer?.items || []);
-    const entries = items
-      .map((it) => (it && it.kind === 'file' && typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
-      .filter(Boolean);
-
-    if (entries.length) {
-      const out = [];
-      for (const entry of entries) {
-        await walkEntry(entry, out);
-      }
-      if (out.length) return out;
-    }
-    return Array.from(dataTransfer?.files || []);
-  }
-
-  async function importDroppedPresets(presetFiles) {
-    let okCount = 0;
-    let lastName = '';
-    for (const file of presetFiles) {
-      try {
-        const content = await file.text();
-        const prRes = await fetch('/api/lrc/lut/parse', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: file.name, content }),
-        });
-        const parsed = await prRes.json();
-        if (!prRes.ok) throw new Error(parsed.error || 'Parse failed');
-        let pname = '';
-        let pdata = null;
-        if (parsed.kind === 'cube') {
-          pname = (parsed.title || file.name.replace(/\.cube$/i, '')).trim().slice(0, 80);
-          pdata = { V: { lrc: { lut: { title: pname, size: parsed.size, table: parsed.table } } } };
-        } else {
-          pname = (parsed.name || file.name.replace(/\.(xmp|lrtemplate)$/i, '')).trim().slice(0, 80);
-          const cleanV = {};
-          const noCopy = typeof NOCOPY !== 'undefined' && Array.isArray(NOCOPY) ? NOCOPY : [];
-          for (const [k, v] of Object.entries(parsed.V || {})) {
-            if (!noCopy.includes(k)) cleanV[k] = v;
-          }
-          if (parsed.lrc && typeof parsed.lrc === 'object') cleanV.lrc = parsed.lrc;
-          pdata = { V: cleanV, pts: parsed.pts || null };
-        }
-        const saveRes = await fetch('/presets', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: pname, data: pdata }),
-        });
-        if (saveRes.ok) {
-          okCount++;
-          lastName = pname;
-        }
-      } catch (err) {
-        if (window.sgNotifyError) {
-          window.sgNotifyError({
-            code: 'ERR_IMPORT_DECODE_FAILED',
-            title: `Could not import preset "${file.name}"`,
-            message: String(err && err.message || err),
-            onRetry: () => importDroppedPresets([file]),
-          });
-        }
-      }
-    }
-    if (okCount > 0) {
-      if (typeof loadPresets === 'function') await loadPresets();
-      if (typeof st !== 'undefined' && st) {
-        st.textContent = `Imported ${okCount} preset${okCount === 1 ? '' : 's'}${lastName ? ` ("${lastName}")` : ''} via drag & drop.`;
-      }
-    }
-  }
-
-  let dragDepth = 0;
-  let hideForceTimer = 0;
-
-  function showOverlay() {
-    clearTimeout(hideForceTimer);
-    const ov = ensureOverlay();
-    ov.hidden = false;
-    requestAnimationFrame(() => ov.classList.add('is-active'));
-  }
-
-  function hideOverlay() {
-    dragDepth = 0;
-    const ov = document.getElementById('sg-dnd-overlay');
-    if (!ov) return;
-    ov.classList.remove('is-active');
-    clearTimeout(hideForceTimer);
-    hideForceTimer = setTimeout(() => {
-      if (dragDepth === 0) ov.hidden = true;
-    }, 160);
-  }
-
-  function isHandledByModal(target) {
+  function hasFilePayload(dt) {
+    if (!dt || !dt.types) return false;
     try {
-      return Boolean(document.querySelector(OWN_DROP_SEL)) && Boolean(target && target.closest && target.closest(OWN_DROP_SEL));
+      return Array.from(dt.types).includes('Files');
     } catch (_) {
       return false;
     }
   }
 
-  window.addEventListener('dragenter', (e) => {
-    if (!hasExternalFiles(e.dataTransfer)) return;
-    if (isHandledByModal(e.target)) return;
-    dragDepth++;
-    showOverlay();
-  });
+  function readAllDirectoryEntries(dirEntry) {
+    return new Promise((resolve) => {
+      const reader = dirEntry.createReader();
+      const entries = [];
+      const readNext = () => {
+        try {
+          reader.readEntries(
+            (batch) => {
+              if (!batch || !batch.length) return resolve(entries);
+              entries.push(...batch);
+              readNext();
+            },
+            () => resolve(entries)
+          );
+        } catch (_) {
+          resolve(entries);
+        }
+      };
+      readNext();
+    });
+  }
 
-  window.addEventListener('dragover', (e) => {
-    if (!hasExternalFiles(e.dataTransfer)) return;
-    if (isHandledByModal(e.target)) return;
-    e.preventDefault();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-  });
+  function readFileFromEntry(fileEntry) {
+    return new Promise((resolve) => {
+      try {
+        fileEntry.file(
+          (f) => resolve(f || null),
+          () => resolve(null)
+        );
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
 
-  window.addEventListener('dragleave', (e) => {
-    if (!hasExternalFiles(e.dataTransfer)) return;
-    if (dragDepth > 0) dragDepth--;
-    if (dragDepth === 0 || (e.clientX <= 0 && e.clientY <= 0)) {
-      hideOverlay();
-    }
-  });
-
-  window.addEventListener('drop', async (e) => {
-    if (!hasExternalFiles(e.dataTransfer)) return;
-    if (e.defaultPrevented || isHandledByModal(e.target)) {
-      hideOverlay();
+  async function walkEntry(entry, outFiles, seenKeys) {
+    if (!entry) return;
+    if (entry.isDirectory) {
+      if (isIgnoredEntryName(entry.name, true)) return;
+      const children = await readAllDirectoryEntries(entry);
+      for (const child of children) {
+        await walkEntry(child, outFiles, seenKeys);
+      }
       return;
     }
-    e.preventDefault();
-    hideOverlay();
-
-    const files = await extractDroppedFiles(e.dataTransfer);
-    if (!files.length) return;
-
-    const presetFiles = files.filter((f) => PRESET_RE.test(f.name || ''));
-    const photoFiles = files.filter((f) => !PRESET_RE.test(f.name || ''));
-
-    if (presetFiles.length) {
-      await importDroppedPresets(presetFiles);
+    if (entry.isFile) {
+      if (isIgnoredEntryName(entry.name, false)) return;
+      const file = await readFileFromEntry(entry);
+      if (!file || isIgnoredEntryName(file.name, false)) return;
+      const key = `${entry.fullPath || file.webkitRelativePath || file.name}:${file.size}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        outFiles.push(file);
+      }
     }
+  }
+
+  async function collectDroppedFiles(dt) {
+    const out = [];
+    const seen = new Set();
+    const items = dt && dt.items ? Array.from(dt.items) : [];
+    const entries = items
+      .map((it) => (it && it.kind === 'file' && typeof it.webkitGetAsEntry === 'function' ? it.webkitGetAsEntry() : null))
+      .filter(Boolean);
+
+    if (entries.length) {
+      for (const entry of entries) {
+        await walkEntry(entry, out, seen);
+      }
+      if (out.length) return out;
+    }
+
+    const rawFiles = dt && dt.files ? Array.from(dt.files) : [];
+    for (const f of rawFiles) {
+      if (!f || isIgnoredEntryName(f.name, false)) continue;
+      const key = `${f.webkitRelativePath || f.name}:${f.size}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(f);
+      }
+    }
+    return out;
+  }
+
+  async function importPresetFiles(presetFiles) {
+    const stEl = document.getElementById('st');
+    const bpEl = document.getElementById('bp');
+    let imported = 0;
+    let lastVal = '';
+    let lastName = '';
+    const failed = [];
+    const errMsgs = [];
+
+    for (const file of presetFiles) {
+      try {
+        const content = await file.text();
+        const res = await fetch('/api/lrc/lut/parse', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, content }),
+        });
+        const parsed = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(parsed.error || `HTTP ${res.status}`);
+
+        let pname = '';
+        let pdata = null;
+        if (parsed.kind === 'cube') {
+          pname = String(parsed.title || file.name.replace(/\.cube$/i, '')).trim().slice(0, 80);
+          pdata = { V: { lrc: { lut: { title: pname, size: parsed.size, table: parsed.table } } } };
+        } else {
+          pname = String(parsed.name || file.name.replace(/\.(xmp|lrtemplate)$/i, '')).trim().slice(0, 80);
+          const cleanV = { ...(parsed.V || {}) };
+          if (parsed.lrc && typeof parsed.lrc === 'object') cleanV.lrc = parsed.lrc;
+          pdata = { V: cleanV, pts: parsed.pts || null };
+        }
+
+        const saveRes = await fetch('/presets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: pname, data: pdata }),
+        });
+        if (!saveRes.ok) throw new Error(`Could not save preset "${pname}" (HTTP ${saveRes.status})`);
+        const sj = await saveRes.json().catch(() => ({}));
+        lastVal = sj.id ? `s${sj.id}` : '';
+        lastName = pname;
+        imported++;
+      } catch (err) {
+        failed.push(file);
+        errMsgs.push(`${file.name}: ${err && err.message ? err.message : err}`);
+      }
+    }
+
+    if (imported > 0) {
+      if (typeof window.loadPresets === 'function') await window.loadPresets();
+      if (bpEl && lastVal) bpEl.value = lastVal;
+      try {
+        if (lastVal) localStorage.setItem('studio.lrcQuickPreset', lastVal);
+      } catch (_) {}
+      if (typeof window.syncBatchPresetUi === 'function') window.syncBatchPresetUi();
+      if (stEl) {
+        stEl.textContent = `Imported ${imported} dropped preset${imported > 1 ? 's' : ''}${lastName ? ` ("${lastName}")` : ''}.`;
+      }
+    }
+
+    if (failed.length && window.sgNotifyError) {
+      window.sgNotifyError({
+        code: 'ERR_APP_INTERNAL',
+        title: `Failed to import ${failed.length} preset${failed.length > 1 ? 's' : ''}`,
+        message: errMsgs[0] || 'Could not parse dropped preset file.',
+        details: errMsgs,
+        retryLabel: `Retry Presets (${failed.length})`,
+        onRetry: () => importPresetFiles(failed),
+      });
+    }
+  }
+
+  async function importLcpFiles(lcpFiles) {
+    const stEl = document.getElementById('st');
+    let imported = 0;
+    const failed = [];
+    const errMsgs = [];
+
+    for (const file of lcpFiles) {
+      try {
+        const content = await file.text();
+        const res = await fetch('/api/lrc/lens-profiles/import-lcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, content }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+        imported++;
+      } catch (err) {
+        failed.push(file);
+        errMsgs.push(`${file.name}: ${err && err.message ? err.message : err}`);
+      }
+    }
+
+    if (imported > 0 && stEl) {
+      stEl.textContent = `Imported ${imported} lens profile${imported > 1 ? 's' : ''} (.lcp / XML / JSON).`;
+      try {
+        window.dispatchEvent(new CustomEvent('sg:lcp-imported', { detail: { count: imported } }));
+      } catch (_) {}
+    }
+
+    if (failed.length && window.sgNotifyError) {
+      window.sgNotifyError({
+        code: 'ERR_APP_INTERNAL',
+        title: `Failed to import ${failed.length} lens profile${failed.length > 1 ? 's' : ''}`,
+        message: errMsgs[0] || 'Could not parse lens profile file.',
+        details: errMsgs,
+        retryLabel: `Retry Profiles (${failed.length})`,
+        onRetry: () => importLcpFiles(failed),
+      });
+    }
+  }
+
+  async function handleDroppedFiles(files) {
+    const list = Array.from(files || []).filter(Boolean);
+    if (!list.length) {
+      const stEl = document.getElementById('st');
+      if (stEl) stEl.textContent = 'No supported files found in dropped selection.';
+      return;
+    }
+
+    const presetFiles = [];
+    const lcpFiles = [];
+    const photoFiles = [];
+
+    for (const f of list) {
+      const name = String(f.name || '');
+      if (PRESET_EXT_RE.test(name)) presetFiles.push(f);
+      else if (LCP_EXT_RE.test(name)) lcpFiles.push(f);
+      else photoFiles.push(f);
+    }
+
+    if (presetFiles.length) await importPresetFiles(presetFiles);
+    if (lcpFiles.length) await importLcpFiles(lcpFiles);
     if (photoFiles.length) {
       if (typeof window.runBatchFileImport === 'function') {
         await window.runBatchFileImport(photoFiles);
-      } else if (typeof runBatchFileImport === 'function') {
-        await runBatchFileImport(photoFiles);
-      } else if (window.sgNotifyError) {
-        window.sgNotifyError({
-          code: 'ERR_APP_INTERNAL',
-          message: 'Batch importer is not ready yet. Please try again.',
-          onRetry: () => {
-            if (typeof window.runBatchFileImport === 'function') return window.runBatchFileImport(photoFiles);
-            if (typeof runBatchFileImport === 'function') return runBatchFileImport(photoFiles);
-            return false;
-          },
-        });
+      } else {
+        const stEl = document.getElementById('st');
+        if (stEl) stEl.textContent = 'Studio import pipeline is still initializing — please try dropping again.';
       }
     }
-  });
+  }
 
-  window.addEventListener('dragend', hideOverlay);
-  window.addEventListener('blur', hideOverlay);
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideOverlay();
-  });
+  function ensureOverlay() {
+    if (!document.getElementById('sg-drop-overlay-css')) {
+      const style = document.createElement('style');
+      style.id = 'sg-drop-overlay-css';
+      style.textContent = `
+        #sg-drop-overlay{position:fixed;inset:0;z-index:2147482800;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,9,22,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;opacity:0;transition:opacity .14s ease}
+        #sg-drop-overlay[data-active="1"]{opacity:1}
+        #sg-drop-overlay[hidden]{display:none}
+        .sg-drop-card{max-width:520px;width:100%;padding:32px 28px;border-radius:20px;border:2px dashed rgba(61,214,255,.72);background:linear-gradient(180deg,rgba(12,22,48,.94),rgba(7,13,28,.96));box-shadow:0 24px 64px rgba(0,0,0,.65),0 0 36px rgba(61,214,255,.18);text-align:center;color:#f1f5f9;font-family:Inter,system-ui,-apple-system,sans-serif}
+        .sg-drop-icon{width:54px;height:54px;margin:0 auto 14px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(61,214,255,.14);border:1px solid rgba(61,214,255,.4);color:#3dd6ff}
+        .sg-drop-card h3{margin:0 0 8px;font-size:18px;font-weight:700;color:#fff}
+        .sg-drop-card p{margin:0;font-size:12.5px;line-height:1.5;color:#cbd5e1}
+      `;
+      document.head.appendChild(style);
+    }
 
-  // ===== In-App Thumbnail Drag-to-Collection =====
-  let activeDragIds = [];
-  let dockEl = null;
+    let ov = document.getElementById('sg-drop-overlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'sg-drop-overlay';
+      ov.hidden = true;
+      ov.setAttribute('aria-hidden', 'true');
+      ov.innerHTML = `
+        <div class="sg-drop-card">
+          <div class="sg-drop-icon">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4"/>
+              <path d="M7 9l5-5 5 5"/>
+              <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+            </svg>
+          </div>
+          <h3>Drop Photos, Folders, or Presets to Import</h3>
+          <p>Supports JPEG, PNG, WebP, TIFF, HEIC, Canon .CR3 &amp; RAW folders (recursive), Lightroom .xmp / .lrtemplate / .cube, &amp; .lcp lens profiles.</p>
+        </div>
+      `;
+      document.body.appendChild(ov);
+    }
+    return ov;
+  }
 
-  async function addIdsToCollection(collId, collName, ids) {
-    if (!collId || !ids.length) return;
+  let dragDepth = 0;
+
+  function showOverlay() {
+    const ov = ensureOverlay();
+    ov.hidden = false;
+    ov.dataset.active = '1';
+  }
+
+  function hideOverlay() {
+    dragDepth = 0;
+    const ov = document.getElementById('sg-drop-overlay');
+    if (!ov) return;
+    ov.dataset.active = '0';
+    ov.hidden = true;
+  }
+
+  window.addEventListener('dragenter', (ev) => {
+    if (!hasFilePayload(ev.dataTransfer)) return;
+    ev.preventDefault();
+    dragDepth++;
+    showOverlay();
+  }, true);
+
+  window.addEventListener('dragover', (ev) => {
+    if (!hasFilePayload(ev.dataTransfer)) return;
+    ev.preventDefault();
+    if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'copy';
+    showOverlay();
+  }, true);
+
+  window.addEventListener('dragleave', (ev) => {
+    if (!hasFilePayload(ev.dataTransfer)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0 || !ev.relatedTarget) {
+      hideOverlay();
+    }
+  }, true);
+
+  window.addEventListener('drop', async (ev) => {
+    if (!hasFilePayload(ev.dataTransfer)) {
+      hideOverlay();
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    const dt = ev.dataTransfer;
+    hideOverlay();
     try {
-      const r = await fetch(`/collections/${collId}/photos`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
-      });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      if (typeof loadColls === 'function') await loadColls();
-      if (typeof st !== 'undefined' && st) {
-        st.textContent = `Added ${ids.length} photo${ids.length === 1 ? '' : 's'} to "${collName || 'collection'}".`;
-      }
+      const files = await collectDroppedFiles(dt);
+      await handleDroppedFiles(files);
     } catch (err) {
       if (window.sgNotifyError) {
         window.sgNotifyError({
           code: 'ERR_APP_INTERNAL',
-          title: 'Could not add to collection',
-          message: String(err && err.message || err),
-          onRetry: () => addIdsToCollection(collId, collName, ids),
+          title: 'Drag & drop import failed',
+          message: err && err.message ? err.message : 'Could not read dropped files or folder.',
         });
       }
     }
-  }
+  }, true);
 
-  function showCollectionDock(ids) {
-    const fcEl = document.getElementById('fc');
-    if (!fcEl) return;
-    const opts = Array.from(fcEl.options || []).filter((o) => o.value);
-    if (!opts.length) return;
-    if (!dockEl) {
-      dockEl = document.createElement('div');
-      dockEl.id = 'sg-coll-dropdock';
-      document.body.appendChild(dockEl);
-    }
-    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    dockEl.innerHTML = `<span class="sg-cdd-lbl">Drop ${ids.length} photo${ids.length === 1 ? '' : 's'} into:</span>` +
-      opts.slice(0, 8).map((o) => {
-        const cleanName = String(o.textContent || '').replace(/\s*\(\d+\)\s*$/, '');
-        return `<div class="sg-cdd-chip" data-coll-id="${esc(o.value)}" data-coll-name="${esc(cleanName)}">${esc(cleanName)}</div>`;
-      }).join('');
-    dockEl.hidden = false;
-
-    dockEl.querySelectorAll('.sg-cdd-chip').forEach((chip) => {
-      chip.addEventListener('dragover', (ev) => {
-        ev.preventDefault();
-        chip.classList.add('is-over');
-      });
-      chip.addEventListener('dragleave', () => chip.classList.remove('is-over'));
-      chip.addEventListener('drop', async (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        chip.classList.remove('is-over');
-        const cid = chip.dataset.collId;
-        const cname = chip.dataset.collName;
-        const idsToAdd = [...activeDragIds];
-        hideCollectionDock();
-        await addIdsToCollection(cid, cname, idsToAdd);
-      });
-    });
-  }
-
-  function hideCollectionDock() {
-    if (dockEl) dockEl.hidden = true;
-    document.querySelectorAll('.sg-dragging').forEach((el) => el.classList.remove('sg-dragging'));
-    document.querySelectorAll('.sg-drop-hover').forEach((el) => el.classList.remove('sg-drop-hover'));
-  }
-
-  const thEl = document.getElementById('th');
-  if (thEl) {
-    thEl.addEventListener('dragstart', (e) => {
-      const img = e.target && e.target.closest ? e.target.closest('img[data-id]') : null;
-      if (!img) return;
-      const pid = +img.dataset.id;
-      const selected = typeof window.getSelectedPhotoIds === 'function' ? window.getSelectedPhotoIds() : [];
-      activeDragIds = selected.includes(pid) && selected.length > 1 ? selected : [pid];
-      img.classList.add('sg-dragging');
-      if (e.dataTransfer) {
-        e.dataTransfer.setData(INTERNAL_MIME, JSON.stringify(activeDragIds));
-        e.dataTransfer.setData('text/plain', String(pid));
-        e.dataTransfer.effectAllowed = 'copy';
-      }
-      showCollectionDock(activeDragIds);
-    });
-    thEl.addEventListener('dragend', () => {
-      activeDragIds = [];
-      hideCollectionDock();
-    });
-  }
-
-  // Allow dropping dragged photos onto the Collections dropdowns directly too
-  for (const sid of ['fc', 'ac']) {
-    const sel = document.getElementById(sid);
-    if (!sel) continue;
-    sel.addEventListener('dragover', (e) => {
-      if (!activeDragIds.length) return;
-      e.preventDefault();
-      sel.classList.add('sg-drop-hover');
-    });
-    sel.addEventListener('dragleave', () => sel.classList.remove('sg-drop-hover'));
-    sel.addEventListener('drop', async (e) => {
-      if (!activeDragIds.length) return;
-      e.preventDefault();
-      sel.classList.remove('sg-drop-hover');
-      const val = sel.value;
-      if (val) {
-        const name = sel.options[sel.selectedIndex]?.textContent?.replace(/\s*\(\d+\)\s*$/, '') || 'collection';
-        const idsToAdd = [...activeDragIds];
-        hideCollectionDock();
-        await addIdsToCollection(val, name, idsToAdd);
-      }
-    });
-  }
-
-  // Expose helper for programmatic tests & diagnostics
+  window.addEventListener('blur', hideOverlay);
   window.sgDragDrop = {
-    extractDroppedFiles,
-    showOverlay,
-    hideOverlay,
-    version: '1.86.6',
+    collectDroppedFiles,
+    handleDroppedFiles,
+    importPresetFiles,
+    importLcpFiles,
   };
 })();

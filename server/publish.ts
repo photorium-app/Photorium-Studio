@@ -1829,10 +1829,7 @@ export function registerPublishRoutes(app: Express): void {
     else res.status(404).send('Not found');
   };
 
-  const rawRepoOverride = String(process.env.PHOTORIUM_GITHUB_REPO || '').trim();
-  const GITHUB_REPO_SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(rawRepoOverride)
-    ? rawRepoOverride
-    : 'Kirollos000/ShutterGlass-Studio';
+  const GITHUB_REPO_SLUG = 'Kirollos000/ShutterGlass-Studio';
   const GITHUB_LATEST_RELEASE_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;
   const GITHUB_LATEST_RELEASE_DOWNLOAD_BASE = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download`;
 
@@ -2062,6 +2059,17 @@ export function registerPublishRoutes(app: Express): void {
         try {
           if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
             const stat = fs.statSync(candidate);
+            if (spec.id === 'android-apk') {
+              if (stat.size < 100_000) continue;
+              const fd = fs.openSync(candidate, 'r');
+              try {
+                const sig = Buffer.alloc(4);
+                fs.readSync(fd, sig, 0, 4, 0);
+                if (sig[0] !== 0x50 || sig[1] !== 0x4b || sig[2] !== 0x03 || sig[3] !== 0x04) continue;
+              } finally {
+                fs.closeSync(fd);
+              }
+            }
             return {
               ...spec,
               available: true,
@@ -2174,25 +2182,6 @@ export function registerPublishRoutes(app: Express): void {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const resolved = await resolveNativeArtifactAsync(specToResolve);
     if (resolved.source === 'local' && resolved.filePath) {
-      if (specToResolve.id === 'android-apk') {
-        try {
-          const st = fs.statSync(resolved.filePath);
-          const fd = fs.openSync(resolved.filePath, 'r');
-          const magic = Buffer.alloc(4);
-          fs.readSync(fd, magic, 0, 4, 0);
-          fs.closeSync(fd);
-          if (st.size < 1_000_000 || magic[0] !== 0x50 || magic[1] !== 0x4b || magic[2] !== 0x03 || magic[3] !== 0x04) {
-            res.status(503).json({
-              error: 'Local Android APK artifact is incomplete or corrupt. Rebuild with npm run build:apk before downloading.',
-              code: 'ERR_APK_INVALID',
-            });
-            return;
-          }
-        } catch {
-          res.status(503).json({ error: 'Unable to validate local Android APK artifact.', code: 'ERR_APK_INVALID' });
-          return;
-        }
-      }
       res.setHeader('Content-Type', specToResolve.mime);
       res.download(resolved.filePath, specToResolve.filename);
       return;
@@ -4618,46 +4607,17 @@ export function registerPublishRoutes(app: Express): void {
     } catch {}
   }
 
-  type UpdateErrorCode = 'offline' | 'timeout' | 'tls_proxy' | 'rate_limited' | 'repo_inaccessible' | 'not_found' | 'http_error' | 'invalid_response' | 'unknown';
+  type UpdateErrorCode = 'offline' | 'timeout' | 'tls_proxy' | 'rate_limited' | 'not_found' | 'http_error' | 'invalid_response' | 'unknown';
 
-  function isSafeUpdateFeedUrl(raw: string): boolean {
-    try {
-      const u = new URL(raw);
-      if (u.protocol === 'https:') {
-        const host = u.hostname.toLowerCase();
-        if (host === '169.254.169.254' || host === 'metadata.google.internal') return false;
-        return true;
-      }
-      if (u.protocol === 'http:') {
-        const host = u.hostname.toLowerCase();
-        return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
-      }
-      return false;
-    } catch {
-      return false;
-    }
-  }
-
-  function classifyUpdateFetchError(err: any, httpStatus?: number, targetLabel?: string): { errorCode: UpdateErrorCode; errorDetail: string } {
-    const label = targetLabel || `Release endpoint for ${GITHUB_REPO_SLUG}`;
+  function classifyUpdateFetchError(err: any, httpStatus?: number): { errorCode: UpdateErrorCode; errorDetail: string } {
     if (httpStatus === 403 || httpStatus === 429) {
-      return {
-        errorCode: 'rate_limited',
-        errorDetail: targetLabel
-          ? `${targetLabel} rate-limited or denied access (HTTP ${httpStatus}).`
-          : `GitHub API rate limit reached (HTTP ${httpStatus}).`,
-      };
+      return { errorCode: 'rate_limited', errorDetail: `GitHub API rate limit reached (HTTP ${httpStatus}).` };
     }
     if (httpStatus === 404) {
-      return {
-        errorCode: 'not_found',
-        errorDetail: targetLabel
-          ? `${targetLabel} returned HTTP 404 (URL missing, moved, or not published yet).`
-          : `Release endpoint for ${GITHUB_REPO_SLUG} returned HTTP 404 (repo may be private, renamed, or missing a published release).`,
-      };
+      return { errorCode: 'not_found', errorDetail: 'No published release found yet (HTTP 404).' };
     }
     if (httpStatus && httpStatus >= 400) {
-      return { errorCode: 'http_error', errorDetail: `${label} returned HTTP ${httpStatus}.` };
+      return { errorCode: 'http_error', errorDetail: `Release endpoint returned HTTP ${httpStatus}.` };
     }
     const rawMsg = String(err?.cause?.message || err?.message || err || '');
     const code = String(err?.cause?.code || err?.code || '').toUpperCase();
@@ -4692,6 +4652,8 @@ export function registerPublishRoutes(app: Express): void {
     releaseUrl: string;
     releaseNotes: string;
     source: string;
+    targetLabel?: string;
+    customFeedWarning?: string;
     rateLimited?: boolean;
     errorCode?: UpdateErrorCode;
     errorDetail?: string;
@@ -4702,60 +4664,58 @@ export function registerPublishRoutes(app: Express): void {
     const envFeed = String(explicitFeed || process.env.PHOTORIUM_UPDATE_FEED_URL || '').trim();
     const fallbackReleaseUrl = GITHUB_LATEST_RELEASE_PAGE_URL;
     const cacheBust = forceFresh ? `?_t=${Date.now()}` : `?_t=${Math.floor(Date.now() / 60000)}`;
-    let customFeedError: { httpStatus?: number; errorCode: UpdateErrorCode; errorDetail: string; feedUrl: string } | null = null;
+    let customFeedErr: { targetLabel: string; httpStatus?: number; errorCode: UpdateErrorCode; errorDetail: string } | null = null;
     if (envFeed) {
-      if (!isSafeUpdateFeedUrl(envFeed)) {
-        customFeedError = {
-          feedUrl: envFeed,
-          errorCode: 'invalid_response',
-          errorDetail: 'Custom update feed URL must use HTTPS (or localhost for testing).',
-        };
-      } else {
-        let feedLabel = 'Custom update feed';
-        try { feedLabel = `Custom update feed (${new URL(envFeed).host})`; } catch {}
-        const cleanFeed = envFeed.replace(/\/+$/, '');
-        const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
-        const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : cacheBust);
-        const feedBaseUrl = isDirectJson
-          ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
-          : cleanFeed;
-        try {
-          const resp = await fetchWithUpdateTimeout(manifestUrl, {
-            cache: 'no-store',
-            headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
-          });
-          if (resp.ok) {
-            const parsed = await resp.json() as DeltaManifestDoc;
-            if (parsed && parsed.files && typeof parsed.files === 'object') {
-              return {
-                manifest: parsed,
-                feedBaseUrl,
-                releaseUrl: `${feedBaseUrl || fallbackReleaseUrl}`,
-                releaseNotes: `Photorium v${parsed.version} differential update feed`,
-                source: 'custom-feed',
-              };
-            }
-            customFeedError = {
-              feedUrl: envFeed,
-              errorCode: 'invalid_response',
-              errorDetail: `${feedLabel} returned invalid JSON.`,
+      const cleanFeed = envFeed.replace(/\/+$/, '');
+      const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
+      const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : cacheBust);
+      const feedBaseUrl = isDirectJson
+        ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
+        : cleanFeed;
+      try {
+        const resp = await fetchWithUpdateTimeout(manifestUrl, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
+        });
+        if (resp.ok) {
+          const parsed = await resp.json() as DeltaManifestDoc;
+          if (parsed && parsed.files && typeof parsed.files === 'object') {
+            return {
+              manifest: parsed,
+              feedBaseUrl,
+              releaseUrl: `${feedBaseUrl || fallbackReleaseUrl}`,
+              releaseNotes: `Photorium v${parsed.version} differential update feed`,
+              source: 'custom-feed',
+              targetLabel: cleanFeed,
             };
-          } else {
-            const cls = classifyUpdateFetchError(null, resp.status, feedLabel);
-            customFeedError = { feedUrl: envFeed, httpStatus: resp.status, errorCode: cls.errorCode, errorDetail: cls.errorDetail };
           }
-        } catch (err: any) {
-          const cls = classifyUpdateFetchError(err, undefined, feedLabel);
-          customFeedError = { feedUrl: envFeed, errorCode: cls.errorCode, errorDetail: cls.errorDetail };
+          customFeedErr = {
+            targetLabel: cleanFeed,
+            errorCode: 'invalid_response',
+            errorDetail: `Custom feed (${cleanFeed}) returned invalid JSON.`,
+          };
+        } else {
+          const cls = classifyUpdateFetchError(null, resp.status);
+          customFeedErr = {
+            targetLabel: cleanFeed,
+            httpStatus: resp.status,
+            errorCode: cls.errorCode,
+            errorDetail: `Custom feed (${cleanFeed}) returned HTTP ${resp.status}.`,
+          };
         }
+      } catch (err: any) {
+        const cls = classifyUpdateFetchError(err);
+        customFeedErr = {
+          targetLabel: cleanFeed,
+          errorCode: cls.errorCode,
+          errorDetail: `Custom feed (${cleanFeed}) failed: ${cls.errorDetail}`,
+        };
       }
-      // Fall through cleanly to GitHub Releases & mirrors so a stale/404 custom feed never strands the user.
     }
 
     // Build GitHub headers (optional token prevents 60/hr IP rate limits)
-    const updaterVer = getReleaseVersion();
     const ghHeaders: Record<string, string> = {
-      'User-Agent': `Photorium-Studio-Updater/${updaterVer}`,
+      'User-Agent': 'Photorium-Studio-Updater/1.86.8',
       Accept: 'application/vnd.github+json',
       'Cache-Control': 'no-cache, no-store',
       Pragma: 'no-cache',
@@ -4771,7 +4731,9 @@ export function registerPublishRoutes(app: Express): void {
       const cls = classifyUpdateFetchError(err, status);
       if (cls.errorCode === 'rate_limited') rateLimited = true;
       lastErrorCode = cls.errorCode;
-      lastErrorDetail = cls.errorDetail;
+      lastErrorDetail = status === 404
+        ? `Release endpoint for ${GITHUB_REPO_SLUG} returned HTTP 404 (no published release found, or repo is private).`
+        : cls.errorDetail;
       if (status) lastHttpStatus = status;
     };
 
@@ -4805,6 +4767,8 @@ export function registerPublishRoutes(app: Express): void {
                 releaseUrl: chosen.htmlUrl,
                 releaseNotes: chosen.body,
                 source: `${sourceName}-delta`,
+                targetLabel: GITHUB_REPO_SLUG,
+                customFeedWarning: customFeedErr?.errorDetail,
                 rateLimited,
                 platformAssets: chosen.platformAssets,
               };
@@ -4818,6 +4782,8 @@ export function registerPublishRoutes(app: Express): void {
         releaseUrl: chosen.htmlUrl,
         releaseNotes: chosen.body,
         source: sourceName,
+        targetLabel: GITHUB_REPO_SLUG,
+        customFeedWarning: customFeedErr?.errorDetail,
         rateLimited,
         platformAssets: chosen.platformAssets,
       };
@@ -4865,12 +4831,42 @@ export function registerPublishRoutes(app: Express): void {
       return await loadManifestForTag(chosen, 'github-releases');
     }
 
+    // 2b. Fallback to GitHub API /tags?per_page=5 (succeeds even when tags exist without Release notes)
+    if (!rateLimited) {
+      try {
+        const tagsRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/tags?per_page=5&_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders,
+        });
+        if (tagsRes.ok) {
+          const tags = await tagsRes.json() as any[];
+          const semverTags = (Array.isArray(tags) ? tags : [])
+            .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+            .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+            .sort((a, b) => compareSemverStr(b.ver, a.ver));
+          if (semverTags[0]) {
+            return await loadManifestForTag({
+              tagVer: semverTags[0].ver,
+              rawBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${semverTags[0].name}`,
+              htmlUrl: `https://github.com/${GITHUB_REPO_SLUG}/releases/tag/${semverTags[0].name}`,
+              body: '',
+              platformAssets: {},
+            }, 'github-tags');
+          }
+        } else if (!lastHttpStatus) {
+          recordErr(null, tagsRes.status);
+        }
+      } catch (err: any) {
+        if (!lastErrorDetail) recordErr(err);
+      }
+    }
+
     // 3. Zero-rate-limit fallback: GitHub web redirect probe (302 Location: .../releases/tag/vX.Y.Z)
     try {
       const redirRes = await fetchWithUpdateTimeout(`https://github.com/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
         redirect: 'manual',
         cache: 'no-store',
-        headers: { 'User-Agent': `Photorium-Studio-Updater/${updaterVer}`, 'Cache-Control': 'no-cache, no-store' },
+        headers: { 'User-Agent': 'Photorium-Studio-Updater/1.86.8', 'Cache-Control': 'no-cache, no-store' },
       }, 6000);
       const loc = redirRes.headers.get('location') || '';
       const tagMatch = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -4890,101 +4886,71 @@ export function registerPublishRoutes(app: Express): void {
     }
 
     // 4. Independent CDN & raw mirror fallbacks (bypass api.github.com rate limits)
-    let defaultBranch = 'main';
-    let repoVisibilityChecked = false;
-    if (!rateLimited && (lastHttpStatus === 404 || (lastErrorCode as UpdateErrorCode) === 'not_found')) {
+    const mirrorPairs = [
+      {
+        source: 'github-raw-main',
+        versionUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/main/VERSION${cacheBust}`,
+        manifestUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/main/public/static/data/delta-manifest.json${cacheBust}`,
+        feedBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/main`,
+      },
+      {
+        source: 'jsdelivr-mirror',
+        versionUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/VERSION${cacheBust}`,
+        manifestUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/public/static/data/delta-manifest.json${cacheBust}`,
+        feedBaseUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main`,
+      },
+    ];
+    for (const mp of mirrorPairs) {
       try {
-        const repoRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}${cacheBust}`, {
+        const verRes = await fetchWithUpdateTimeout(mp.versionUrl, {
           cache: 'no-store',
-          headers: ghHeaders,
-        }, 5000);
-        repoVisibilityChecked = true;
-        if (repoRes.status === 404) {
-          lastErrorCode = 'repo_inaccessible';
-          lastHttpStatus = 404;
-          lastErrorDetail = `GitHub repository ${GITHUB_REPO_SLUG} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo (or a public releases-only repo) Public, or configure a custom HTTPS update feed.`;
-        } else if (repoRes.ok) {
-          const repoJson = await repoRes.json() as any;
-          if (repoJson && typeof repoJson.default_branch === 'string' && repoJson.default_branch.trim()) {
-            defaultBranch = repoJson.default_branch.trim();
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        }, 6000);
+        if (verRes.ok) {
+          const mainVer = (await verRes.text()).trim().replace(/^v/i, '');
+          if (/^\d+\.\d+\.\d+/.test(mainVer)) {
+            let files: Record<string, any> = {};
+            try {
+              const mfRes = await fetchWithUpdateTimeout(mp.manifestUrl, {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache, no-store' },
+              }, 6000);
+              if (mfRes.ok) {
+                const mf = await mfRes.json() as DeltaManifestDoc;
+                if (mf && mf.files && typeof mf.files === 'object') files = mf.files;
+              }
+            } catch {}
+            return {
+              manifest: { version: mainVer, files },
+              feedBaseUrl: Object.keys(files).length ? mp.feedBaseUrl : '',
+              releaseUrl: fallbackReleaseUrl,
+              releaseNotes: `Photorium v${mainVer}`,
+              source: mp.source,
+              targetLabel: GITHUB_REPO_SLUG,
+              customFeedWarning: customFeedErr?.errorDetail,
+              rateLimited,
+            };
           }
-          lastErrorCode = 'not_found';
-          lastHttpStatus = 404;
-          lastErrorDetail = `Repository ${GITHUB_REPO_SLUG} is reachable, but has no published (non-draft) release yet (HTTP 404).`;
         }
-      } catch {}
-    }
-
-    if (lastErrorCode !== 'repo_inaccessible') {
-      const branches = Array.from(new Set([defaultBranch, 'main', 'master']));
-      const mirrorPairs = branches.flatMap((br) => [
-        {
-          source: 'github-raw-main',
-          versionUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${br}/VERSION${cacheBust}`,
-          manifestUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${br}/public/static/data/delta-manifest.json${cacheBust}`,
-          feedBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${br}`,
-        },
-        {
-          source: 'jsdelivr-mirror',
-          versionUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@${br}/VERSION${cacheBust}`,
-          manifestUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@${br}/public/static/data/delta-manifest.json${cacheBust}`,
-          feedBaseUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@${br}`,
-        },
-      ]);
-      for (const mp of mirrorPairs) {
-        try {
-          const verRes = await fetchWithUpdateTimeout(mp.versionUrl, {
-            cache: 'no-store',
-            headers: { 'Cache-Control': 'no-cache, no-store' },
-          }, 6000);
-          if (verRes.ok) {
-            const mainVer = (await verRes.text()).trim().replace(/^v/i, '');
-            if (/^\d+\.\d+\.\d+/.test(mainVer)) {
-              let files: Record<string, any> = {};
-              try {
-                const mfRes = await fetchWithUpdateTimeout(mp.manifestUrl, {
-                  cache: 'no-store',
-                  headers: { 'Cache-Control': 'no-cache, no-store' },
-                }, 6000);
-                if (mfRes.ok) {
-                  const mf = await mfRes.json() as DeltaManifestDoc;
-                  if (mf && mf.files && typeof mf.files === 'object') files = mf.files;
-                }
-              } catch {}
-              return {
-                manifest: { version: mainVer, files },
-                feedBaseUrl: Object.keys(files).length ? mp.feedBaseUrl : '',
-                releaseUrl: fallbackReleaseUrl,
-                releaseNotes: `Photorium v${mainVer}`,
-                source: mp.source,
-                rateLimited,
-              };
-            }
-          }
-        } catch (err: any) {
-          if (!lastErrorDetail) recordErr(err);
-        }
+      } catch (err: any) {
+        if (!lastErrorDetail) recordErr(err);
       }
     }
 
-    if (!repoVisibilityChecked && lastHttpStatus === 404 && !lastErrorDetail) {
-      lastErrorCode = 'repo_inaccessible';
-      lastErrorDetail = `GitHub repository ${GITHUB_REPO_SLUG} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed.`;
-    }
-
-    // If both custom feed and GitHub fallback failed, surface the custom feed error accurately first
-    if (customFeedError) {
+    if (customFeedErr) {
       return {
         manifest: null,
         feedBaseUrl: '',
         releaseUrl: fallbackReleaseUrl,
         releaseNotes: '',
         source: 'custom-feed',
+        targetLabel: customFeedErr.targetLabel,
+        customFeedWarning: customFeedErr.errorDetail,
         rateLimited,
-        httpStatus: customFeedError.httpStatus ?? lastHttpStatus,
-        errorCode: customFeedError.errorCode,
-        errorDetail: `${customFeedError.errorDetail} Fallback check (${GITHUB_REPO_SLUG}): ${lastErrorDetail || 'unavailable'}.`,
-        error: customFeedError.errorDetail,
+        httpStatus: customFeedErr.httpStatus || lastHttpStatus,
+        errorCode: customFeedErr.errorCode,
+        errorDetail: `${customFeedErr.errorDetail} Fallback mirrors for ${GITHUB_REPO_SLUG} also failed (${lastErrorDetail || 'unreachable'}).`,
+        error: customFeedErr.errorDetail,
       };
     }
 
@@ -4994,11 +4960,12 @@ export function registerPublishRoutes(app: Express): void {
       releaseUrl: fallbackReleaseUrl,
       releaseNotes: '',
       source: 'unavailable',
+      targetLabel: GITHUB_REPO_SLUG,
       rateLimited,
       httpStatus: lastHttpStatus,
       errorCode: lastErrorCode,
-      errorDetail: lastErrorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
-      error: lastErrorDetail || 'Could not reach GitHub Releases or fallback mirrors.',
+      errorDetail: lastErrorDetail || `Could not reach ${GITHUB_REPO_SLUG} GitHub Releases or fallback mirrors.`,
+      error: lastErrorDetail || `Could not reach ${GITHUB_REPO_SLUG} GitHub Releases or fallback mirrors.`,
     };
   }
 
@@ -5100,10 +5067,11 @@ export function registerPublishRoutes(app: Express): void {
 
     if (!effectiveManifest) {
       const payload = {
-        ok: false,
+        ok: true,
         checkedAt,
         source: remote.source,
-        repoSlug: GITHUB_REPO_SLUG,
+        targetLabel: remote.targetLabel || GITHUB_REPO_SLUG,
+        customFeedWarning: remote.customFeedWarning || undefined,
         rateLimited: Boolean(remote.rateLimited),
         errorCode: remote.errorCode || 'unknown',
         errorDetail: remote.errorDetail || remote.error || 'Unable to verify latest GitHub release right now.',
@@ -5122,7 +5090,7 @@ export function registerPublishRoutes(app: Express): void {
         releaseUrl,
         feedBaseUrl,
         platformAssets: remote.platformAssets || {},
-        apkDownloadUrl: remote.platformAssets?.androidApk || `${GITHUB_LATEST_RELEASE_DOWNLOAD_BASE}/photorium.apk`,
+        apkDownloadUrl: remote.platformAssets?.androidApk || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk',
         offlineOrUnavailable: true,
         error: remote.errorDetail || remote.error || 'Unable to verify latest GitHub release right now.',
       };
@@ -5138,7 +5106,8 @@ export function registerPublishRoutes(app: Express): void {
       ok: true,
       checkedAt,
       source: remote.source,
-      repoSlug: GITHUB_REPO_SLUG,
+      targetLabel: remote.targetLabel || GITHUB_REPO_SLUG,
+      customFeedWarning: remote.customFeedWarning || undefined,
       rateLimited: Boolean(remote.rateLimited),
       currentVersion: curVer,
       latestVersion: latestVer,
@@ -5154,7 +5123,7 @@ export function registerPublishRoutes(app: Express): void {
       releaseUrl,
       feedBaseUrl,
       platformAssets: remote.platformAssets || {},
-      apkDownloadUrl: remote.platformAssets?.androidApk || `${GITHUB_LATEST_RELEASE_DOWNLOAD_BASE}/photorium.apk`,
+      apkDownloadUrl: remote.platformAssets?.androidApk || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk',
       offlineOrUnavailable: false,
       requiresNativeRebuild: diff.changedFiles.some((f) => f.nativeCritical),
     };

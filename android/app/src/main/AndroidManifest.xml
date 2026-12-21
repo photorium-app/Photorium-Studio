@@ -4,7 +4,7 @@
     android:versionCode="18608"
     android:versionName="1.86.8">
 
-    <!-- Compatible with Android 7.0 (API 24) through Android 15/16+ (no maxSdkVersion cap) -->
+    <!-- Enforce full compatibility with Android 7.0 (API 24) through modern Android 15/16+ (never cap <uses-sdk> maxSdkVersion) -->
     <uses-sdk
         android:minSdkVersion="24"
         android:targetSdkVersion="34" />

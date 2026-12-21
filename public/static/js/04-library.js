@@ -91,10 +91,18 @@ function setMod(m){
 }
 tL.onclick=()=>setMod('lib');tD.onclick=()=>{if(selId&&selId!=curId)openPhoto(selId);setMod('dev')};
 function queueSave(){clearTimeout(saveT);saveT=setTimeout(()=>{if(curId)patch(curId,{edit:saveStr()},colOut())},600)}
-async function patch(id,o,x){await fetch('/photos/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(x?{...o,...x}:o)});const p=PH.find(x=>x.id==id);if(p)Object.assign(p,o);refreshCls();mark();if(typeof window.LRC_DECORATE_THUMBS==='function')window.LRC_DECORATE_THUMBS();if(typeof st!=='undefined'&&st&&o){if('rating'in o)st.textContent=o.rating?`Rated ${p?p.filename:'photo'} ${o.rating}★.`:`Cleared rating on ${p?p.filename:'photo'}.`;else if('flag'in o)st.textContent=o.flag==='picked'?`Picked ${p?p.filename:'photo'}.`:o.flag==='rejected'?`Rejected ${p?p.filename:'photo'}.`:`Cleared flag on ${p?p.filename:'photo'}.`}window.dispatchEvent(new CustomEvent('sg:photo-patched',{detail:{id,patch:o}}))}
+async function patch(id,o,x){
+ try{
+  const r=await fetch('/photos/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(x?{...o,...x}:o)});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const p=PH.find(x=>x.id==id);if(p)Object.assign(p,o);refreshCls();mark();if(typeof window.LRC_DECORATE_THUMBS==='function')window.LRC_DECORATE_THUMBS();if(typeof st!=='undefined'&&st&&o){if('rating'in o)st.textContent=o.rating?`Rated ${p?p.filename:'photo'} ${o.rating}★.`:`Cleared rating on ${p?p.filename:'photo'}.`;else if('flag'in o)st.textContent=o.flag==='picked'?`Picked ${p?p.filename:'photo'}.`:o.flag==='rejected'?`Rejected ${p?p.filename:'photo'}.`:`Cleared flag on ${p?p.filename:'photo'}.`}window.dispatchEvent(new CustomEvent('sg:photo-patched',{detail:{id,patch:o}}));
+ }catch(err){
+  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(err&&err.message,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',title:'Could not save photo changes',message:(err&&err.message)||'Failed to update photo metadata.',retryLabel:'Retry Save',onRetry:()=>patch(id,o,x)});
+ }
+}
 const cls=p=>p.flag=='rejected'?'rj':p.flag=='picked'?'pk':'';
 const badge=p=>{const b=[];if(p.grpn>1)b.push('\u00d7'+p.grpn+(p.best?' best':''));if(p.soft)b.push('soft');return b.length?'<b class=bd>'+b.join(' \u00b7 ')+'</b>':''};
-const cellHTML=p=>`<span class=cell><img draggable=true loading=lazy decoding=async src=/thumb/${p.id} alt="${String(p.filename||'').replace(/"/g,'&quot;')}" title="${String(p.filename||'').replace(/"/g,'&quot;')}${p.master?' (virtual copy)':''}" data-id=${p.id} class="${cls(p)}${p.master?' vc':''}" onclick="pick(${p.id},event)" ondblclick="openPhoto(${p.id});setMod('dev')" oncontextmenu="window.openPhotoContextMenu&&window.openPhotoContextMenu(${p.id},event)">${badge(p)}</span>`;
+const cellHTML=p=>`<span class=cell><img loading=lazy decoding=async src=/thumb/${p.id} alt="${String(p.filename||'').replace(/"/g,'&quot;')}" title="${String(p.filename||'').replace(/"/g,'&quot;')}${p.master?' (virtual copy)':''}" data-id=${p.id} class="${cls(p)}${p.master?' vc':''}" onclick="pick(${p.id},event)" ondblclick="openPhoto(${p.id});setMod('dev')" oncontextmenu="window.openPhotoContextMenu&&window.openPhotoContextMenu(${p.id},event)">${badge(p)}</span>`;
 // Only the cells near the viewport are in the page; the rest are stood in for by padding, so a library of tens of thousands of photos stays light.
 const TH={full:false,empty:false,a:-1,b:-1,raf:0,limit:240};
 function thGeom(){const lib=mod=='lib',w=th.firstElementChild,cs=getComputedStyle(w||th),gap=parseFloat(cs.columnGap)||parseFloat(cs.gap)||12,pad=parseFloat(getComputedStyle(th).paddingLeft)||12;
@@ -104,7 +112,7 @@ const thWrap=(h,pt,pb,pl,pr)=>'<div class=thw style="padding:'+pt+'px '+pr+'px '
 function renderTh(force){const N=PH.length;
  const activeChip=typeof window.__sgGetActiveSortChip==='function'?window.__sgGetActiveSortChip():'all';
  const hasFilter=activeChip!=='all'||(typeof fr!=='undefined'&&fr&&fr.value!=='0')||(typeof ff!=='undefined'&&ff&&!!ff.value)||(typeof fq!=='undefined'&&fq&&!!fq.value.trim())||(typeof fx2!=='undefined'&&fx2&&!!fx2.value);
- if(N===0&&mod=='lib'){if(!TH.empty||force||hasFilter){TH.full=false;TH.empty=true;TH.a=TH.b=-1;th.innerHTML=hasFilter?`<div class="sg-lib-empty sg-lib-filtered"><div class="sg-le-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></div><h3>No Photos Match "${activeChip==='bw'?'B&amp;W':activeChip}" Filter</h3><p>None of the current catalog photos matched this filter. Reset the filter to view your full library.</p><div class="sg-le-actions"><button type="button" class="sg-le-pri" onclick="window.__sgResetSortChip&&window.__sgResetSortChip()">Show All Photos</button></div></div>`:`<div class="sg-lib-empty"><div class="sg-le-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg></div><h3>Your Photorium Library is Empty</h3><p>Drag &amp; drop photos, folders, or presets anywhere here — or click below to import, load starter samples, or launch Gemini Studio.</p><div class="sg-le-actions"><button type="button" class="sg-le-pri" onclick="f.click()">+ Import Photos</button><button type="button" onclick="window.importSamplePhotos&&window.importSamplePhotos()">Load Starter Samples</button><button type="button" onclick="document.getElementById('gs-open-btn')?.click()">✦ Gemini Studio</button></div></div>`}mark();return}
+ if(N===0&&mod=='lib'){if(!TH.empty||force||hasFilter){TH.full=false;TH.empty=true;TH.a=TH.b=-1;th.innerHTML=hasFilter?`<div class="sg-lib-empty sg-lib-filtered"><div class="sg-le-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg></div><h3>No Photos Match "${activeChip==='bw'?'B&amp;W':activeChip}" Filter</h3><p>None of the current catalog photos matched this filter. Reset the filter to view your full library.</p><div class="sg-le-actions"><button type="button" class="sg-le-pri" onclick="window.__sgResetSortChip&&window.__sgResetSortChip()">Show All Photos</button></div></div>`:`<div class="sg-lib-empty"><div class="sg-le-icon"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6-2-2-5 5"/></svg></div><h3>Your Photorium Library is Empty</h3><p>Import photos from your device, load starter samples, or launch Gemini Studio to create and edit with AI.</p><div class="sg-le-actions"><button type="button" class="sg-le-pri" onclick="f.click()">+ Import Photos</button><button type="button" onclick="window.importSamplePhotos&&window.importSamplePhotos()">Load Starter Samples</button><button type="button" onclick="document.getElementById('gs-open-btn')?.click()">✦ Gemini Studio</button></div></div>`}mark();return}
  if(N<=TH.limit){if(!TH.full||TH.empty||force){TH.empty=false;th.innerHTML=thWrap(PH.map(cellHTML).join(''),0,0,0,0);TH.full=true;TH.a=TH.b=-1}mark();return}
  TH.empty=false;const g=thGeom();let a,b,rows=Math.ceil(N/g.cols);
  if(g.lib){const r0=Math.max(0,Math.floor((th.scrollTop-g.pad)/g.pitch)-2),r1=Math.min(rows-1,Math.ceil((th.scrollTop+Math.min(th.clientHeight,innerHeight))/g.pitch)+2);a=r0*g.cols;b=Math.min(N,(r1+1)*g.cols)}
@@ -119,60 +127,32 @@ function thReveal(id){const i=PH.findIndex(p=>p.id==id);if(i<0)return;
 th.addEventListener('scroll',()=>{if(!TH.full&&!TH.raf)TH.raf=requestAnimationFrame(()=>{TH.raf=0;renderTh()})},{passive:true});
 addEventListener('resize',()=>{if(!TH.full)renderTh(true)});
 let _refreshSeq=0;
-let _refreshHadSuccess=false;
-async function refresh(opts){
- const isSilent=Boolean(opts&&opts.silent);
- const isRetry=Boolean(opts&&opts._retry);
+async function refresh(){
  const mySeq=++_refreshSeq;
- let r;
- try{
-  r=await fetch('/photos?rating='+fr.value+'&flag='+ff.value+'&q='+encodeURIComponent(fq.value)+'&coll='+fc.value+'&sort='+so.value+'&f='+fx2.value+'&cam='+encodeURIComponent(fcam.value));
- }catch(netErr){
-  if(mySeq!==_refreshSeq)return false;
-  if(!isRetry&&!isSilent){
-   await new Promise(res=>setTimeout(res,700));
-   if(mySeq!==_refreshSeq)return false;
-   return refresh({...opts,_retry:true});
+ const qUrl='/photos?rating='+fr.value+'&flag='+ff.value+'&q='+encodeURIComponent(fq.value)+'&coll='+fc.value+'&sort='+so.value+'&f='+fx2.value+'&cam='+encodeURIComponent(fcam.value);
+ let r=null,netErr=null;
+ for(let attempt=0;attempt<2;attempt++){
+  try{
+   r=await fetch(qUrl);
+   netErr=null;
+   if(mySeq!==_refreshSeq)return;
+   if(r.ok)break;
+   if((r.status===423||r.status===503)&&attempt===0){await new Promise(res=>setTimeout(res,260));if(mySeq!==_refreshSeq)return;continue}
+   break;
+  }catch(err){
+   netErr=err;
+   if(mySeq!==_refreshSeq)return;
+   if(attempt===0){await new Promise(res=>setTimeout(res,260));if(mySeq!==_refreshSeq)return}
   }
-  if(!isSilent&&window.sgNotifyError){
-   window.sgNotifyError({code:'ERR_NETWORK_OFFLINE',title:'Could not load Library catalog',message:'Network error while querying /photos: '+(netErr&&netErr.message||netErr),source:'GET /photos',onRetry:()=>refresh()});
-  }
-  // Never wipe already-loaded photos on transient error
-  if(!_refreshHadSuccess)renderTh(true);
-  return false;
  }
- if(mySeq!==_refreshSeq)return false;
- if(!r.ok){
-  let serverErr=null;
-  try{serverErr=await r.json()}catch(_){}
-  if(mySeq!==_refreshSeq)return false;
-  if(!isRetry&&(r.status===423||r.status===503||r.status>=500)){
-   await new Promise(res=>setTimeout(res,750));
-   if(mySeq!==_refreshSeq)return false;
-   return refresh({...opts,_retry:true});
-  }
-  const errCode=(serverErr&&serverErr.code)||(r.status===423||r.status===503?'ERR_DB_LOCKED':'ERR_APP_INTERNAL');
-  const errMsg=(serverErr&&serverErr.error)?String(serverErr.error):('Server returned HTTP '+r.status+' while querying /photos.');
-  if(!isSilent&&window.sgNotifyError){
-   window.sgNotifyError({code:errCode,title:'Could not load Library catalog',message:errMsg,source:'GET /photos (HTTP '+r.status+')',technical:serverErr?JSON.stringify(serverErr):'',onRetry:()=>refresh()});
-  }
-  // Preserve last known good PH list instead of falsely showing "Your Photorium Library is Empty"
-  if(typeof st!=='undefined'&&st)st.textContent='Catalog temporarily unavailable ('+errCode+'). Keeping last loaded view.';
-  if(!_refreshHadSuccess&&!PH.length)renderTh(true);
-  return false;
+ if(!r||!r.ok){
+  const status=r?r.status:0;
+  const msg=netErr?('Could not reach catalog server: '+(netErr.message||netErr)):('Server returned HTTP '+status+' while querying /photos.');
+  if(window.sgNotifyError)window.sgNotifyError({code:status===423?'ERR_DB_LOCKED':(window.sgClassifyError?window.sgClassifyError(msg,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL'),title:'Could not load Library catalog',message:msg,retryLabel:'Retry Catalog',onRetry:()=>refresh()});
+  PH=[];renderTh(true);return;
  }
- let data;
- try{
-  data=await r.json();
- }catch(parseErr){
-  if(mySeq!==_refreshSeq)return false;
-  if(!isSilent&&window.sgNotifyError){
-   window.sgNotifyError({code:'ERR_APP_INTERNAL',title:'Could not load Library catalog',message:'Invalid catalog response from /photos.',source:'GET /photos',onRetry:()=>refresh()});
-  }
-  return false;
- }
- if(mySeq!==_refreshSeq)return false;
- _refreshHadSuccess=true;
+ const data=await r.json();
+ if(mySeq!==_refreshSeq)return;
  let nextPh=Array.isArray(data)?data:[];
  if(typeof window.__sgFilterRefreshPH==='function')nextPh=window.__sgFilterRefreshPH(nextPh);
  PH=nextPh;
@@ -181,7 +161,6 @@ async function refresh(opts){
  for(const sid of [...selSet]){if(!liveIds.has(sid))selSet.delete(sid)}
  if(selId&&!liveIds.has(selId))selId=PH.length?PH[0].id:null;
  renderTh(true);
- return true;
 }
 function refreshCls(){const byId=new Map(PH.map(x=>[x.id,x]));document.querySelectorAll('#th img').forEach(i=>{const p=byId.get(+i.dataset.id);i.classList.remove('rj','pk');if(p&&cls(p))i.classList.add(cls(p))})}
 function pick(id,ev){const isCompactMob=window.matchMedia&&window.matchMedia('(max-width: 1024px)').matches;
@@ -269,19 +248,32 @@ loadColls();
  window.addEventListener('resize',()=>closeCtxMenu());
 
  async function executeDelete(ids,mode){
-  const r=await fetch('/photos/delete-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,mode})});
-  const j=await r.json().catch(()=>({}));
+  let r,j={};
+  try{
+   r=await fetch('/photos/delete-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids,mode})});
+   j=await r.json().catch(()=>({}));
+  }catch(err){
+   const em=(err&&err.message)||'Delete request failed';
+   if(window.sgNotifyError)window.sgNotifyError({code:'ERR_DELETE_FAILED',message:em,retryLabel:'Retry Delete',onRetry:()=>executeDelete(ids,mode)});
+   st.textContent='Delete issue: '+em;
+   return;
+  }
   if(!r.ok||!j.ok){
    const em=(j.fileErrors&&j.fileErrors.join('; '))||j.error||('HTTP '+r.status);
-   if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_DELETE_FAILED',message:em,onRetry:()=>executeDelete(ids,mode)});
+   if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_DELETE_FAILED',message:em,retryLabel:'Retry Delete',onRetry:()=>executeDelete(ids,mode)});
    st.textContent='Delete issue: '+em;
   }
   if(mode==='trash'&&Array.isArray(j.filePathsForTrash)&&j.filePathsForTrash.length){
    if(window.__PHOTORIUM_DESKTOP__&&typeof window.__PHOTORIUM_DESKTOP__.trashFiles==='function'){
-    const tr=await window.__PHOTORIUM_DESKTOP__.trashFiles(j.filePathsForTrash);
-    if(!tr||!tr.ok){
-     if(window.sgNotifyError)window.sgNotifyError({code:'ERR_DELETE_FAILED',title:'Could not move all files to Trash',message:'Removed from library, but some files could not be moved to Recycle Bin/Trash.',onRetry:()=>window.__PHOTORIUM_DESKTOP__.trashFiles(j.filePathsForTrash).then(r2=>Boolean(r2&&r2.ok))});
-    }
+    const trashAction=async()=>{
+     const tr=await window.__PHOTORIUM_DESKTOP__.trashFiles(j.filePathsForTrash);
+     if(!tr||!tr.ok){
+      if(window.sgNotifyError)window.sgNotifyError({code:'ERR_DELETE_FAILED',title:'Could not move all files to Trash',message:'Removed from library, but some files could not be moved to Recycle Bin/Trash.',retryLabel:'Retry Trash Move',onRetry:trashAction});
+      return false;
+     }
+     return true;
+    };
+    await trashAction();
    }
   }
   const delSet=new Set(j.deletedIds||ids);
@@ -345,10 +337,16 @@ loadColls();
   dlg.querySelector('#sg-ren-cx').onclick=()=>dlg.close();
   const save=async()=>{
    const name=(inp.value||'').trim();if(!name)return;
-   const r=await fetch('/photos/'+id+'/rename',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:name})});
-   const j=await r.json().catch(()=>({}));
-   if(!r.ok||!j.ok){if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_APP_INTERNAL',message:j.error||'Rename failed',onRetry:()=>save()});return}
-   dlg.close();await refresh();st.textContent='Renamed photo to "'+j.filename+'".';
+   try{
+    const r=await fetch('/photos/'+id+'/rename',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:name})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok){if(window.sgNotifyError)window.sgNotifyError({code:j.code||'ERR_APP_INTERNAL',message:j.error||'Rename failed',retryLabel:'Retry Rename',onRetry:save});return false}
+    dlg.close();await refresh();st.textContent='Renamed photo to "'+j.filename+'".';
+    return true;
+   }catch(err){
+    if(window.sgNotifyError)window.sgNotifyError({code:'ERR_APP_INTERNAL',message:(err&&err.message)||'Rename failed',retryLabel:'Retry Rename',onRetry:save});
+    return false;
+   }
   };
   dlg.querySelector('#sg-ren-ok').onclick=save;
   inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();save()}};
@@ -359,9 +357,12 @@ loadColls();
  window.openPhotoInfoDialog=async function openPhotoInfoDialog(id){
   let dlg=document.getElementById('sg-photo-info-dlg');
   if(!dlg){dlg=document.createElement('dialog');dlg.id='sg-photo-info-dlg';document.body.appendChild(dlg)}
-  const r=await fetch('/photos/'+id+'/info');
-  const info=await r.json().catch(()=>null);
-  if(!r.ok||!info){if(window.sgNotifyError)window.sgNotifyError({code:'ERR_FILE_NOT_FOUND',message:'Could not load photo metadata.',onRetry:()=>window.openPhotoInfoDialog(id)});return}
+  let r=null,info=null;
+  try{
+   r=await fetch('/photos/'+id+'/info');
+   info=await r.json().catch(()=>null);
+  }catch(_){}
+  if(!r||!r.ok||!info){if(window.sgNotifyError)window.sgNotifyError({code:'ERR_FILE_NOT_FOUND',message:'Could not load photo metadata.',retryLabel:'Retry Info',onRetry:()=>openPhotoInfoDialog(id)});return}
   const sz=info.fileSize?(info.fileSize>=1048576?(info.fileSize/1048576).toFixed(2)+' MB':Math.round(info.fileSize/1024)+' KB'):'Unknown';
   const exp=[info.focal?info.focal+' mm':'',info.fnum?'f/'+info.fnum:'',info.shutter?('1/'+Math.round(1/info.shutter)+'s'):'',info.iso?'ISO '+info.iso:''].filter(Boolean).join(' · ')||'—';
   dlg.innerHTML=`
@@ -466,8 +467,18 @@ loadColls();
    else if(act==='desel'){selSet.clear();selId=null;mark()}
    else if(act==='rename'){window.openRenamePhotoDialog(id)}
    else if(act==='vcopy'){
-    for(const i of ids){await fetch('/photos/'+i+'/vcopy',{method:'POST'})}
-    await refresh();st.textContent=`Created ${ids.length} virtual cop${ids.length===1?'y':'ies'}.`;
+    const runVcopy=async()=>{
+     let okN=0;
+     for(const i of ids){
+      const vr=await fetch('/photos/'+i+'/vcopy',{method:'POST'});
+      if(!vr.ok)throw new Error('Could not create virtual copy (HTTP '+vr.status+')');
+      okN++;
+     }
+     await refresh();st.textContent=`Created ${okN} virtual cop${okN===1?'y':'ies'}.`;
+    };
+    runVcopy().catch(err=>{
+     if(window.sgNotifyError)window.sgNotifyError({code:'ERR_APP_INTERNAL',title:'Virtual copy failed',message:(err&&err.message)||'Could not create virtual copy.',retryLabel:'Retry Copy',onRetry:runVcopy});
+    });
    }else if(act==='export'){if(typeof exportBatch==='function')exportBatch(ids,'Select photos first')}
    else if(act==='info'){window.openPhotoInfoDialog(id)}
    else if(act==='copypath'){
@@ -769,7 +780,7 @@ async function exportFull(id,toServer,prefetchedBufPromise,overrideEdit,opts={})
   gl.useProgram(PD);gl.uniform1i(UD('ST'),1);gl.useProgram(P);gl.uniform2f(U('TO'),0,0);gl.uniform1f(U('ES'),0);gl.uniform1i(U('N'),4);brushDirty=true;dnDirty=true;nDirty=true;
   gl.activeTexture(gl.TEXTURE0);if(!opts.skipRedraw&&loaded){const msg=st.textContent;draw();st.textContent=msg}}}
 ef.onclick=async()=>{if(!curId||!loaded){st.textContent='Open a photo in Develop first';return}
- ef.disabled=e.disabled=true;try{await exportFull(curId)}catch(err){st.textContent='Full-size export failed: '+(err&&err.message||err)}finally{ef.disabled=e.disabled=false}};
+ ef.disabled=e.disabled=true;try{await exportFull(curId)}catch(err){const msg=(err&&err.message||err);st.textContent='Full-size export failed: '+msg;if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(msg,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',title:'Full-size export failed',message:String(msg),retryLabel:'Retry Export',onRetry:()=>exportFull(curId)})}finally{ef.disabled=e.disabled=false}};
 
 // presets, batch, AI masks
 const NOCOPY=['cl','cr','ct','cb','an','fl','fv','rot','hs','hb','fx','fy','erases','smartOverlays'],clone=o=>JSON.parse(JSON.stringify(o));

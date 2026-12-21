@@ -45,30 +45,27 @@ function normalizeSqlArgs(args: any[]): any {
   return args.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
 }
 
-export function isSqliteBusyOrLockError(err: any): boolean {
+function isSqliteBusyError(err: any): boolean {
   const code = String(err?.code || '').toUpperCase();
-  if (code === 'SQLITE_BUSY' || code === 'SQLITE_LOCKED') return true;
   const msg = String(err?.message || '').toLowerCase();
-  return /sqlite_busy|sqlite_locked|database is locked|cannot start a transaction within a transaction|sql statements in progress|cannot vacuum from within a transaction/.test(msg);
+  return (
+    code === 'SQLITE_BUSY' ||
+    code === 'SQLITE_LOCKED' ||
+    msg.includes('database is locked') ||
+    msg.includes('sqlite_busy') ||
+    msg.includes('sqlite_locked') ||
+    msg.includes('statements in progress')
+  );
 }
 
-export function withSqliteBusyRetry<T>(fn: () => T, maxAttempts = 4): T {
+function runWithBusyRetry<T>(fn: () => T, attempts = 4): T {
   let lastErr: any;
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  for (let i = 0; i < attempts; i++) {
     try {
       return fn();
     } catch (err: any) {
       lastErr = err;
-      if (!isSqliteBusyOrLockError(err) || attempt === maxAttempts - 1) throw err;
-      // Short synchronous backoff using Atomics.wait when available so read routes recover cleanly
-      const delayMs = 20 * (attempt + 1);
-      try {
-        const sab = new SharedArrayBuffer(4);
-        Atomics.wait(new Int32Array(sab), 0, 0, delayMs);
-      } catch {
-        const end = Date.now() + delayMs;
-        while (Date.now() < end) {}
-      }
+      if (!isSqliteBusyError(err) || i === attempts - 1) throw err;
     }
   }
   throw lastErr;
@@ -76,103 +73,13 @@ export function withSqliteBusyRetry<T>(fn: () => T, maxAttempts = 4): T {
 
 export function wrapWasmDatabase(wasmDb: any, dbFilePath?: string): Database.Database {
   let txDepth = 0;
-  const MAX_CACHED_STMTS = 48;
-  const stmtCache = new Map<string, any>();
-  const activeStmts = new Set<any>();
-
-  const getRealInTransaction = (): boolean => {
-    try {
-      return Boolean(wasmDb.inTransaction);
-    } catch {
-      return txDepth > 0;
-    }
-  };
-
-  const syncTxState = () => {
-    const realTx = getRealInTransaction();
-    if (!realTx) txDepth = 0;
-    wrapper.inTransaction = realTx || txDepth > 0;
-  };
-
-  const safeFinalizeRaw = (rawStmt: any) => {
-    if (!rawStmt) return;
-    activeStmts.delete(rawStmt);
-    try {
-      if (typeof rawStmt.finalize === 'function' && !rawStmt.isFinalized) {
-        rawStmt.finalize();
-      }
-    } catch {}
-  };
-
-  const finalizeAllStatements = () => {
-    for (const [, rawStmt] of stmtCache) {
-      safeFinalizeRaw(rawStmt);
-    }
-    stmtCache.clear();
-    for (const rawStmt of Array.from(activeStmts)) {
-      safeFinalizeRaw(rawStmt);
-    }
-    activeStmts.clear();
-  };
-
-  const evictOldestIfNeeded = () => {
-    while (stmtCache.size >= MAX_CACHED_STMTS) {
-      const oldestKey = stmtCache.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldStmt = stmtCache.get(oldestKey);
-      stmtCache.delete(oldestKey);
-      safeFinalizeRaw(oldStmt);
-    }
-  };
-
-  const getOrCreateStmt = (sql: string, forceFresh = false): { raw: any; cached: boolean } => {
-    if (forceFresh) {
-      const raw = wasmDb.prepare(sql);
-      activeStmts.add(raw);
-      return { raw, cached: false };
-    }
-    const existing = stmtCache.get(sql);
-    if (existing && !existing.isFinalized) {
-      // Refresh LRU order
-      stmtCache.delete(sql);
-      stmtCache.set(sql, existing);
-      return { raw: existing, cached: true };
-    }
-    if (existing) stmtCache.delete(sql);
-    evictOldestIfNeeded();
-    const raw = wasmDb.prepare(sql);
-    stmtCache.set(sql, raw);
-    return { raw, cached: true };
-  };
-
-  const invokeCachedStmt = (sql: string, method: 'get' | 'all' | 'run', args: any[]) => {
-    const norm = normalizeSqlArgs(args);
-    let entry = getOrCreateStmt(sql, false);
-    try {
-      return entry.raw[method](norm);
-    } catch (err: any) {
-      const msg = String(err?.message || '').toLowerCase();
-      // If cached statement was finalized/reset unexpectedly (e.g., after backup/VACUUM), re-prepare once
-      if (/finalized|misuse|statements in progress/.test(msg)) {
-        stmtCache.delete(sql);
-        safeFinalizeRaw(entry.raw);
-        entry = getOrCreateStmt(sql, true);
-        try {
-          return entry.raw[method](norm);
-        } finally {
-          safeFinalizeRaw(entry.raw);
-        }
-      }
-      throw err;
-    }
-  };
+  let backupInFlight = false;
 
   const wrapper: any = {
     open: true,
     inTransaction: false,
     exec(sql: string) {
-      const res = wasmDb.exec(sql);
-      syncTxState();
+      runWithBusyRetry(() => wasmDb.exec(sql));
       return wrapper;
     },
     pragma(source: string, opts?: { simple?: boolean }) {
@@ -192,86 +99,91 @@ export function wrapWasmDatabase(wasmDb: any, dbFilePath?: string): Database.Dat
       }
     },
     prepare(sql: string) {
-      const sqlStr = String(sql);
-      // Validate syntax immediately just like better-sqlite3, reusing LRU slot
-      getOrCreateStmt(sqlStr, false);
       return {
         get(...args: any[]) {
-          return invokeCachedStmt(sqlStr, 'get', args);
+          const normalized = normalizeSqlArgs(args);
+          return runWithBusyRetry(() => {
+            const stmt = wasmDb.prepare(sql);
+            try {
+              return stmt.get(normalized);
+            } finally {
+              try { stmt.finalize?.(); } catch {}
+            }
+          });
         },
         all(...args: any[]) {
-          return invokeCachedStmt(sqlStr, 'all', args);
+          const normalized = normalizeSqlArgs(args);
+          return runWithBusyRetry(() => {
+            const stmt = wasmDb.prepare(sql);
+            try {
+              return stmt.all(normalized);
+            } finally {
+              try { stmt.finalize?.(); } catch {}
+            }
+          });
         },
         run(...args: any[]) {
-          return invokeCachedStmt(sqlStr, 'run', args);
+          const normalized = normalizeSqlArgs(args);
+          return runWithBusyRetry(() => {
+            const stmt = wasmDb.prepare(sql);
+            try {
+              return stmt.run(normalized);
+            } finally {
+              try { stmt.finalize?.(); } catch {}
+            }
+          });
         },
         iterate(...args: any[]) {
-          const norm = normalizeSqlArgs(args);
-          const fresh = getOrCreateStmt(sqlStr, true);
-          const iter = fresh.raw.iterate(norm);
-          return (function* () {
-            try {
-              yield* iter;
-            } finally {
-              safeFinalizeRaw(fresh.raw);
-            }
-          })();
-        },
-        finalize() {
-          const cached = stmtCache.get(sqlStr);
-          if (cached) {
-            stmtCache.delete(sqlStr);
-            safeFinalizeRaw(cached);
-          }
+          const normalized = normalizeSqlArgs(args);
+          const stmt = wasmDb.prepare(sql);
+          const iter = stmt.iterate(normalized);
+          return {
+            [Symbol.iterator]() {
+              return this;
+            },
+            next() {
+              try {
+                const res = iter.next();
+                if (res.done) {
+                  try { stmt.finalize?.(); } catch {}
+                }
+                return res;
+              } catch (err) {
+                try { stmt.finalize?.(); } catch {}
+                throw err;
+              }
+            },
+            return() {
+              try { iter.return?.(); } catch {}
+              try { stmt.finalize?.(); } catch {}
+              return { value: undefined, done: true };
+            },
+          };
         },
       };
     },
     transaction(fn: (...args: any[]) => any) {
       const runTx = (...args: any[]) => {
-        // Reconcile txDepth with SQLite's actual transaction state before entering
-        if (!getRealInTransaction()) {
-          txDepth = 0;
-          wrapper.inTransaction = false;
-        }
-        const isRoot = txDepth === 0 && !getRealInTransaction();
         const spName = `sp_${txDepth}`;
-        let started = false;
-        try {
-          if (isRoot) {
-            wasmDb.exec('BEGIN IMMEDIATE');
-          } else {
-            wasmDb.exec(`SAVEPOINT ${spName}`);
-          }
-          started = true;
-          txDepth += 1;
-          wrapper.inTransaction = true;
-        } catch (beginErr: any) {
-          syncTxState();
-          throw beginErr;
-        }
-
+        const isRoot = txDepth === 0;
+        txDepth += 1;
+        wrapper.inTransaction = true;
+        if (isRoot) runWithBusyRetry(() => wasmDb.exec('BEGIN IMMEDIATE'));
+        else wasmDb.exec(`SAVEPOINT ${spName}`);
         try {
           const result = fn(...args);
-          if (isRoot) {
-            wasmDb.exec('COMMIT');
-          } else {
-            wasmDb.exec(`RELEASE SAVEPOINT ${spName}`);
-          }
+          if (isRoot) wasmDb.exec('COMMIT');
+          else wasmDb.exec(`RELEASE SAVEPOINT ${spName}`);
           return result;
         } catch (err) {
           try {
-            if (isRoot) {
-              if (getRealInTransaction()) wasmDb.exec('ROLLBACK');
-            } else {
-              wasmDb.exec(`ROLLBACK TO SAVEPOINT ${spName}`);
-              // SQLite keeps the savepoint open after ROLLBACK TO; release it so transaction state never leaks
-              wasmDb.exec(`RELEASE SAVEPOINT ${spName}`);
-            }
+            if (isRoot) wasmDb.exec('ROLLBACK');
+            else wasmDb.exec(`ROLLBACK TO SAVEPOINT ${spName}`);
           } catch {}
           throw err;
         } finally {
-          if (started) txDepth = Math.max(0, txDepth - 1);
-          syncTxState();
+          txDepth -= 1;
+          wrapper.inTransaction = txDepth > 0;
         }
       };
       (runTx as any).immediate = runTx;
@@ -279,57 +191,35 @@ export function wrapWasmDatabase(wasmDb: any, dbFilePath?: string): Database.Dat
       (runTx as any).exclusive = runTx;
       return runTx;
     },
-    finalizeStatements() {
-      finalizeAllStatements();
-    },
     async backup(destinationFile: string) {
-      // Never VACUUM while a transaction is active
-      if (getRealInTransaction() || txDepth > 0) {
+      if (backupInFlight || wrapper.inTransaction) {
         if (dbFilePath && dbFilePath !== ':memory:' && fs.existsSync(dbFilePath)) {
-          const tmpDst = `${destinationFile}.tmp`;
-          fs.copyFileSync(dbFilePath, tmpDst);
-          fs.renameSync(tmpDst, destinationFile);
-          return { totalPages: 1, remainingPages: 0 };
+          fs.copyFileSync(dbFilePath, destinationFile);
         }
-        throw new Error('Cannot backup database while a transaction is in progress.');
+        return { totalPages: 1, remainingPages: 0 };
       }
-      // Finalize all open/cached WASM statements so VACUUM INTO never throws "SQL statements in progress"
-      finalizeAllStatements();
-      const normalizedDst = String(destinationFile).replace(/\\/g, '/');
-      const escaped = normalizedDst.replace(/'/g, "''");
-      const tmpDst = `${destinationFile}.tmp`;
-      const tmpEscaped = String(tmpDst).replace(/\\/g, '/').replace(/'/g, "''");
+      backupInFlight = true;
+      const escaped = String(destinationFile).replace(/'/g, "''");
       try {
-        if (fs.existsSync(tmpDst)) fs.unlinkSync(tmpDst);
-      } catch {}
-      try {
-        wasmDb.exec(`VACUUM INTO '${tmpEscaped}'`);
-        if (fs.existsSync(tmpDst)) {
+        try {
           if (fs.existsSync(destinationFile)) fs.unlinkSync(destinationFile);
-          fs.renameSync(tmpDst, destinationFile);
-        }
-      } catch (vacuumErr: any) {
-        try { if (fs.existsSync(tmpDst)) fs.unlinkSync(tmpDst); } catch {}
-        logSqliteStep(`VACUUM INTO fallback to copyFileSync (${vacuumErr?.message || vacuumErr})`);
-        if (dbFilePath && dbFilePath !== ':memory:' && fs.existsSync(dbFilePath)) {
-          fs.copyFileSync(dbFilePath, tmpDst);
-          if (fs.existsSync(destinationFile)) fs.unlinkSync(destinationFile);
-          fs.renameSync(tmpDst, destinationFile);
-        } else {
-          // Last-resort attempt direct VACUUM INTO if normalized path differs
-          try {
-            if (fs.existsSync(destinationFile)) fs.unlinkSync(destinationFile);
-            wasmDb.exec(`VACUUM INTO '${escaped}'`);
-          } catch {
+        } catch {}
+        try {
+          wasmDb.exec(`VACUUM INTO '${escaped}'`);
+        } catch (vacuumErr) {
+          if (dbFilePath && dbFilePath !== ':memory:' && fs.existsSync(dbFilePath)) {
+            fs.copyFileSync(dbFilePath, destinationFile);
+          } else {
             throw vacuumErr;
           }
         }
+        return { totalPages: 1, remainingPages: 0 };
+      } finally {
+        backupInFlight = false;
       }
-      return { totalPages: 1, remainingPages: 0 };
     },
     close() {
       wrapper.open = false;
-      finalizeAllStatements();
       wasmDb.close();
       return wrapper;
     },

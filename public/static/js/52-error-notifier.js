@@ -1,4 +1,4 @@
-/* Photorium Global Error Notification System + Troubleshooting Deep-Links (v1.86.6) */
+/* Photorium Global Error Notification System + Troubleshooting Deep-Links (v1.86.8) */
 (() => {
   'use strict';
 
@@ -187,18 +187,13 @@
         .sg-err-code{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;background:rgba(255,95,109,.16);border:1px solid rgba(255,95,109,.35);color:#ff9aa3;font:600 10.5px/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.2px}
         .sg-err-card.warn .sg-err-code{background:rgba(245,185,66,.16);border-color:rgba(245,185,66,.35);color:#ffd885}
         .sg-err-origin{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;background:rgba(255,255,255,.07);color:#cbd5e1;font-size:10.5px;font-weight:600}
-        .sg-err-count{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;background:rgba(255,95,109,.28);border:1px solid rgba(255,95,109,.5);color:#ffd5d9;font:700 10.5px/1.1 ui-monospace,SFMono-Regular,Consolas,monospace}
-        .sg-err-card.warn .sg-err-count{background:rgba(245,185,66,.28);border-color:rgba(245,185,66,.5);color:#fff0c2}
         .sg-err-msg{color:#dbe4f0;font-size:12px;word-break:break-word;margin:0 0 8px}
         .sg-err-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
         .sg-err-acts button,.sg-err-acts a{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:7px;font-size:11.5px;font-weight:600;text-decoration:none;cursor:pointer;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.08);color:#f1f5f9;line-height:1.3}
-        .sg-err-acts button.sg-err-retry{background:rgba(61,214,255,.22);border-color:rgba(61,214,255,.55);color:#fff}
+        .sg-err-acts a.sg-err-sol{background:rgba(61,214,255,.16);border-color:rgba(61,214,255,.45);color:#8be7ff}
+        .sg-err-acts button.sg-err-retry{background:rgba(52,211,153,.2);border-color:rgba(52,211,153,.52);color:#a7f3d0}
         .sg-err-acts button.sg-err-retry:disabled{opacity:.6;cursor:wait}
-        .sg-err-acts a.sg-err-sol{background:rgba(61,214,255,.12);border-color:rgba(61,214,255,.35);color:#8be7ff}
         .sg-err-acts button:hover,.sg-err-acts a:hover{filter:brightness(1.12)}
-        .sg-err-bar{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 11px;border-radius:10px;background:rgba(15,23,42,.95);border:1px solid rgba(61,214,255,.4);color:#e2e8f0;font:600 11.5px/1.2 Inter,system-ui,-apple-system,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.45)}
-        .sg-err-bar button{padding:3px 10px;border-radius:6px;border:1px solid rgba(61,214,255,.55);background:rgba(61,214,255,.2);color:#fff;font-size:11.5px;font-weight:700;cursor:pointer}
-        .sg-err-bar button.sg-err-bar-clr{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#cbd5e1;font-weight:600}
         .sg-err-x{background:transparent;border:0;color:#94a3b8;font-size:18px;line-height:1;padding:0 2px;cursor:pointer}
         .sg-err-x:hover{color:#fff}
         @keyframes sgErrIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -232,111 +227,6 @@
     } catch (_) {}
   }
 
-  const failedActions = new Map();
-
-  function buildFallbackRetry(code, context) {
-    if (context && context.retryable === false) return null;
-    if (code === 'ERR_UPDATE_UNREACHABLE' || code === 'ERR_UPDATE_RATE_LIMIT') {
-      return () => {
-        if (window.sgCheckForUpdates) return window.sgCheckForUpdates({ manual: true, force: true });
-        if (typeof window.checkPhotoriumUpdates === 'function') return window.checkPhotoriumUpdates({ manual: true, force: true });
-        const btn = document.getElementById('dsk-upd-refresh');
-        if (btn) btn.click();
-      };
-    }
-    if (code === 'ERR_DB_LOCKED' || code === 'ERR_NETWORK_OFFLINE') {
-      return () => {
-        if (typeof window.refresh === 'function') return window.refresh();
-        if (typeof refresh === 'function') return refresh();
-      };
-    }
-    if (code === 'ERR_IMPORT_PARTIAL' && typeof window.openImportSummaryDrawer === 'function' && window.__SG_LAST_IMPORT_SUMMARY__) {
-      return () => window.openImportSummaryDrawer(window.__SG_LAST_IMPORT_SUMMARY__);
-    }
-    if (code === 'ERR_MODEL_DOWNLOAD_BLOCKED' || code === 'ERR_MODEL_CHECKSUM_FAILED') {
-      return () => {
-        const aiBtn = document.getElementById('sg-ai-pkg-btn') || document.querySelector('[data-open-models], #ai-models-btn');
-        if (aiBtn) aiBtn.click();
-      };
-    }
-    return null;
-  }
-
-  function syncRetryAllBar(stack) {
-    if (!stack) return;
-    const retryableCards = Array.from(stack.children).filter((el) => el && el.classList && el.classList.contains('sg-err-card') && typeof el._onRetry === 'function');
-    let bar = stack.querySelector ? stack.querySelector('.sg-err-bar') : Array.from(stack.children).find((c) => c.className === 'sg-err-bar');
-    if (retryableCards.length < 2) {
-      if (bar) { try { bar.remove(); } catch (_) {} }
-      return;
-    }
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.className = 'sg-err-bar';
-      bar.innerHTML = `<span class="sg-err-bar-txt"></span><div style="display:flex;gap:6px"><button type="button" class="sg-err-bar-retry">Retry All</button><button type="button" class="sg-err-bar-clr">Dismiss</button></div>`;
-      if (stack.insertBefore && stack.firstChild) stack.insertBefore(bar, stack.firstChild);
-      else stack.appendChild(bar);
-      const retryAllBtn = bar.querySelector('.sg-err-bar-retry');
-      if (retryAllBtn) retryAllBtn.onclick = () => window.sgRetryAllFailed();
-      const clrBtn = bar.querySelector('.sg-err-bar-clr');
-      if (clrBtn) clrBtn.onclick = () => window.sgClearFailedActions();
-    }
-    const txt = bar.querySelector('.sg-err-bar-txt');
-    if (txt) txt.textContent = `${retryableCards.length} failed items`;
-  }
-
-  async function runCardRetry(card, btn, defaultLabel) {
-    if (!card || typeof card._onRetry !== 'function') return false;
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Retrying...';
-    }
-    try {
-      const res = await card._onRetry();
-      if (res !== false) {
-        failedActions.delete(card.dataset.dedupeKey);
-        const stack = card.parentNode;
-        try { card.remove(); } catch (_) {}
-        syncRetryAllBar(stack);
-        return true;
-      }
-    } catch (_) {
-      // Retry failed again — keep button ready for another attempt
-    }
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = defaultLabel || 'Retry';
-    }
-    return false;
-  }
-
-  window.sgRetryAllFailed = async function sgRetryAllFailed() {
-    const stack = ensureStylesAndContainer();
-    const cards = Array.from(stack.children).filter((el) => el && el.classList && el.classList.contains('sg-err-card') && typeof el._onRetry === 'function');
-    let okCount = 0;
-    for (const card of cards) {
-      const btn = card.querySelector ? card.querySelector('.sg-err-retry') : null;
-      const ok = await runCardRetry(card, btn, card._retryLabel || 'Retry');
-      if (ok) okCount++;
-    }
-    syncRetryAllBar(stack);
-    return okCount;
-  };
-
-  window.sgClearFailedActions = function sgClearFailedActions() {
-    failedActions.clear();
-    const stack = document.getElementById('sg-err-stack');
-    if (stack) {
-      for (const child of Array.from(stack.children)) {
-        try { child.remove(); } catch (_) {}
-      }
-    }
-  };
-
-  window.sgGetFailedActionsCount = function sgGetFailedActionsCount() {
-    return failedActions.size;
-  };
-
   window.sgNotifyError = function sgNotifyError(opts) {
     const o = typeof opts === 'string' ? { message: opts } : (opts || {});
     const rawMsg = String(o.message || o.cause || '').trim();
@@ -349,10 +239,17 @@
     const bodyText = truncateUrlInText(rawMsg || meta.summary);
     const severity = o.severity === 'warn' ? 'warn' : 'error';
     const solUrl = resolveTroubleshootingUrl(code);
-    const retryFn = typeof o.onRetry === 'function' ? o.onRetry : buildFallbackRetry(code, o);
-    const retryLabel = String(o.retryLabel || 'Retry');
     const dedupeKey = `${code}|${title}|${bodyText.slice(0, 80)}`;
     const now = Date.now();
+    if (!o.force && recentKeys.has(dedupeKey) && now - recentKeys.get(dedupeKey) < 2500) {
+      return null;
+    }
+    recentKeys.set(dedupeKey, now);
+    if (recentKeys.size > 40) {
+      const cutoff = now - 10000;
+      for (const [k, t] of recentKeys) if (t < cutoff) recentKeys.delete(k);
+    }
+
     const ver = String(window.__PHOTORIUM_VERSION__ || '1.86.8');
     const detailsPayload = [
       `Photorium Error Report (v${ver})`,
@@ -368,58 +265,15 @@
       `Time: ${new Date().toISOString()}`,
     ].filter(Boolean).join('\n');
 
-    if (typeof retryFn === 'function') {
-      failedActions.set(dedupeKey, { code, title, message: bodyText, onRetry: retryFn, retryLabel, time: now });
-    }
-
     const stack = ensureStylesAndContainer();
-    // Coalesce repeated identical errors into the existing visible card with an ×N badge
-    const existingCard = Array.from(stack.children).find((el) => el && el.dataset && el.dataset.dedupeKey === dedupeKey);
-    if (existingCard && !o.force) {
-      const nextCount = (Number(existingCard.dataset.repeatCount) || 1) + 1;
-      existingCard.dataset.repeatCount = String(nextCount);
-      existingCard._detailsPayload = `${detailsPayload}\nOccurrences: ${nextCount}`;
-      if (typeof retryFn === 'function') {
-        existingCard._onRetry = retryFn;
-        existingCard._retryLabel = retryLabel;
-      }
-      let badge = existingCard.querySelector('.sg-err-count');
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'sg-err-count';
-        const metaRow = existingCard.querySelector('.sg-err-meta');
-        if (metaRow) metaRow.appendChild(badge);
-      }
-      badge.textContent = `\u00d7${nextCount}`;
-      recentKeys.set(dedupeKey, now);
-      syncRetryAllBar(stack);
-      return existingCard;
-    }
-
-    if (!o.force && recentKeys.has(dedupeKey) && now - recentKeys.get(dedupeKey) < 4000) {
-      return null;
-    }
-    recentKeys.set(dedupeKey, now);
-    if (recentKeys.size > 40) {
-      const cutoff = now - 15000;
-      for (const [k, t] of recentKeys) if (t < cutoff) recentKeys.delete(k);
-    }
-
-    while (Array.from(stack.children).filter((el) => el && el.classList && el.classList.contains('sg-err-card')).length >= 3) {
-      const oldestCard = Array.from(stack.children).find((el) => el && el.classList && el.classList.contains('sg-err-card'));
-      if (!oldestCard) break;
-      oldestCard.remove();
+    while (stack.children.length >= 4) {
+      stack.firstElementChild.remove();
     }
 
     const card = document.createElement('div');
     card.className = 'sg-err-card' + (severity === 'warn' ? ' warn' : '');
     card.setAttribute('role', 'alert');
     card.dataset.errorCode = code;
-    card.dataset.dedupeKey = dedupeKey;
-    card.dataset.repeatCount = '1';
-    card._detailsPayload = detailsPayload;
-    card._onRetry = retryFn || null;
-    card._retryLabel = retryLabel;
     card.innerHTML = `
       <div class="sg-err-head">
         <div class="sg-err-title">${escHtml(title)}</div>
@@ -431,25 +285,44 @@
       </div>
       <p class="sg-err-msg">${escHtml(bodyText)}</p>
       <div class="sg-err-acts">
-        ${typeof retryFn === 'function' ? `<button type="button" class="sg-err-retry">${escHtml(retryLabel)}</button>` : ''}
+        ${typeof o.onRetry === 'function' ? `<button type="button" class="sg-err-retry">${escHtml(o.retryLabel || 'Retry')}</button>` : ''}
         <button type="button" class="sg-err-copy">Copy Error Details</button>
         <a href="${escHtml(solUrl)}" target="_blank" rel="noopener noreferrer" class="sg-err-sol">View Solutions &rarr;</a>
       </div>
     `;
 
     const dismiss = () => {
-      failedActions.delete(dedupeKey);
       try { card.remove(); } catch (_) {}
-      syncRetryAllBar(stack);
     };
     card.querySelector('.sg-err-x').onclick = dismiss;
     const retryBtn = card.querySelector('.sg-err-retry');
-    if (retryBtn) {
-      retryBtn.onclick = () => runCardRetry(card, retryBtn, retryLabel);
+    if (retryBtn && typeof o.onRetry === 'function') {
+      const idleLabel = String(o.retryLabel || 'Retry');
+      retryBtn.onclick = async () => {
+        if (retryBtn.disabled) return;
+        retryBtn.disabled = true;
+        retryBtn.textContent = 'Retrying...';
+        try {
+          const res = await o.onRetry();
+          if (res === false) {
+            retryBtn.disabled = false;
+            retryBtn.textContent = idleLabel;
+          } else {
+            dismiss();
+          }
+        } catch (retryErr) {
+          retryBtn.disabled = false;
+          retryBtn.textContent = idleLabel;
+          const msgEl = card.querySelector('.sg-err-msg');
+          if (msgEl && retryErr && retryErr.message) {
+            msgEl.textContent = truncateUrlInText(String(retryErr.message));
+          }
+        }
+      };
     }
     const copyBtn = card.querySelector('.sg-err-copy');
     copyBtn.onclick = async () => {
-      const ok = await copyTextSafe(card._detailsPayload || detailsPayload);
+      const ok = await copyTextSafe(detailsPayload);
       copyBtn.textContent = ok ? 'Copied!' : 'Copy failed';
       setTimeout(() => { copyBtn.textContent = 'Copy Error Details'; }, 1800);
     };
@@ -462,7 +335,6 @@
     };
 
     stack.appendChild(card);
-    syncRetryAllBar(stack);
 
     // Keep errors visible until dismissed unless explicitly marked autoClose
     if (o.autoCloseMs && o.autoCloseMs > 0) {
@@ -470,7 +342,7 @@
     }
 
     try {
-      window.dispatchEvent(new CustomEvent('sg:error-notified', { detail: { code, title, origin, message: bodyText, solUrl, retryable: typeof retryFn === 'function' } }));
+      window.dispatchEvent(new CustomEvent('sg:error-notified', { detail: { code, title, origin, message: bodyText, solUrl } }));
     } catch (_) {}
     return card;
   };
