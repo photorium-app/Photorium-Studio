@@ -10,9 +10,9 @@
     "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
     "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
   ],
-  "generatedAt": "2026-12-21T16:29:35.358Z",
+  "generatedAt": "2026-12-21T17:03:37.703Z",
   "fileCount": 229,
-  "totalBytes": 32641051,
+  "totalBytes": 32663965,
   "preservedUserPaths": [
     "library/",
     "library/library.db",
@@ -26,8 +26,8 @@
       "nativeCritical": false
     },
     "dist-server/server.cjs": {
-      "sha256": "3247babf98e4334c52a263cb30d5feaef612084f6ed77bc79100b4d541503747",
-      "size": 4850239,
+      "sha256": "326b1098fda46828119b07d0d7c6df439abf2ca581475115151a946bac2f7654",
+      "size": 4860055,
       "nativeCritical": false
     },
     "dist/apple-touch-icon.png": {
@@ -121,7 +121,7 @@
       "nativeCritical": false
     },
     "dist/index.html": {
-      "sha256": "73d17351cc1cc1387172ddf908a8c772174d41526bd2e1122a338190c903aa2b",
+      "sha256": "c6d9d223cddf68c25ac7d113c661479c88bdaf0f3308b3c6e771e71488076452",
       "size": 200826,
       "nativeCritical": false
     },
@@ -286,13 +286,13 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "e970f15192b810e76de09ae1a27fdbe4b43dd72a8436a935c6d17637b9998566",
-      "size": 43778,
+      "sha256": "1992f3f7f91d6b632f33a0ad19d4c670dff33c1a1508eb13da6e3d682fdc0812",
+      "size": 43895,
       "nativeCritical": false
     },
     "dist/static/data/releases.json": {
-      "sha256": "51eee865d55f15b837e517682e7e9a55ab1ca968a04d8225251dc6e00aded28a",
-      "size": 52285,
+      "sha256": "f21bf0efdc3d04ec129deb6d846429fab83ed162b0f82cb4e293f07029ac82c9",
+      "size": 53603,
       "nativeCritical": false
     },
     "dist/static/js/01-layers.js": {
@@ -301,8 +301,8 @@
       "nativeCritical": false
     },
     "dist/static/js/02-masks.js": {
-      "sha256": "fbd4dcecd7e7d8407b5d66b648f9f277cb9682b6d3ca39982e406f248cfb76e4",
-      "size": 58462,
+      "sha256": "179783f832c851c96ce0355526922748151bf0ef552f76fcf74ef17f9b0ada4c",
+      "size": 61099,
       "nativeCritical": false
     },
     "dist/static/js/03-autoedit-pure.js": {
@@ -311,8 +311,8 @@
       "nativeCritical": false
     },
     "dist/static/js/04-library.js": {
-      "sha256": "8c05e5579a30299f71e6321f280a1df16bd5d63f630c07a63c6f56578402779e",
-      "size": 75459,
+      "sha256": "7454f840b03c9b1d49c28d73ebdec35dc4656e6b02ed994a9cd890aef439eb21",
+      "size": 75725,
       "nativeCritical": false
     },
     "dist/static/js/05-ai-batch.js": {
@@ -381,8 +381,8 @@
       "nativeCritical": false
     },
     "dist/static/js/18-indexeddb-offline.js": {
-      "sha256": "43ad95da89c1d58ad5a75ee264f7746fa6d668c6dbe2531c27a927453a4939dd",
-      "size": 65744,
+      "sha256": "95c07c7b19c426da4f37eb1b55aaa546ecab2850a7d9d2f77aef9e1e99a324a8",
+      "size": 65903,
       "nativeCritical": false
     },
     "dist/static/js/19-voice-navigation.js": {
@@ -551,13 +551,13 @@
       "nativeCritical": false
     },
     "dist/static/js/52-error-notifier.js": {
-      "sha256": "34790d47e3a59e2288ae4763c72ebda70f499223816663ae30ad4fda4b351453",
-      "size": 17376,
+      "sha256": "a04c8f6f66287fa899fe49e5d895fd23d326ee3d88feed8ba5a68acf714eebfb",
+      "size": 23810,
       "nativeCritical": false
     },
     "dist/static/js/53-drag-drop.js": {
-      "sha256": "928686cf939593154932f580b8538e5e411b873369ce28c40b6186345364aaaa",
-      "size": 15533,
+      "sha256": "efc9130e35494588bf9e1b97b10c8c97c358b090f3c55ef2ab543b40a95fd3fb",
+      "size": 16370,
       "nativeCritical": false
     },
     "dist/static/js/worker-compute.js": {
@@ -596,8 +596,8 @@
       "nativeCritical": false
     },
     "electron/main.cjs": {
-      "sha256": "7415caf2cfe11fe1406f3881f64ea88a386ad99e2540a4ac4c352fb1e7bd0a55",
-      "size": 60881,
+      "sha256": "f5c7ccec9c170203ead7b632f53ebe82bfd819a70fd00afb16c0f8b7b2f2b3c9",
+      "size": 61704,
       "nativeCritical": true
     },
     "electron/preload.cjs": {
@@ -946,8 +946,8 @@
       "nativeCritical": false
     },
     "public/static/js/18-indexeddb-offline.js": {
-      "sha256": "95c07c7b19c426da4f37eb1b55aaa546ecab2850a7d9d2f77aef9e1e99a324a8",
-      "size": 65903,
+      "sha256": "f8a26bec39db9a0e749570cd02b8354f65fb03ff99c6403d8fa25eae6e3bcdad",
+      "size": 66040,
       "nativeCritical": false
     },
     "public/static/js/19-voice-navigation.js": {
@@ -1121,8 +1121,8 @@
       "nativeCritical": false
     },
     "public/static/js/53-drag-drop.js": {
-      "sha256": "eb620145bdcda4b74bfcfbbb92cc583afd894b87c3090e4517fbf579b53a0d4b",
-      "size": 16000,
+      "sha256": "efc9130e35494588bf9e1b97b10c8c97c358b090f3c55ef2ab543b40a95fd3fb",
+      "size": 16370,
       "nativeCritical": false
     },
     "public/static/js/worker-compute.js": {

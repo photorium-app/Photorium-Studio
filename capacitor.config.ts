@@ -28,10 +28,9 @@ const config: any = {
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: false,
-    // Modern Android compatibility: Android 10 (API 29) to max (API 35+)
-    minSdkVersion: 29,
+    // Compatible with Android 7.0 (API 24) through Android 15/16+ (no maxSdkVersion cap)
+    minSdkVersion: 24,
     targetSdkVersion: 34,
-    maxSdkVersion: 35,
     flavor: 'release',
     buildOptions: {
       signingType: 'apksigner',

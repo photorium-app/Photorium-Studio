@@ -419,36 +419,57 @@ self.addEventListener('fetch', (event) => {
     });
   });
 
-  // Zero-copy native folder/file import (Electron desktop only — validates paths strictly)
-  function collectSupportedFiles(inputPaths: string[], maxCount = 5000): Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> {
-    const out: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> = [];
+  // Zero-copy recursive folder/file import (Electron desktop only — validates paths strictly, skips OS junk dirs)
+  const IGNORED_DIR_NAMES = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trash', '.trashes', 'node_modules']);
+  function collectSupportedFiles(inputPaths: string[], maxCount = 5000): {
+    files: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }>;
+    folderCount: number;
+    skippedUnsupported: number;
+  } {
+    const files: Array<{ absPath: string; filename: string; ext: string; size: number; isRaw: boolean }> = [];
     const visitedDirs = new Set<string>();
+    const visitedFiles = new Set<string>();
+    let folderCount = 0;
+    let skippedUnsupported = 0;
+
     const walk = (rawPath: string) => {
-      if (out.length >= maxCount || typeof rawPath !== 'string' || !rawPath.trim()) return;
+      if (files.length >= maxCount || typeof rawPath !== 'string' || !rawPath.trim()) return;
       const abs = path.resolve(rawPath);
       let stat: fs.Stats;
       try { stat = fs.lstatSync(abs); } catch { return; }
       if (stat.isSymbolicLink()) return;
       if (stat.isDirectory()) {
-        if (visitedDirs.has(abs)) return;
-        visitedDirs.add(abs);
+        const lowerName = path.basename(abs).toLowerCase();
+        if (IGNORED_DIR_NAMES.has(lowerName)) return;
+        let canonical = abs;
+        try { canonical = fs.realpathSync(abs); } catch {}
+        if (visitedDirs.has(canonical)) return;
+        visitedDirs.add(canonical);
+        folderCount++;
         let entries: string[];
-        try { entries = fs.readdirSync(abs).sort(); } catch { return; }
+        try { entries = fs.readdirSync(abs).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch { return; }
         for (const entry of entries) {
           if (entry.startsWith('.')) continue;
+          if (IGNORED_DIR_NAMES.has(entry.toLowerCase())) continue;
           walk(path.join(abs, entry));
-          if (out.length >= maxCount) break;
+          if (files.length >= maxCount) break;
         }
         return;
       }
       if (!stat.isFile()) return;
       const base = path.basename(abs);
+      if (base.startsWith('._') || base.toLowerCase() === 'thumbs.db' || base.toLowerCase() === 'desktop.ini') return;
       const ext = (path.extname(base).slice(1) || '').toLowerCase();
-      if (!SUPPORTED_IMPORT_EXTS.has(ext)) return;
-      out.push({ absPath: abs, filename: base, ext, size: stat.size, isRaw: RAW_EXTS.has(ext) });
+      if (!SUPPORTED_IMPORT_EXTS.has(ext)) {
+        skippedUnsupported++;
+        return;
+      }
+      if (visitedFiles.has(abs)) return;
+      visitedFiles.add(abs);
+      files.push({ absPath: abs, filename: base, ext, size: stat.size, isRaw: RAW_EXTS.has(ext) });
     };
     for (const p of inputPaths) walk(p);
-    return out;
+    return { files, folderCount, skippedUnsupported };
   }
 
   function estimateImportSeconds(files: Array<{ size: number; isRaw: boolean }>, workers: number): number {
@@ -474,7 +495,8 @@ self.addEventListener('fetch', (event) => {
       res.status(400).json({ error: 'No file or folder paths provided.' });
       return;
     }
-    const discovered = collectSupportedFiles(rawPaths, 5000);
+    const scan = collectSupportedFiles(rawPaths, 5000);
+    const discovered = scan.files;
     const rawCount = discovered.filter((f) => f.isRaw).length;
     const jpegCount = discovered.length - rawCount;
     const totalBytes = discovered.reduce((s, f) => s + f.size, 0);
@@ -485,6 +507,8 @@ self.addEventListener('fetch', (event) => {
       res.json({
         ok: true,
         count: discovered.length,
+        folderCount: scan.folderCount,
+        skippedUnsupported: scan.skippedUnsupported,
         rawCount,
         jpegCount,
         totalBytes,

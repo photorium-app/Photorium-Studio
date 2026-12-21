@@ -2174,6 +2174,25 @@ export function registerPublishRoutes(app: Express): void {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const resolved = await resolveNativeArtifactAsync(specToResolve);
     if (resolved.source === 'local' && resolved.filePath) {
+      if (specToResolve.id === 'android-apk') {
+        try {
+          const st = fs.statSync(resolved.filePath);
+          const fd = fs.openSync(resolved.filePath, 'r');
+          const magic = Buffer.alloc(4);
+          fs.readSync(fd, magic, 0, 4, 0);
+          fs.closeSync(fd);
+          if (st.size < 1_000_000 || magic[0] !== 0x50 || magic[1] !== 0x4b || magic[2] !== 0x03 || magic[3] !== 0x04) {
+            res.status(503).json({
+              error: 'Local Android APK artifact is incomplete or corrupt. Rebuild with npm run build:apk before downloading.',
+              code: 'ERR_APK_INVALID',
+            });
+            return;
+          }
+        } catch {
+          res.status(503).json({ error: 'Unable to validate local Android APK artifact.', code: 'ERR_APK_INVALID' });
+          return;
+        }
+      }
       res.setHeader('Content-Type', specToResolve.mime);
       res.download(resolved.filePath, specToResolve.filename);
       return;
@@ -4619,18 +4638,26 @@ export function registerPublishRoutes(app: Express): void {
     }
   }
 
-  function classifyUpdateFetchError(err: any, httpStatus?: number): { errorCode: UpdateErrorCode; errorDetail: string } {
+  function classifyUpdateFetchError(err: any, httpStatus?: number, targetLabel?: string): { errorCode: UpdateErrorCode; errorDetail: string } {
+    const label = targetLabel || `Release endpoint for ${GITHUB_REPO_SLUG}`;
     if (httpStatus === 403 || httpStatus === 429) {
-      return { errorCode: 'rate_limited', errorDetail: `GitHub API rate limit reached (HTTP ${httpStatus}).` };
+      return {
+        errorCode: 'rate_limited',
+        errorDetail: targetLabel
+          ? `${targetLabel} rate-limited or denied access (HTTP ${httpStatus}).`
+          : `GitHub API rate limit reached (HTTP ${httpStatus}).`,
+      };
     }
     if (httpStatus === 404) {
       return {
         errorCode: 'not_found',
-        errorDetail: `Release endpoint for ${GITHUB_REPO_SLUG} returned HTTP 404 (repo may be private, renamed, or missing a published release).`,
+        errorDetail: targetLabel
+          ? `${targetLabel} returned HTTP 404 (URL missing, moved, or not published yet).`
+          : `Release endpoint for ${GITHUB_REPO_SLUG} returned HTTP 404 (repo may be private, renamed, or missing a published release).`,
       };
     }
     if (httpStatus && httpStatus >= 400) {
-      return { errorCode: 'http_error', errorDetail: `Release endpoint returned HTTP ${httpStatus}.` };
+      return { errorCode: 'http_error', errorDetail: `${label} returned HTTP ${httpStatus}.` };
     }
     const rawMsg = String(err?.cause?.message || err?.message || err || '');
     const code = String(err?.cause?.code || err?.code || '').toUpperCase();
@@ -4675,45 +4702,60 @@ export function registerPublishRoutes(app: Express): void {
     const envFeed = String(explicitFeed || process.env.PHOTORIUM_UPDATE_FEED_URL || '').trim();
     const fallbackReleaseUrl = GITHUB_LATEST_RELEASE_PAGE_URL;
     const cacheBust = forceFresh ? `?_t=${Date.now()}` : `?_t=${Math.floor(Date.now() / 60000)}`;
+    let customFeedError: { httpStatus?: number; errorCode: UpdateErrorCode; errorDetail: string; feedUrl: string } | null = null;
     if (envFeed) {
       if (!isSafeUpdateFeedUrl(envFeed)) {
-        return { manifest: null, feedBaseUrl: '', releaseUrl: fallbackReleaseUrl, releaseNotes: '', source: 'custom-feed', errorCode: 'invalid_response', errorDetail: 'Custom update feed URL must use HTTPS (or localhost for testing).', error: 'Custom update feed URL must use HTTPS (or localhost for testing).' };
-      }
-      const cleanFeed = envFeed.replace(/\/+$/, '');
-      const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
-      const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : cacheBust);
-      const feedBaseUrl = isDirectJson
-        ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
-        : cleanFeed;
-      try {
-        const resp = await fetchWithUpdateTimeout(manifestUrl, {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
-        });
-        if (resp.ok) {
-          const parsed = await resp.json() as DeltaManifestDoc;
-          if (parsed && parsed.files && typeof parsed.files === 'object') {
-            return {
-              manifest: parsed,
-              feedBaseUrl,
-              releaseUrl: `${feedBaseUrl || fallbackReleaseUrl}`,
-              releaseNotes: `Photorium v${parsed.version} differential update feed`,
-              source: 'custom-feed',
+        customFeedError = {
+          feedUrl: envFeed,
+          errorCode: 'invalid_response',
+          errorDetail: 'Custom update feed URL must use HTTPS (or localhost for testing).',
+        };
+      } else {
+        let feedLabel = 'Custom update feed';
+        try { feedLabel = `Custom update feed (${new URL(envFeed).host})`; } catch {}
+        const cleanFeed = envFeed.replace(/\/+$/, '');
+        const isDirectJson = cleanFeed.endsWith('.json') || cleanFeed.includes('/api/updates/delta-manifest');
+        const manifestUrl = (isDirectJson ? cleanFeed : `${cleanFeed}/api/updates/delta-manifest`) + (cleanFeed.includes('?') ? '' : cacheBust);
+        const feedBaseUrl = isDirectJson
+          ? cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '')
+          : cleanFeed;
+        try {
+          const resp = await fetchWithUpdateTimeout(manifestUrl, {
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache, no-store', Pragma: 'no-cache' },
+          });
+          if (resp.ok) {
+            const parsed = await resp.json() as DeltaManifestDoc;
+            if (parsed && parsed.files && typeof parsed.files === 'object') {
+              return {
+                manifest: parsed,
+                feedBaseUrl,
+                releaseUrl: `${feedBaseUrl || fallbackReleaseUrl}`,
+                releaseNotes: `Photorium v${parsed.version} differential update feed`,
+                source: 'custom-feed',
+              };
+            }
+            customFeedError = {
+              feedUrl: envFeed,
+              errorCode: 'invalid_response',
+              errorDetail: `${feedLabel} returned invalid JSON.`,
             };
+          } else {
+            const cls = classifyUpdateFetchError(null, resp.status, feedLabel);
+            customFeedError = { feedUrl: envFeed, httpStatus: resp.status, errorCode: cls.errorCode, errorDetail: cls.errorDetail };
           }
-          return { manifest: null, feedBaseUrl, releaseUrl: fallbackReleaseUrl, releaseNotes: '', source: 'custom-feed', errorCode: 'invalid_response', errorDetail: 'Custom update feed returned invalid JSON.', error: 'Custom update feed returned invalid JSON.' };
+        } catch (err: any) {
+          const cls = classifyUpdateFetchError(err, undefined, feedLabel);
+          customFeedError = { feedUrl: envFeed, errorCode: cls.errorCode, errorDetail: cls.errorDetail };
         }
-        const cls = classifyUpdateFetchError(null, resp.status);
-        return { manifest: null, feedBaseUrl, releaseUrl: fallbackReleaseUrl, releaseNotes: '', source: 'custom-feed', httpStatus: resp.status, errorCode: cls.errorCode, errorDetail: cls.errorDetail, error: cls.errorDetail };
-      } catch (err: any) {
-        const cls = classifyUpdateFetchError(err);
-        return { manifest: null, feedBaseUrl, releaseUrl: fallbackReleaseUrl, releaseNotes: '', source: 'custom-feed', errorCode: cls.errorCode, errorDetail: cls.errorDetail, error: cls.errorDetail };
       }
+      // Fall through cleanly to GitHub Releases & mirrors so a stale/404 custom feed never strands the user.
     }
 
     // Build GitHub headers (optional token prevents 60/hr IP rate limits)
+    const updaterVer = getReleaseVersion();
     const ghHeaders: Record<string, string> = {
-      'User-Agent': 'Photorium-Studio-Updater/1.86.6',
+      'User-Agent': `Photorium-Studio-Updater/${updaterVer}`,
       Accept: 'application/vnd.github+json',
       'Cache-Control': 'no-cache, no-store',
       Pragma: 'no-cache',
@@ -4828,7 +4870,7 @@ export function registerPublishRoutes(app: Express): void {
       const redirRes = await fetchWithUpdateTimeout(`https://github.com/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
         redirect: 'manual',
         cache: 'no-store',
-        headers: { 'User-Agent': 'Photorium-Studio-Updater/1.86.6', 'Cache-Control': 'no-cache, no-store' },
+        headers: { 'User-Agent': `Photorium-Studio-Updater/${updaterVer}`, 'Cache-Control': 'no-cache, no-store' },
       }, 6000);
       const loc = redirRes.headers.get('location') || '';
       const tagMatch = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -4928,6 +4970,22 @@ export function registerPublishRoutes(app: Express): void {
     if (!repoVisibilityChecked && lastHttpStatus === 404 && !lastErrorDetail) {
       lastErrorCode = 'repo_inaccessible';
       lastErrorDetail = `GitHub repository ${GITHUB_REPO_SLUG} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed.`;
+    }
+
+    // If both custom feed and GitHub fallback failed, surface the custom feed error accurately first
+    if (customFeedError) {
+      return {
+        manifest: null,
+        feedBaseUrl: '',
+        releaseUrl: fallbackReleaseUrl,
+        releaseNotes: '',
+        source: 'custom-feed',
+        rateLimited,
+        httpStatus: customFeedError.httpStatus ?? lastHttpStatus,
+        errorCode: customFeedError.errorCode,
+        errorDetail: `${customFeedError.errorDetail} Fallback check (${GITHUB_REPO_SLUG}): ${lastErrorDetail || 'unavailable'}.`,
+        error: customFeedError.errorDetail,
+      };
     }
 
     return {

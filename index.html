@@ -2965,7 +2965,7 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
 
   function syncDskUpdateCard(detail) {
     const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
-    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     if (dskUpdCurBadge) dskUpdCurBadge.textContent = `v${curVer}`;
     const isErr = Boolean((detail && detail.state === 'error') || (c && c.offlineOrUnavailable));
     const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
@@ -3014,10 +3014,12 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
   if (dskCopyUpdErrBtn) {
     dskCopyUpdErrBtn.onclick = async () => {
       const c = window.__SG_LAST_UPDATE_CHECK__ || {};
+      const savedFeed = window.sgUpdater?.getFeedUrl ? window.sgUpdater.getFeedUrl() : '';
       const report = [
         `Photorium Update Diagnostics`,
-        `Version: v${c.currentVersion || window.__PHOTORIUM_VERSION__ || '1.86.6'}`,
+        `Version: v${c.currentVersion || window.__PHOTORIUM_VERSION__ || '1.86.8'}`,
         `Repo: ${c.repoSlug || 'Kirollos000/ShutterGlass-Studio'}`,
+        ...(savedFeed ? [`Custom Feed: ${savedFeed}`] : []),
         `Error Code: ${c.errorCode || 'unknown'}`,
         `HTTP Status: ${c.httpStatus || 'none'}`,
         `Detail: ${c.errorDetail || c.error || 'n/a'}`,
@@ -3169,6 +3171,9 @@ a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:
             }
           }
         });
+        const apkMirrorBtn = document.getElementById('dsk-android-mirror-btn');
+        const apkInfo = nextMap['Photorium.apk'];
+        if (apkMirrorBtn) apkMirrorBtn.hidden = !(apkInfo && apkInfo.source === 'local');
       }
       if (infoRes && infoRes.ok && dskZipMeta) {
         const j = await infoRes.json();

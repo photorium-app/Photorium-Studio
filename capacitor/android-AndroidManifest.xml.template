@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.photorium.studio"
-    android:versionCode="131"
-    android:versionName="1.31.0">
+    android:versionCode="18608"
+    android:versionName="1.86.8">
 
-    <!-- Enforce full compatibility with modern Android versions from Android 10 (API 29) to max (API 35+) -->
+    <!-- Compatible with Android 7.0 (API 24) through Android 15/16+ (no maxSdkVersion cap) -->
     <uses-sdk
-        android:minSdkVersion="29"
-        android:targetSdkVersion="34"
-        android:maxSdkVersion="35" />
+        android:minSdkVersion="24"
+        android:targetSdkVersion="34" />
 
     <!-- Network permissions for Firebase Auth, Firestore Sync and Whop subscription verification -->
     <uses-permission android:name="android.permission.INTERNET" />

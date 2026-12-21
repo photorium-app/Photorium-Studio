@@ -643,20 +643,20 @@ async function runTests() {
   console.log('\n--- 18. Testing Android Package Compatibility & Binary AXML APK Integrity ---');
   {
     const capCfg = fs.readFileSync('capacitor.config.ts', 'utf8');
-    assert(capCfg.includes('minSdkVersion: 29'), 'Capacitor config sets minSDK to 29 (Android 10)');
-    assert(capCfg.includes('maxSdkVersion: 35'), 'Capacitor config sets maxSDK to 35 (Modern Android 15+)');
+    assert(capCfg.includes('minSdkVersion: 24'), 'Capacitor config sets minSDK to 24 (Android 7.0+)');
+    assert(!capCfg.includes('maxSdkVersion:'), 'Capacitor config omits maxSdkVersion cap so modern Android parses cleanly');
     assert(capCfg.includes('targetSdkVersion: 34'), 'Capacitor config sets targetSDK to 34 (Modern Android 14)');
 
     const manifestTmpl = fs.readFileSync('capacitor/android-AndroidManifest.xml.template', 'utf8');
-    assert(manifestTmpl.includes('android:minSdkVersion="29"'), 'Manifest template enforces minSDK 29');
+    assert(manifestTmpl.includes('android:minSdkVersion="24"'), 'Manifest template enforces minSDK 24');
     assert(manifestTmpl.includes('android:targetSdkVersion="34"'), 'Manifest template enforces targetSDK 34');
-    assert(manifestTmpl.includes('android:maxSdkVersion="35"'), 'Manifest template enforces maxSDK 35');
+    assert(!/<uses-sdk[^>]*maxSdkVersion/i.test(manifestTmpl), 'Manifest template omits uses-sdk maxSdkVersion cap');
     assert(manifestTmpl.includes('android:exported="true"'), 'Manifest template enforces android:exported="true" for Android 12+');
     assert(manifestTmpl.includes('android.permission.READ_MEDIA_IMAGES'), 'Manifest template includes scoped media images permission');
 
     const appManifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
-    assert(appManifest.includes('android:minSdkVersion="29"'), 'App manifest enforces minSDK 29 (Android 10)');
-    assert(appManifest.includes('android:maxSdkVersion="35"'), 'App manifest enforces maxSDK 35 (Android 15+)');
+    assert(appManifest.includes('android:minSdkVersion="24"'), 'App manifest enforces minSDK 24 (Android 7.0+)');
+    assert(!/<uses-sdk[^>]*maxSdkVersion/i.test(appManifest), 'App manifest omits uses-sdk maxSdkVersion cap');
 
     const apkPath = 'public/download/photorium.apk';
     assert(fs.existsSync(apkPath), 'public/download/photorium.apk exists');
@@ -809,7 +809,9 @@ print('VERIFIED')
     assert(workflow.includes('npm install --legacy-peer-deps --include=optional') && workflow.includes('npm cache clean --force'), 'GitHub Actions installs with --legacy-peer-deps --include=optional and cache/lockfile fallback');
     assert(workflow.includes('npm run verify:esbuild') && workflow.includes("require('rolldown')"), 'GitHub Actions verifies both esbuild and rolldown native bindings before building');
     assert(
-      workflow.includes('dist-native/Photorium-linux-x64.AppImage dist-native/Photorium-linux-x64.deb public/download/photorium.apk') &&
+      workflow.includes('dist-native/Photorium-linux-x64.AppImage') &&
+        workflow.includes('dist-native/Photorium-linux-x64.deb') &&
+        workflow.includes('public/download/photorium.apk') &&
         workflow.includes('Expected build artifact missing or empty'),
       'GitHub Actions Linux & Android step verifies AppImage, deb, and apk cleanly with diagnostics'
     );

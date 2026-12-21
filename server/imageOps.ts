@@ -25,47 +25,254 @@ export function linToSrgbByte(lin: number): number {
   return Math.max(0, Math.min(255, Math.round(s * 255)));
 }
 
+const CANON_CR3_UUID_HEX = '85c0b687820f11e08111f4ce462b6a48';
+const CANON_PRVW_UUID_HEX = 'eaf42b5e1c984b88b9fbb7dc406e4d16';
+
 /**
- * Extract the largest embedded JPEG preview inside a camera RAW buffer when sensor stream is proprietary/compressed.
+ * Walk a JPEG stream from a valid SOI (FF D8 FF ...) to its matching EOI (FF D9).
+ * Supports baseline and multi-scan progressive JPEGs and prevents feeding trailing
+ * CR3/RAW container bytes into libvips/sharp.
+ */
+function findJpegEnd(data: Buffer, start: number, maxLen = 35_000_000): number {
+  const limit = Math.min(data.length, start + maxLen);
+  if (start + 4 >= limit) return -1;
+  if (data[start] !== 0xff || data[start + 1] !== 0xd8 || data[start + 2] !== 0xff) return -1;
+  const firstMarker = data[start + 3];
+  if (firstMarker < 0xc0 || firstMarker > 0xfe || firstMarker === 0xff) return -1;
+
+  let pos = start + 2;
+  let sawSof = false;
+  let sawSos = false;
+
+  while (pos + 3 < limit) {
+    if (data[pos] !== 0xff) return -1;
+    // Skip padding FF bytes
+    while (pos < limit && data[pos] === 0xff) pos++;
+    if (pos >= limit) return -1;
+    const marker = data[pos++];
+
+    if (marker === 0xd9) return sawSof && sawSos ? pos : -1;
+    // Nested SOI (0xD8) or stray restart/stuffing bytes in header loop indicate a false FF D8 FF hit
+    if (marker === 0xd8 || marker === 0x00 || (marker >= 0xd0 && marker <= 0xd7)) {
+      return -1;
+    }
+    if (marker === 0x01) {
+      continue;
+    }
+    if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2 || marker === 0xc3) {
+      sawSof = true;
+    }
+    if (pos + 2 > limit) return -1;
+    const segLen = data.readUInt16BE(pos);
+    if (segLen < 2 || pos + segLen > limit) return -1;
+    pos += segLen;
+
+    if (marker === 0xda) {
+      sawSos = true;
+      // Scan entropy-coded data until real EOI (FF D9), skipping byte-stuffed FF 00 and RST0..RST7
+      let resumedOuter = false;
+      while (pos + 1 < limit) {
+        if (data[pos] === 0xff) {
+          const next = data[pos + 1];
+          if (next === 0x00 || (next >= 0xd0 && next <= 0xd7) || next === 0xff) {
+            pos += next === 0xff ? 1 : 2;
+            continue;
+          }
+          if (next === 0xd9) return sawSof ? pos + 2 : -1;
+          // Progressive JPEGs can contain DHT/DQT/DRI/SOS markers between scans
+          if (next === 0xda || next === 0xc4 || next === 0xdb || next === 0xdd || next === 0xfe || (next >= 0xe0 && next <= 0xef)) {
+            resumedOuter = true;
+            break;
+          }
+          return -1;
+        }
+        pos++;
+      }
+      if (!resumedOuter) return -1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Parse Canon CR3 (ISO-BMFF / ftypcrx) boxes to pull clean PRVW (full-size) and THMB JPEG previews directly,
+ * avoiding false FF D8 FF hits inside raw CRX sensor bitstream (mdat).
+ */
+function extractCr3BoxJpegs(data: Buffer): Buffer[] {
+  if (data.length < 24) return [];
+  const ftyp = data.subarray(4, 8).toString('ascii');
+  if (ftyp !== 'ftyp') return [];
+  const ftypSize = data.readUInt32BE(0);
+  const ftypEnd = Math.min(data.length, Math.max(16, ftypSize));
+  const brand = data.subarray(8, 12).toString('ascii').toLowerCase();
+  const hasCrxCompat = brand.startsWith('crx') || (ftypEnd >= 20 && data.subarray(16, ftypEnd).toString('ascii').toLowerCase().includes('crx'));
+  if (!hasCrxCompat) return [];
+
+  const previews: Buffer[] = [];
+  const pushJpegFromRange = (rangeStart: number, rangeEnd: number, maxHeaderOffset = 256) => {
+    const searchLimit = Math.min(rangeEnd, rangeStart + maxHeaderOffset);
+    let p = rangeStart;
+    let tries = 0;
+    while (p + 4 < searchLimit && tries < 16) {
+      const soiIdx = data.indexOf(JPEG_SOI, p);
+      if (soiIdx < 0 || soiIdx >= rangeEnd - 4) break;
+      tries++;
+      const eoi = findJpegEnd(data, soiIdx, rangeEnd - soiIdx);
+      if (eoi > soiIdx && eoi - soiIdx >= 256) {
+        previews.push(data.subarray(soiIdx, eoi));
+        return;
+      }
+      p = soiIdx + 3;
+    }
+  };
+
+  const inspectBoxRange = (start: number, end: number, depth: number) => {
+    if (depth > 5) return;
+    let pos = start;
+    while (pos + 8 <= end) {
+      let boxSize = data.readUInt32BE(pos);
+      const boxType = data.subarray(pos + 4, pos + 8).toString('ascii');
+      let headerSize = 8;
+      if (boxSize === 1) {
+        if (pos + 16 > end) break;
+        const big = data.readBigUInt64BE(pos + 8);
+        if (big > BigInt(end - pos)) break;
+        boxSize = Number(big);
+        headerSize = 16;
+      } else if (boxSize === 0) {
+        boxSize = end - pos;
+      }
+      if (boxSize < headerSize || pos + boxSize > end) break;
+      const bodyStart = pos + headerSize;
+      const bodyEnd = pos + boxSize;
+
+      if (boxType === 'uuid' && bodyStart + 16 <= bodyEnd) {
+        const uuidHex = data.subarray(bodyStart, bodyStart + 16).toString('hex').toLowerCase();
+        if (uuidHex === CANON_CR3_UUID_HEX || uuidHex === CANON_PRVW_UUID_HEX) {
+          inspectBoxRange(bodyStart + 16, bodyEnd, depth + 1);
+          // Some PRVW uuid payloads embed a short header + JPEG directly without nested box framing
+          if (uuidHex === CANON_PRVW_UUID_HEX) {
+            pushJpegFromRange(bodyStart + 16, bodyEnd, Math.min(512, bodyEnd - (bodyStart + 16)));
+          }
+        } else {
+          // Non-standard uuid box: scan cleanly for any EOI-bounded JPEG preview
+          pushJpegFromRange(bodyStart + 16, bodyEnd, bodyEnd - (bodyStart + 16));
+        }
+      } else if (boxType === 'CTBO' && bodyStart + 4 <= bodyEnd) {
+        // Canon Table of Box Offsets: count (u32), then [index u32, offset u64, size u64] entries
+        const count = Math.min(32, data.readUInt32BE(bodyStart));
+        let ep = bodyStart + 4;
+        for (let i = 0; i < count && ep + 20 <= bodyEnd; i++, ep += 20) {
+          const bigOff = data.readBigUInt64BE(ep + 4);
+          const bigLen = data.readBigUInt64BE(ep + 12);
+          if (bigLen <= 64n || bigOff >= BigInt(data.length)) continue;
+          const off = Number(bigOff);
+          const len = Number(bigLen);
+          const entryEnd = Math.min(data.length, off + len);
+          if (off >= 0 && off + 12 < entryEnd) {
+            const innerType = data.subarray(off + 4, off + 8).toString('ascii');
+            if (innerType === 'uuid' || innerType === 'PRVW' || innerType === 'THMB') {
+              inspectBoxRange(off, entryEnd, depth + 1);
+            } else if (data[off] === 0xff && data[off + 1] === 0xd8 && data[off + 2] === 0xff) {
+              const eoi = findJpegEnd(data, off, entryEnd - off);
+              if (eoi > off) previews.push(data.subarray(off, eoi));
+            }
+          }
+        }
+      } else if (boxType === 'moov' || boxType === 'trak' || boxType === 'mdia') {
+        inspectBoxRange(bodyStart, bodyEnd, depth + 1);
+      } else if (boxType === 'PRVW' || boxType === 'THMB') {
+        const beforeCount = previews.length;
+        pushJpegFromRange(bodyStart, bodyEnd, 256);
+        if (previews.length === beforeCount) {
+          const soiIdx = data.indexOf(JPEG_SOI, bodyStart);
+          if (soiIdx >= bodyStart && soiIdx < bodyEnd - 4) {
+            previews.push(data.subarray(soiIdx, bodyEnd));
+          }
+        }
+      }
+      pos = bodyEnd;
+    }
+  };
+
+  inspectBoxRange(0, data.length, 0);
+  // Larger previews first so PRVW beats THMB immediately
+  previews.sort((a, b) => b.length - a.length);
+  return previews;
+}
+
+/**
+ * Extract the largest valid embedded JPEG preview inside a camera RAW buffer when sensor stream is proprietary/compressed.
  */
 export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
-  const markers: number[] = [];
-  let searchPos = 0;
-  while (searchPos < data.length - 3 && markers.length < 128) {
-    const idx = data.indexOf(JPEG_SOI, searchPos);
-    if (idx < 0) break;
-    // Basic SOF/marker sanity: byte after FF D8 FF is usually E0..FE or DB/C0..C4
-    const b3 = data[idx + 3];
-    if (b3 >= 0xc0 && b3 <= 0xfe) {
-      markers.push(idx);
-    }
-    searchPos = idx + 3;
-  }
   let bestBuf: Buffer | null = null;
   let bestArea = 0;
-  // Estimate span between consecutive SOI markers to prioritize larger previews first
-  const candidates = markers.map((pos, i) => ({
-    pos,
-    estLen: Math.min(data.length - pos, i + 1 < markers.length ? markers[i + 1] - pos + 65536 : data.length - pos, 35_000_000),
-  }));
-  // Try largest spans first and stop early once a full preview (>= 1.2 MP) is found
-  candidates.sort((a, b) => b.estLen - a.estLen);
-  const probeList = candidates.slice(0, 12);
-  for (const cand of probeList) {
-    const slice = data.subarray(cand.pos, Math.min(data.length, cand.pos + 35_000_000));
+
+  const tryCandidate = async (buf: Buffer): Promise<boolean> => {
+    if (!buf || buf.length < 128) return false;
     try {
-      const meta = await sharp(slice, { failOn: 'none' }).metadata();
+      const meta = await sharp(buf, { failOn: 'none' }).metadata();
       const area = (meta.width || 0) * (meta.height || 0);
       if (area > bestArea) {
         bestArea = area;
-        bestBuf = slice;
-        if (bestArea >= 1_200_000) break;
+        bestBuf = buf;
+        if (bestArea >= 1_200_000) return true;
       }
     } catch {
-      // skip invalid marker hit
+      // skip invalid candidate
     }
+    return false;
+  };
+
+  // Fast path 1: structured Canon CR3 ISO-BMFF PRVW / THMB / CTBO boxes (immune to mdat false SOI hits)
+  const cr3Candidates = extractCr3BoxJpegs(data);
+  for (const cand of cr3Candidates) {
+    if (await tryCandidate(cand)) return bestBuf!;
+  }
+  if (bestBuf && bestArea >= 150_000) return bestBuf;
+
+  // Fast path 2: structured JPEG SOI -> EOI marker scanning (handles CR2/NEF/ARW/DNG/RAF/ORF/RW2 & non-standard CR3)
+  const validBounded: Buffer[] = [];
+  const fallbackStarts: number[] = [];
+  let searchPos = 0;
+  let scanHits = 0;
+  const MAX_SCAN_HITS = 8192;
+
+  while (searchPos < data.length - 4 && scanHits < MAX_SCAN_HITS) {
+    const idx = data.indexOf(JPEG_SOI, searchPos);
+    if (idx < 0) break;
+    scanHits++;
+    const b3 = data[idx + 3];
+    // Real camera preview JPEGs almost always begin with APP0..APP15 (E0..EF), DQT (DB), or SOF (C0..C4)
+    if (b3 >= 0xc0 && b3 <= 0xfe && b3 !== 0xff) {
+      const isStrongHeader = (b3 >= 0xe0 && b3 <= 0xef) || b3 === 0xdb || (b3 >= 0xc0 && b3 <= 0xc4);
+      if (isStrongHeader) {
+        const eoi = findJpegEnd(data, idx, Math.min(data.length - idx, 35_000_000));
+        if (eoi > idx && eoi - idx >= 2048) {
+          validBounded.push(data.subarray(idx, eoi));
+          searchPos = eoi;
+          continue;
+        }
+        if (fallbackStarts.length < 48) fallbackStarts.push(idx);
+      }
+    }
+    searchPos = idx + 3;
+  }
+
+  validBounded.sort((a, b) => b.length - a.length);
+  for (const buf of validBounded.slice(0, 24)) {
+    if (await tryCandidate(buf)) return bestBuf!;
   }
   if (bestBuf) return bestBuf;
+
+  // Fallback 3: probe raw bounded slices for uncommon/truncated embedded previews
+  for (const pos of fallbackStarts.slice(0, 24)) {
+    const slice = data.subarray(pos, Math.min(data.length, pos + 20_000_000));
+    if (await tryCandidate(slice)) return bestBuf!;
+  }
+  if (bestBuf) return bestBuf;
+
+  // Fallback 4: direct sharp decode (for standard images mislabeled with a RAW extension)
   try {
     const directMeta = await sharp(data, { failOn: 'none' }).metadata();
     if ((directMeta.width || 0) > 0 && (directMeta.height || 0) > 0) {

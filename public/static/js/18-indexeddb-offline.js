@@ -1120,13 +1120,16 @@
   }
 
   function sgFormatUpdateError(c, curVer) {
-    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     const repo = (c && c.repoSlug) || 'Kirollos000/ShutterGlass-Studio';
     if (c && (c.offline || c.errorCode === 'offline')) {
       return `Offline (v${ver}) — no internet connection or host unreachable.`;
     }
     if (c && (c.rateLimited || c.errorCode === 'rate_limited')) {
       return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Try Refresh Status in a minute.`;
+    }
+    if (c && c.source === 'custom-feed' && c.errorDetail) {
+      return `${c.errorDetail} Click Custom Feed → Use GitHub to reset. (v${ver})`;
     }
     if (c && c.errorCode === 'repo_inaccessible') {
       return `GitHub repo ${repo} returned HTTP 404 (private, renamed, or inaccessible without auth). Make the repo Public, or configure a custom HTTPS update feed. (v${ver})`;
@@ -1154,7 +1157,7 @@
   }
 
   async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
-    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
     const params = new URLSearchParams();
     if (effFeed) params.set('feed', effFeed);
@@ -1365,7 +1368,7 @@
   }
 
   async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
-    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
     const doForce = Boolean(forceFresh || isManual);
     const effFeed = String(feedUrl || getSavedFeedUrl() || '').trim();
     if (!navigator.onLine && !effFeed) {
@@ -1388,7 +1391,7 @@
           title: 'Update check skipped (offline)',
           message: 'No internet connection detected. Offline studio tools continue working normally.',
           retryLabel: 'Retry Check',
-          onRetry: () => checkForUpdates({ manual: true, force: true }),
+          onRetry: () => checkForUpdates(true, '', true),
         });
       }
       return offRes;

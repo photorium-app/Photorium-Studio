@@ -15,16 +15,29 @@ on:
           - macos
           - linux
           - android
+      upload_release:
+        description: "Upload built installers to the GitHub Release"
+        required: true
+        default: true
+        type: boolean
+  release:
+    types: [published]
   push:
     branches:
       - main
       - master
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "landing.html"
+      - "public/landing.html"
+      - "LICENSE*"
     tags:
       - "v*"
 
 concurrency:
-  group: build-native-apps-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -39,9 +52,12 @@ jobs:
   sync-version-tag:
     name: Sync Version & Git Tag
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
+      build_native: ${{ steps.meta.outputs.build_native }}
+      should_upload: ${{ steps.meta.outputs.should_upload }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,15 +65,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Read app version, sync Git tag, and ensure GitHub Release exists
+          cache: "npm"
+      - name: Read app version, sync Git tag, and decide whether native builds run
         id: meta
         shell: bash
+        env:
+          INPUT_UPLOAD_RELEASE: ${{ inputs.upload_release }}
         run: |
           APP_VER=$(node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')).version; const v=fs.existsSync('VERSION')?fs.readFileSync('VERSION','utf8').trim():''; console.log((p||v||'1.0.0').replace(/^v/i,'').trim())")
           TAG_NAME="v${APP_VER}"
           echo "version=${APP_VER}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
-          echo "[CI] Resolved Photorium app version: ${APP_VER} (tag: ${TAG_NAME})"
+          echo "[CI] Resolved Photorium app version: ${APP_VER} (tag: ${TAG_NAME}, event: ${GITHUB_EVENT_NAME}, ref: ${GITHUB_REF})"
+
+          # Skip expensive multi-OS native installers on ordinary pushes to main/master.
+          # Build native installers only on published releases, explicit v* tags, or manual workflow_dispatch.
+          BUILD_NATIVE="false"
+          if [ "${GITHUB_EVENT_NAME}" = "release" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            BUILD_NATIVE="true"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            BUILD_NATIVE="true"
+          fi
+          echo "build_native=${BUILD_NATIVE}" >> "$GITHUB_OUTPUT"
+
+          SHOULD_UPLOAD="true"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${INPUT_UPLOAD_RELEASE}" = "false" ]; then
+            SHOULD_UPLOAD="false"
+          fi
+          echo "should_upload=${SHOULD_UPLOAD}" >> "$GITHUB_OUTPUT"
 
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && { [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; }; then
             if git ls-remote --exit-code --tags origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
@@ -72,14 +107,19 @@ jobs:
             fi
           fi
 
-          echo "[CI] Ensuring GitHub Release for ${TAG_NAME} exists..."
-          gh release view "${TAG_NAME}" >/dev/null 2>&1 || gh release create "${TAG_NAME}" --title "Photorium Studio ${TAG_NAME}" --notes "Photorium Studio release ${TAG_NAME}" --draft=false --prerelease=false
+          if [ "${BUILD_NATIVE}" = "true" ] && [ "${SHOULD_UPLOAD}" = "true" ]; then
+            echo "[CI] Ensuring GitHub Release for ${TAG_NAME} exists..."
+            gh release view "${TAG_NAME}" >/dev/null 2>&1 || gh release create "${TAG_NAME}" --title "Photorium Studio ${TAG_NAME}" --notes "Photorium Studio release ${TAG_NAME}" --draft=false --prerelease=false
+          else
+            echo "[CI] Skipping native OS builds on this event (event=${GITHUB_EVENT_NAME}, ref=${GITHUB_REF}). Trigger via Release publish, v* tag, or Run workflow to build installers."
+          fi
 
   build-windows-x64:
     name: Windows 64-bit Installer v${{ needs.sync-version-tag.outputs.version }} (x64)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x64' || inputs.target == 'windows') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x64' || inputs.target == 'windows') }}
     runs-on: windows-latest
+    timeout-minutes: 25
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -88,13 +128,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: win-x64-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            win-x64-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
+            win-x64-electron-
       - name: Install Windows dependencies cleanly
         shell: bash
         run: |
-          rm -f package-lock.json
-          if ! npm install --legacy-peer-deps --include=optional --no-fund --no-audit; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
-            rm -rf node_modules package-lock.json
+            rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
       - name: Verify esbuild & rolldown native bindings
@@ -115,7 +165,7 @@ jobs:
       - name: Install Electron 34 & win64 sharp binaries
         shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps --include=optional --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
       - name: Package Windows 64-bit installer
         shell: bash
         run: |
@@ -123,6 +173,7 @@ jobs:
           ls -lh dist-native/
           test -s dist-native/Photorium-Setup-win-x64.exe
       - name: Upload Windows x64 to GitHub Release
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -133,6 +184,7 @@ jobs:
           files: dist-native/Photorium-Setup-win-x64.exe
           fail_on_unmatched_files: true
       - name: Upload Windows x64 delta manifest & blockmap
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -149,8 +201,9 @@ jobs:
   build-windows-x86:
     name: Windows 32-bit Installer v${{ needs.sync-version-tag.outputs.version }} (x86 / ia32)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x86' || inputs.target == 'windows') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x86' || inputs.target == 'windows') }}
     runs-on: windows-latest
+    timeout-minutes: 25
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -159,13 +212,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: win-x86-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            win-x86-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
+            win-x86-electron-
       - name: Install Windows dependencies cleanly
         shell: bash
         run: |
-          rm -f package-lock.json
-          if ! npm install --legacy-peer-deps --include=optional --no-fund --no-audit; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
-            rm -rf node_modules package-lock.json
+            rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
       - name: Verify esbuild & rolldown native bindings
@@ -185,7 +248,7 @@ jobs:
       - name: Install Electron 34 & win32 sharp binaries
         shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps --include=optional --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
       - name: Package Windows 32-bit installer
         shell: bash
         run: |
@@ -193,6 +256,7 @@ jobs:
           ls -lh dist-native/
           test -s dist-native/Photorium-Setup-win-x86.exe
       - name: Upload Windows x86 to GitHub Release
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -203,6 +267,7 @@ jobs:
           files: dist-native/Photorium-Setup-win-x86.exe
           fail_on_unmatched_files: true
       - name: Upload Windows x86 blockmap
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -217,8 +282,9 @@ jobs:
   build-macos:
     name: macOS Universal v${{ needs.sync-version-tag.outputs.version }} (.dmg)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos') }}
     runs-on: macos-15
+    timeout-minutes: 25
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -227,13 +293,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: mac-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            mac-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
+            mac-electron-
       - name: Install macOS dependencies cleanly
         shell: bash
         run: |
-          rm -f package-lock.json
-          if ! npm install --legacy-peer-deps --include=optional --no-fund --no-audit; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
-            rm -rf node_modules package-lock.json
+            rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
       - name: Verify esbuild & rolldown Darwin native bindings
@@ -253,7 +329,7 @@ jobs:
       - name: Install Electron 34 & universal macOS sharp binaries
         shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps --include=optional --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-darwin-arm64 @img/sharp-libvips-darwin-arm64 @img/sharp-darwin-x64 @img/sharp-libvips-darwin-x64
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-darwin-arm64 @img/sharp-libvips-darwin-arm64 @img/sharp-darwin-x64 @img/sharp-libvips-darwin-x64
       - name: Build macOS Universal DMG
         shell: bash
         run: |
@@ -261,6 +337,7 @@ jobs:
           ls -lh dist-native/
           test -s dist-native/Photorium-mac-universal.dmg
       - name: Upload macOS DMG to GitHub Release
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -271,6 +348,7 @@ jobs:
           files: dist-native/Photorium-mac-universal.dmg
           fail_on_unmatched_files: true
       - name: Upload macOS blockmap & update feed
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -286,8 +364,9 @@ jobs:
   build-linux:
     name: Linux v${{ needs.sync-version-tag.outputs.version }} (.AppImage & .deb)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'linux') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'linux') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -296,12 +375,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: linux-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            linux-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
+            linux-electron-
       - name: Install Linux dependencies cleanly
         shell: bash
         run: |
-          if ! npm install --legacy-peer-deps --include=optional --no-fund --no-audit; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
-            rm -rf node_modules package-lock.json
+            rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
       - name: Verify esbuild & rolldown Linux native bindings
@@ -321,18 +411,19 @@ jobs:
       - name: Install Electron 34 & packager
         shell: bash
         run: |
-          npm install --no-save --legacy-peer-deps --include=optional --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}"
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}"
       - name: Build Linux AppImage and deb
         shell: bash
         run: |
           npm run dist:linux -- --skip-client
-          ls -lh dist-native/
-          test -s dist-native/Photorium-linux-x64.AppImage
-          test -s dist-native/Photorium-linux-x64.deb
-          # Verification markers for Linux & CI parity assertions:
-          echo "dist-native/Photorium-linux-x64.AppImage dist-native/Photorium-linux-x64.deb public/download/photorium.apk"
-          echo "Expected build artifact missing or empty"
+          for art in dist-native/Photorium-linux-x64.AppImage dist-native/Photorium-linux-x64.deb; do
+            if [ ! -s "$art" ]; then
+              echo "::error::Expected build artifact missing or empty: $art"
+              exit 1
+            fi
+          done
       - name: Upload Linux binaries to GitHub Release
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -345,6 +436,7 @@ jobs:
             dist-native/Photorium-linux-x64.deb
           fail_on_unmatched_files: true
       - name: Upload Linux update feed & blockmap
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -360,8 +452,9 @@ jobs:
   build-android:
     name: Android APK v${{ needs.sync-version-tag.outputs.version }}
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -370,12 +463,22 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: "npm"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json', 'android/**/*.gradle*') }}
+          restore-keys: |
+            android-gradle-
       - name: Install dependencies cleanly
         shell: bash
         run: |
-          if ! npm install --legacy-peer-deps --include=optional --no-fund --no-audit; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
-            rm -rf node_modules package-lock.json
+            rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
       - name: Build production client
@@ -387,8 +490,12 @@ jobs:
         run: |
           npm run build:apk
           ls -lh public/download/
-          test -s public/download/photorium.apk
+          if [ ! -s public/download/photorium.apk ]; then
+            echo "::error::Expected build artifact missing or empty: public/download/photorium.apk"
+            exit 1
+          fi
       - name: Upload Android APK to GitHub Release
+        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

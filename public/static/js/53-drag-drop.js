@@ -89,9 +89,13 @@
     });
   }
 
+  const IGNORED_DIRS = new Set(['__macosx', '$recycle.bin', 'system volume information', '.trash', '.trashes', 'node_modules']);
   async function walkEntry(entry, outFiles) {
     if (!entry) return;
+    const name = String(entry.name || '');
+    const lower = name.toLowerCase();
     if (entry.isFile) {
+      if (name.startsWith('._') || lower === 'thumbs.db' || lower === 'desktop.ini') return;
       await new Promise((resolve) => {
         entry.file(
           (file) => {
@@ -102,6 +106,7 @@
         );
       });
     } else if (entry.isDirectory && typeof entry.createReader === 'function') {
+      if (name.startsWith('.') || IGNORED_DIRS.has(lower)) return;
       const reader = entry.createReader();
       const children = await readAllDirEntries(reader);
       for (const child of children) {

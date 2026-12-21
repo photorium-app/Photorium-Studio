@@ -19,6 +19,30 @@ import subprocess
 import zipfile
 import base64
 import time
+import json
+
+
+def read_app_version():
+    """Reads the current Photorium semver from VERSION or package.json and computes monotonic versionCode."""
+    ver = '1.86.8'
+    if os.path.exists('VERSION'):
+        txt = open('VERSION', 'r', encoding='utf-8').read().strip().lstrip('vV')
+        if txt:
+            ver = txt
+    elif os.path.exists('package.json'):
+        try:
+            ver = str(json.load(open('package.json', 'r', encoding='utf-8')).get('version') or ver).lstrip('vV')
+        except Exception:
+            pass
+    parts = ver.split('.')
+    try:
+        major = int(parts[0])
+        minor = int(parts[1]) if len(parts) > 1 else 0
+        patch = int(''.join(ch for ch in (parts[2] if len(parts) > 2 else '0') if ch.isdigit()) or '0')
+    except Exception:
+        major, minor, patch = 1, 86, 8
+    code = max(1, major * 10000 + minor * 100 + patch)
+    return ver, code
 
 
 def uleb128(n: int) -> bytes:
@@ -134,10 +158,11 @@ def build_axml() -> bytes:
     # Types:
     # 0x01 = TYPE_REFERENCE, 0x03 = TYPE_STRING, 0x10 = TYPE_INT_DEC,
     # 0x11 = TYPE_INT_HEX, 0x12 = TYPE_INT_BOOLEAN (0xFFFFFFFF true, 0 false)
+    ver_name, ver_code = read_app_version()
     start_elem('manifest', [
         ('', 'package', 'app.photorium.studio', 3, add_str('app.photorium.studio')),
-        ('android', 'versionCode', None, 0x10, 176),
-        ('android', 'versionName', '1.76.0', 3, add_str('1.76.0')),
+        ('android', 'versionCode', None, 0x10, ver_code),
+        ('android', 'versionName', ver_name, 3, add_str(ver_name)),
     ])
 
     # Android 7.0 (API 24) to modern Android 15/16+ (no maxSdkVersion cap that breaks parsing)
@@ -344,6 +369,7 @@ def build_dex() -> bytes:
         'getSettings',
         'loadUrl',
         'onCreate',
+        'setAllowFileAccess',
         'setContentView',
         'setDomStorageEnabled',
         'setJavaScriptEnabled',
@@ -412,6 +438,7 @@ def build_dex() -> bytes:
         ('Landroid/app/Activity;', '<init>', ('V', ())),
         ('Landroid/app/Activity;', 'onCreate', ('V', ('Landroid/os/Bundle;',))),
         ('Landroid/app/Activity;', 'setContentView', ('V', ('Landroid/view/View;',))),
+        ('Landroid/webkit/WebSettings;', 'setAllowFileAccess', ('V', ('Z',))),
         ('Landroid/webkit/WebSettings;', 'setDomStorageEnabled', ('V', ('Z',))),
         ('Landroid/webkit/WebSettings;', 'setJavaScriptEnabled', ('V', ('Z',))),
         ('Landroid/webkit/WebView;', '<init>', ('V', ('Landroid/content/Context;',))),
@@ -461,6 +488,7 @@ def build_dex() -> bytes:
         0x1212,
         0x206E, m_idx[('Landroid/webkit/WebSettings;', 'setJavaScriptEnabled', ('V', ('Z',)))], 0x0021,
         0x206E, m_idx[('Landroid/webkit/WebSettings;', 'setDomStorageEnabled', ('V', ('Z',)))], 0x0021,
+        0x206E, m_idx[('Landroid/webkit/WebSettings;', 'setAllowFileAccess', ('V', ('Z',)))], 0x0021,
         0x011A, s_idx['file:///android_asset/index.html'],
         0x206E, m_idx[('Landroid/webkit/WebView;', 'loadUrl', ('V', ('Ljava/lang/String;',)))], 0x0010,
         0x206E, m_idx[('Landroid/app/Activity;', 'setContentView', ('V', ('Landroid/view/View;',)))], 0x0003,
@@ -826,24 +854,48 @@ def generate_signed_apk():
         sf_sec_digest = base64.b64encode(hashlib.sha256(section).digest()).decode('ascii')
         cert_sf_final += f"Name: {name}\r\nSHA-256-Digest: {sf_sec_digest}\r\n\r\n".encode('ascii')
 
+    ver_name, ver_code = read_app_version()
     with tempfile.TemporaryDirectory() as td:
+        env_key = os.environ.get('PHOTORIUM_ANDROID_KEY_PEM', '').strip()
+        env_cert = os.environ.get('PHOTORIUM_ANDROID_CERT_PEM', '').strip()
+        persist_dir = os.environ.get('PHOTORIUM_ANDROID_SIGNING_DIR', os.path.join('.build-cache', 'android-signing'))
         key_path = os.path.join(td, 'release_key.pem')
         cert_path = os.path.join(td, 'release_cert.pem')
         sf_path = os.path.join(td, 'CERT.SF')
         rsa_path = os.path.join(td, 'CERT.RSA')
 
-        subprocess.run([
-            'openssl', 'req', '-new', '-x509', '-nodes',
-            '-newkey', 'rsa:2048', '-days', '10000',
-            '-keyout', key_path, '-out', cert_path,
-            '-subj', '/CN=Photorium/O=Photorium Studio/C=US'
-        ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if env_key and env_cert and os.path.exists(env_key) and os.path.exists(env_cert):
+            key_path = env_key
+            cert_path = env_cert
+        else:
+            p_key = os.path.join(persist_dir, 'release_key.pem')
+            p_cert = os.path.join(persist_dir, 'release_cert.pem')
+            if os.path.exists(p_key) and os.path.exists(p_cert):
+                key_path = p_key
+                cert_path = p_cert
+            else:
+                try:
+                    os.makedirs(persist_dir, exist_ok=True)
+                    key_path = p_key
+                    cert_path = p_cert
+                except OSError:
+                    pass
+                subprocess.run([
+                    'openssl', 'req', '-new', '-x509', '-nodes',
+                    '-newkey', 'rsa:2048', '-days', '10000',
+                    '-keyout', key_path, '-out', cert_path,
+                    '-subj', '/CN=Photorium/O=Photorium Studio/C=US'
+                ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    os.chmod(key_path, 0o600)
+                except OSError:
+                    pass
 
         with open(sf_path, 'wb') as fp:
             fp.write(cert_sf_final)
 
         subprocess.run([
-            'openssl', 'smime', '-sign', '-binary',
+            'openssl', 'smime', '-sign', '-binary', '-md', 'sha256',
             '-in', sf_path, '-out', rsa_path,
             '-outform', 'DER', '-inkey', key_path,
             '-signer', cert_path
@@ -869,7 +921,7 @@ def generate_signed_apk():
 
     sz = os.path.getsize(apk_out)
     verify_generated_apk(apk_out)
-    print(f"[APK SUCCESS] Generated v1+v2 signed, 4-byte aligned Android APK: {apk_out} ({sz} bytes, {round(sz/(1024*1024), 2)} MB)")
+    print(f"[APK SUCCESS] Generated v1+v2 signed, 4-byte aligned Android APK v{ver_name} (code {ver_code}): {apk_out} ({sz} bytes, {round(sz/(1024*1024), 2)} MB)")
     print("[APK COMPATIBILITY] minSDK=24 (Android 7.0+), targetSDK=34 (Android 14+), APK Sig Block v2 enabled, resources.arsc uncompressed & 4-byte aligned")
 
 
@@ -943,10 +995,22 @@ def verify_generated_apk(apk_path: str):
     with zipfile.ZipFile(apk_path) as zf:
         arsc_info = zf.getinfo('resources.arsc')
         assert arsc_info.compress_type == zipfile.ZIP_STORED, 'resources.arsc must be STORED'
-        lh = raw[arsc_info.header_offset:arsc_info.header_offset + 30]
-        fn_len, ex_len = struct.unpack_from('<HH', lh, 26)
-        data_off = arsc_info.header_offset + 30 + fn_len + ex_len
-        assert data_off % 4 == 0, f'resources.arsc data_off {data_off} not 4-byte aligned'
+        for info in zf.infolist():
+            if info.compress_type == zipfile.ZIP_STORED:
+                lh = raw[info.header_offset:info.header_offset + 30]
+                fn_len, ex_len = struct.unpack_from('<HH', lh, 26)
+                data_off = info.header_offset + 30 + fn_len + ex_len
+                assert data_off % 4 == 0, f'ZIP_STORED entry {info.filename} data_off {data_off} not 4-byte aligned'
+
+        with tempfile.TemporaryDirectory() as td_cms:
+            sf_p = os.path.join(td_cms, 'CERT.SF')
+            rsa_p = os.path.join(td_cms, 'CERT.RSA')
+            open(sf_p, 'wb').write(zf.read('META-INF/CERT.SF'))
+            open(rsa_p, 'wb').write(zf.read('META-INF/CERT.RSA'))
+            subprocess.run(
+                ['openssl', 'cms', '-verify', '-inform', 'DER', '-in', rsa_p, '-content', sf_p, '-noverify', '-out', os.devnull],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
 
         axml = zf.read('AndroidManifest.xml')
         assert struct.unpack_from('<H', axml, 0)[0] == 0x0003, 'Invalid AXML magic'
