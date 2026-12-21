@@ -1,0 +1,1165 @@
+{
+  "schema": 1,
+  "app": "Photorium Studio",
+  "version": "1.86.6",
+  "title": "v1.86.6 Reliable 300+ Batch Import, Delete Dialog, Context Menu & Troubleshooting Help",
+  "releaseNotes": [
+    "Eliminated silent partial batch imports with serialized SQLite writes, per-row duplicate/constraint isolation, monotonic refresh ordering, and exact Imported / Skipped / Failed accounting with a filterable Retry Failed drawer.",
+    "Added a visible Delete action, Delete/Backspace confirmation dialog (Library only, Move to Recycle Bin/Trash on desktop, or Delete permanently), and full viewport-clamped right-click context menu with 500ms touch long-press for Android.",
+    "Added Library essentials (Ctrl/Cmd+A, Esc, Enter to Develop, Space quick preview, Arrow grid navigation, Show All / Clear Filters, Rename, Info/EXIF modal, and Undo/Redo disabled state feedback).",
+    "Launched a global non-blocking Error Notification system with Error Codes, origin classification, Copy Error Details, and direct deep-links to the expanded Landing Page Troubleshooting & Common Issues guide.",
+    "Added native Electron IPC helpers for Reveal in File Explorer/Finder and Move to Trash/Recycle Bin across Windows, macOS, and Linux.",
+    "Added batch delete, rename, and EXIF info endpoints on the server with clean SQLite cleanup of virtual copies, metadata, and collection links."
+  ],
+  "generatedAt": "2026-12-21T11:13:58.370Z",
+  "fileCount": 228,
+  "totalBytes": 32545540,
+  "preservedUserPaths": [
+    "library/",
+    "library/library.db",
+    ".photorium-trial-ledger.json",
+    ".env"
+  ],
+  "files": {
+    "VERSION": {
+      "sha256": "9dabf1235661bdc54ec54db5e11c069051a51a7771edc59db1bd201a5f19280d",
+      "size": 7,
+      "nativeCritical": false
+    },
+    "dist-server/server.cjs": {
+      "sha256": "1d3339a73dda3f3b927b7cb37f3e6e8bd6b8bd041e470cf0b367aaab5f8e1d20",
+      "size": 4837658,
+      "nativeCritical": false
+    },
+    "dist/apple-touch-icon.png": {
+      "sha256": "aced6834bf5f9bf84494bca7d9507ad215090eb43f6cd2ee55f76efcd8b079c3",
+      "size": 41794,
+      "nativeCritical": false
+    },
+    "dist/assets/index-DB2shQkm.js": {
+      "sha256": "63d8c975ad4d1d49e526e79fd4b5f43407ba98a299351860f224e9c35cd97b2f",
+      "size": 623574,
+      "nativeCritical": false
+    },
+    "dist/assets/index-DTWoPGj1.css": {
+      "sha256": "e31ae87c9289017ea16ed172fb27d97d126143e3fda8a15d83ef124251054f2c",
+      "size": 41006,
+      "nativeCritical": false
+    },
+    "dist/assets/samples/architecture_wide.jpg": {
+      "sha256": "b58fddfd8a5c77f47d0a7704a0d5aba20260bf53cf81d82d16dbce8f66ded8d5",
+      "size": 783544,
+      "nativeCritical": false
+    },
+    "dist/assets/samples/coastal_panorama.jpg": {
+      "sha256": "e83a2feeabcb4cbc465ab8e97f890461b5fcdf4ca16fa19d211e172589242b93",
+      "size": 922144,
+      "nativeCritical": false
+    },
+    "dist/assets/samples/golden_landscape.jpg": {
+      "sha256": "5d511aaea482ade048328586842a57f0c3a281e9b0dd0604d23e6b872c222093",
+      "size": 822654,
+      "nativeCritical": false
+    },
+    "dist/assets/samples/night_street.jpg": {
+      "sha256": "8785741b4204c395e5a9761ae415746f9d37d247399ade2adda0400481fcafc7",
+      "size": 1125086,
+      "nativeCritical": false
+    },
+    "dist/assets/samples/portrait_studio.jpg": {
+      "sha256": "a35a7cb5788201f15086c0592fb1f74b0f9b2f11249de63423975f4d4e292301",
+      "size": 790970,
+      "nativeCritical": false
+    },
+    "dist/assets/showcase/alpine-alpenglow.jpg": {
+      "sha256": "d81bce19666abb7b860723d329ac55bef4654f3749ca57a2363518185ca3ed1d",
+      "size": 882895,
+      "nativeCritical": false
+    },
+    "dist/assets/showcase/editorial-portrait.jpg": {
+      "sha256": "4febc02572a79a7b049318ab48c9966bce3e42bcb200ed9af2dc9f9ef75e27dd",
+      "size": 766892,
+      "nativeCritical": false
+    },
+    "dist/assets/showcase/event-twilight.jpg": {
+      "sha256": "9dc8102a86f7638b99e0451be4a6cf440608e0eb6f4aefc7b2e114fbbcac4a56",
+      "size": 904217,
+      "nativeCritical": false
+    },
+    "dist/assets/showcase/studio-darkroom.jpg": {
+      "sha256": "cb02261465a8c5f55eaf5bd775d25ec8a9f679d58035ac88fc352ab0697b0382",
+      "size": 726462,
+      "nativeCritical": false
+    },
+    "dist/assets/showcase/wildlife-kingfisher.jpg": {
+      "sha256": "0ae1bcfa4489ae7ca3d4d219b3742e700bab83984607726cb9cfdcee69fb0a59",
+      "size": 688341,
+      "nativeCritical": false
+    },
+    "dist/client-share.html": {
+      "sha256": "429e3b905693f9d4a81e635e97b4060213c001fc0f7c7577d495824091d8bc12",
+      "size": 4333,
+      "nativeCritical": false
+    },
+    "dist/favicon.ico": {
+      "sha256": "23ba8620f4e23856dc4f65256b814fd344363d2765b41aa159d0bd3bf62ff6f5",
+      "size": 240744,
+      "nativeCritical": false
+    },
+    "dist/icon-192.png": {
+      "sha256": "ef43928ba1f805de54a93af76ce9c51403fb4abeca747eb983de3bc030d25d43",
+      "size": 45517,
+      "nativeCritical": false
+    },
+    "dist/icon-512.png": {
+      "sha256": "23ba8620f4e23856dc4f65256b814fd344363d2765b41aa159d0bd3bf62ff6f5",
+      "size": 240744,
+      "nativeCritical": false
+    },
+    "dist/icon-maskable-512.png": {
+      "sha256": "8096d41387119a30f0ed84808ae39004bc2364ea76e74d8f3b10bfd9f7abf4c0",
+      "size": 189065,
+      "nativeCritical": false
+    },
+    "dist/index.html": {
+      "sha256": "dcbdabdf3d53f8d8f43ea64b8b6243d799ea24afb8d2b83381730f757bad2389",
+      "size": 195037,
+      "nativeCritical": false
+    },
+    "dist/landing.html": {
+      "sha256": "782a446b4e8dc30e28614b3dee849c927c91a819f2c7e187f8ac96a3901f68c2",
+      "size": 136273,
+      "nativeCritical": false
+    },
+    "dist/legal/privacy-policy.html": {
+      "sha256": "81d0cd58560e87a620f065c39a7498b6d3f917e3826e1113d351fb3f8d0ed85d",
+      "size": 5022,
+      "nativeCritical": false
+    },
+    "dist/legal/refund-policy.html": {
+      "sha256": "8280d314a86dd2a860dcd858ebc083910e5d9a107d65cce82ed6d2766a273fa6",
+      "size": 9316,
+      "nativeCritical": false
+    },
+    "dist/legal/terms-of-service.html": {
+      "sha256": "4255c4a5c4b0d01fc7848d1e31f5d13025b69a1399f0dbd99dd9d1d1f45f37c4",
+      "size": 5413,
+      "nativeCritical": false
+    },
+    "dist/logo.svg": {
+      "sha256": "e608043815a895a2b7b062992ad28a325d98d00a5cdd19b4669a26d6d5628d91",
+      "size": 2106,
+      "nativeCritical": false
+    },
+    "dist/pricing.html": {
+      "sha256": "939af403f0f4f91e4e7d09453dea8a1c40f913e2e48211d50857ed4f8479358a",
+      "size": 18876,
+      "nativeCritical": false
+    },
+    "dist/static/css/02-lrc-pro.css": {
+      "sha256": "562d683e22716c7d6343c457ec858f8537d9527820d39675b450d1264e37417c",
+      "size": 19794,
+      "nativeCritical": false
+    },
+    "dist/static/css/03-info-guides.css": {
+      "sha256": "fb6273608cee81b9a21cc19cd68c65cbb4991b22f4617dc17593992bfd06bff0",
+      "size": 3508,
+      "nativeCritical": false
+    },
+    "dist/static/css/04-publish-ready.css": {
+      "sha256": "cc39b28c0caf75ef32992f84cc347fe2eefbfd2214f7f1232eebaabced41bacf",
+      "size": 21968,
+      "nativeCritical": false
+    },
+    "dist/static/css/05-exif-viewer.css": {
+      "sha256": "eefdb1993f2c67e7ab49514317279f2482b21b4176417e9f290d8f3468723a04",
+      "size": 10674,
+      "nativeCritical": false
+    },
+    "dist/static/css/05-lrc2026.css": {
+      "sha256": "88b9d6fc79db4b6357a86d475bb091ab21052f2f8ecd9f8e0891d6e9f61771cd",
+      "size": 3142,
+      "nativeCritical": false
+    },
+    "dist/static/css/06-gemini-studio.css": {
+      "sha256": "fed904b98cff56739f1ad3106cf5e798c6858e121214d4bc88da63457ce1f9f1",
+      "size": 7499,
+      "nativeCritical": false
+    },
+    "dist/static/css/07-lens-overlay.css": {
+      "sha256": "a2962b38e1b8a5e287a68238ebfb39c076f76ace3acc57d016aa053c9c0659ec",
+      "size": 4359,
+      "nativeCritical": false
+    },
+    "dist/static/css/08-learning-academy.css": {
+      "sha256": "d84d15894c452ac07a087dab22f56352ba8a5bfb99219713f10809da6996c1e7",
+      "size": 26352,
+      "nativeCritical": false
+    },
+    "dist/static/css/09-cloud-sync.css": {
+      "sha256": "9a98500b3934b6d78235ca9935aa96094a3b7e90d8b4509649e56a4f3f95aebd",
+      "size": 18940,
+      "nativeCritical": false
+    },
+    "dist/static/css/09-mobile-tablet.css": {
+      "sha256": "de9c87ce9b7555ef5fd646ce1f485331b749d8ab7f032961578da95063965376",
+      "size": 32977,
+      "nativeCritical": false
+    },
+    "dist/static/css/10-client-share.css": {
+      "sha256": "8336000afeb17ea45a7d71838e578573509e305617d8c208e1edc36528476483",
+      "size": 11599,
+      "nativeCritical": false
+    },
+    "dist/static/css/11-lrc-2026-ultra.css": {
+      "sha256": "3b6a8e1f59143c48fa93604abfbec57d632ed39091a308cbd01090daf6c7ce62",
+      "size": 8721,
+      "nativeCritical": false
+    },
+    "dist/static/css/12-quantum-studio.css": {
+      "sha256": "f9b70fb317bb11d4db113b9e50c0ad8adcb11a270bec7437e6c8e1a10830c955",
+      "size": 9184,
+      "nativeCritical": false
+    },
+    "dist/static/css/13-studio-suite-pro.css": {
+      "sha256": "6eb29696c4fae7077554176533c312dd44c677d8dd7c9340a3d6e6a078c1b30e",
+      "size": 16196,
+      "nativeCritical": false
+    },
+    "dist/static/css/14-release-onboarding.css": {
+      "sha256": "f0bfa11b465164d9267ad7251bf07be9b8eca10d84cd116dfa1f5ac5b6604094",
+      "size": 16559,
+      "nativeCritical": false
+    },
+    "dist/static/css/15-photorium-upgrades.css": {
+      "sha256": "0f3c1f1d52a21380025175d613e6fa6a2711c3febbad8ade008f5ffc1c29dca4",
+      "size": 3419,
+      "nativeCritical": false
+    },
+    "dist/static/css/16-gpu-acceleration.css": {
+      "sha256": "1c3fecbd5c79233465858e9ce7ff308b0c214d93aafef56a562a82add1bdde7c",
+      "size": 657,
+      "nativeCritical": false
+    },
+    "dist/static/css/17-ai-style-studio.css": {
+      "sha256": "d6fed51fcbeac87221bce736f3c9a0ac3ae6eaa6b16e8e55443a362a8ba2ad7b",
+      "size": 12074,
+      "nativeCritical": false
+    },
+    "dist/static/css/18-lens-filters-eraser.css": {
+      "sha256": "e9bc2f6338ef807d05016a89d2598b9cd4aa884c8e1b8b800f7dd7e37cb0d056",
+      "size": 6451,
+      "nativeCritical": false
+    },
+    "dist/static/css/19-smart-select-sorter.css": {
+      "sha256": "c8edd6fea9c6f959ada49fc62b660e7449ad2c40ba4bcf07cbb30e1a5777be6c",
+      "size": 12275,
+      "nativeCritical": false
+    },
+    "dist/static/css/20-runtime-native.css": {
+      "sha256": "2bea8b90c74d5b125493047f537755757335bd4a2e62a66fcd95172e7266ef30",
+      "size": 2580,
+      "nativeCritical": false
+    },
+    "dist/static/css/21-ui-simplification.css": {
+      "sha256": "954aa3c86ebb45af567afb7146f974da5815e5e243767ce33553c1efd4577a7f",
+      "size": 4284,
+      "nativeCritical": false
+    },
+    "dist/static/css/components.css": {
+      "sha256": "23ef0ef6362bc9ef1e011e4c4781c5dcafca0db15a72fad6b0fec78b607d33d0",
+      "size": 9685,
+      "nativeCritical": false
+    },
+    "dist/static/css/layout.css": {
+      "sha256": "c5ba748fba33fef920d0dd9568fee9b7c2142e763bc2bf20ab423f2a0030195c",
+      "size": 7803,
+      "nativeCritical": false
+    },
+    "dist/static/css/themes.css": {
+      "sha256": "2044678f4a2f4e0a04d643f881f0d65b040c0160cb6d6346be8e06c2f829bba8",
+      "size": 8337,
+      "nativeCritical": false
+    },
+    "dist/static/css/tokens.css": {
+      "sha256": "2a5311dcb13879e3053032f643a62938b7f0782d4feb2773154c9579cef871ef",
+      "size": 8648,
+      "nativeCritical": false
+    },
+    "dist/static/data/delta-manifest.json": {
+      "sha256": "79d68a2f49358d67b1b8ac59cfbf0365161859c1fbddce5770c350a1ed2e7c32",
+      "size": 22942,
+      "nativeCritical": false
+    },
+    "dist/static/data/releases.json": {
+      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
+      "size": 51162,
+      "nativeCritical": false
+    },
+    "dist/static/js/01-layers.js": {
+      "sha256": "e17d99d729b0b6784706524cebc23c2bf1f6c0cdd15652d67f23355aa9d584c0",
+      "size": 29691,
+      "nativeCritical": false
+    },
+    "dist/static/js/02-masks.js": {
+      "sha256": "78dfc7aa1884ca1fcc799f5178bd959342e367f3d86d2da0bdda4dec131495c6",
+      "size": 58254,
+      "nativeCritical": false
+    },
+    "dist/static/js/03-autoedit-pure.js": {
+      "sha256": "894706b875bfa84452bacf3d9b034c43beee845c13018275ce4466ca2d9585d0",
+      "size": 34075,
+      "nativeCritical": false
+    },
+    "dist/static/js/04-library.js": {
+      "sha256": "8357e9a029108eb85343dca2caccebf475bc5502d5436aad09a183b77b6c879e",
+      "size": 73543,
+      "nativeCritical": false
+    },
+    "dist/static/js/05-ai-batch.js": {
+      "sha256": "ce1322e04dd84554a56bdd8269f01fdc950aed56025724033a3eacdb94e72473",
+      "size": 53883,
+      "nativeCritical": false
+    },
+    "dist/static/js/06-ai-batch-2.js": {
+      "sha256": "c7bc4ad29b30d8333db1cd8af1c8d5754ff6dd2996470da92030219be8dcd5d7",
+      "size": 48353,
+      "nativeCritical": false
+    },
+    "dist/static/js/07-layers-2.js": {
+      "sha256": "3a125f7491f968fcac6f95838b7ddb449c2894b2718ce7dce92d25959a82c53b",
+      "size": 114251,
+      "nativeCritical": false
+    },
+    "dist/static/js/08-lrc-pro.js": {
+      "sha256": "95fc61451da6789907c427fd71cc0ca794ed2d175ad574a8f64f258aa8ec5503",
+      "size": 239325,
+      "nativeCritical": false
+    },
+    "dist/static/js/09-info-guides.js": {
+      "sha256": "efd27f7b45787c987090fb1a68a8935f90605ab8be52c119f4af600586372fe0",
+      "size": 67234,
+      "nativeCritical": false
+    },
+    "dist/static/js/10-publish-ready.js": {
+      "sha256": "276c7ef282163a6af408471e8df76e15d01f3da85dcd8ecf0a84e73aecd76756",
+      "size": 163227,
+      "nativeCritical": false
+    },
+    "dist/static/js/11-exif-viewer.js": {
+      "sha256": "3669754109474be50562dab2ab71b3847302107bd1ae9430c1b255f9e91dc3a7",
+      "size": 44700,
+      "nativeCritical": false
+    },
+    "dist/static/js/12-gemini-studio.js": {
+      "sha256": "ed71aa79cc1030d1a38f2fa2b39bef59ac878cec9bb01acc5a70ca4ae0ed931b",
+      "size": 25256,
+      "nativeCritical": false
+    },
+    "dist/static/js/13-lens-overlay.js": {
+      "sha256": "7c2c8f5971a7aac699f57396b9d977aacab9c6455475609259adf89fa469cc8e",
+      "size": 34999,
+      "nativeCritical": false
+    },
+    "dist/static/js/14-firebase-bridge.js": {
+      "sha256": "af0ed568bd3b5eb62f8836e79f45186e427cfc07a6a576614bf0fe1641995c48",
+      "size": 736997,
+      "nativeCritical": false
+    },
+    "dist/static/js/15-lrc2026-bridge.js": {
+      "sha256": "a01e2b66e6254248a84d8f45b73c575afede0945d61314e09161f3d74ff81fa9",
+      "size": 27455,
+      "nativeCritical": false
+    },
+    "dist/static/js/16-onboarding-academy.js": {
+      "sha256": "1ad012c8cb34a72d41b3efc6bd9d6d378780ec454623bd97009481729a4e484b",
+      "size": 107982,
+      "nativeCritical": false
+    },
+    "dist/static/js/17-responsive-shell.js": {
+      "sha256": "9c7a605c42409e0f0814d511757d575f182d63781b846ee686f4c8ab5737863c",
+      "size": 54770,
+      "nativeCritical": false
+    },
+    "dist/static/js/18-indexeddb-offline.js": {
+      "sha256": "703caff54c359fa7d03c788df5a61f0968226a160039807f2aec0ec7cfde51bf",
+      "size": 60277,
+      "nativeCritical": false
+    },
+    "dist/static/js/19-voice-navigation.js": {
+      "sha256": "b06f36b9f5afa9effab24315e10d17b1940dd56def0895b2f90b709b48400b64",
+      "size": 10174,
+      "nativeCritical": false
+    },
+    "dist/static/js/20-cloud-sync.js": {
+      "sha256": "f6a290c25e63fa6c7db86ae814ee4e55909b3a81c75c7cfb7fc74c845017532b",
+      "size": 95192,
+      "nativeCritical": false
+    },
+    "dist/static/js/21-client-share.js": {
+      "sha256": "5bb0bb119a9ce6cfac1e72b5bdc1f768e1fe5c304ded8d2ce566d3623d54c758",
+      "size": 20268,
+      "nativeCritical": false
+    },
+    "dist/static/js/22-lrc-2026-ultra.js": {
+      "sha256": "bb3cfa9efb13fab97177e1c5ef1fd56e0e599de5264d1b13d1321616c4416a26",
+      "size": 69305,
+      "nativeCritical": false
+    },
+    "dist/static/js/23-quantum-studio.js": {
+      "sha256": "b76e354350d1fc4f21b0baee1409d530e5ed4f30f1d121fb29588e3a7e17385e",
+      "size": 32963,
+      "nativeCritical": false
+    },
+    "dist/static/js/24-quantum-studio-2.js": {
+      "sha256": "2c25dec4e05b5dd613669cd91d56c381c1dc5765e8f1075bf8010eb76b3f6859",
+      "size": 37941,
+      "nativeCritical": false
+    },
+    "dist/static/js/25-lrc-parity-quantum3.js": {
+      "sha256": "b1dd5fa98accb1c749b10893d4361d0b1775bead793e36c3c84af424c055908f",
+      "size": 39665,
+      "nativeCritical": false
+    },
+    "dist/static/js/26-studio-suite-pro.js": {
+      "sha256": "0882ae9b27ba039d5f1cbbd0f3769545c7a27f8436a0ab2cf68eafe0edcc94f6",
+      "size": 102897,
+      "nativeCritical": false
+    },
+    "dist/static/js/27-studio-diagnostics-branding.js": {
+      "sha256": "89b6f5bd1abd62d221f3c8864908a2082779c47d30121aaf89d9ed5e6dd9700d",
+      "size": 33494,
+      "nativeCritical": false
+    },
+    "dist/static/js/28-release-onboarding.js": {
+      "sha256": "9f407f3f743dd489230d020d1f8ef56ab821ea0ddb1ead93dbc8a7aaa12478a2",
+      "size": 38864,
+      "nativeCritical": false
+    },
+    "dist/static/js/29-metadata-export-suite.js": {
+      "sha256": "1b25f1917c701fa6871f37b51cbdb492fe8d62ae0ac6f748775a8b5f419092dd",
+      "size": 12310,
+      "nativeCritical": false
+    },
+    "dist/static/js/30-timelapse-subject-lock.js": {
+      "sha256": "3c21ef97daae29537498057cf83df0379e23278541af51aaa5ece02d64a95745",
+      "size": 43837,
+      "nativeCritical": false
+    },
+    "dist/static/js/31-photorium-upgrades.js": {
+      "sha256": "b057ae49bc67ed158bd0ec18da113e7125a69b0b62f4b422e4d3d73ce024b87c",
+      "size": 23337,
+      "nativeCritical": false
+    },
+    "dist/static/js/32-gpu-acceleration.js": {
+      "sha256": "af8e3ba9ffa0bb10a6f59a8ee26ef27ee5a584b5fa8d36d70d631c09b60243bf",
+      "size": 8513,
+      "nativeCritical": false
+    },
+    "dist/static/js/33-ai-style-studio.js": {
+      "sha256": "86c44051cde1ae2dcd6791dcb86afc13046dee896a0786fbaf03da6da7733f28",
+      "size": 141187,
+      "nativeCritical": false
+    },
+    "dist/static/js/34-lens-filters-eraser.js": {
+      "sha256": "da1b6813ab25de20be592d2454364c5f5c46f1fe178fe73386b261df96ae8ab4",
+      "size": 59981,
+      "nativeCritical": false
+    },
+    "dist/static/js/35-smart-select-ai.js": {
+      "sha256": "006595a8450ef3bd117543cb93b074101347e95b98c134154e776ff642af8126",
+      "size": 62811,
+      "nativeCritical": false
+    },
+    "dist/static/js/36-ai-file-sorter-window.js": {
+      "sha256": "a0862fbc0129451ff3716983f7b1cdea2fd937e8695b7644bbef4b7f419e5f64",
+      "size": 45794,
+      "nativeCritical": false
+    },
+    "dist/static/js/37-native-runtime-bridge.js": {
+      "sha256": "bd70cbdd743100a7bfd24480b970d5e24faf7aab21ef91e72e95016dce00fb73",
+      "size": 13797,
+      "nativeCritical": false
+    },
+    "dist/static/js/38-ui-simplification.js": {
+      "sha256": "0c18e569f84ac2c2e55f3a5f1993ae568946254df74e14178ecd7a13a84e60e2",
+      "size": 2686,
+      "nativeCritical": false
+    },
+    "dist/static/js/39-raw-wasm-engine.js": {
+      "sha256": "adf2db9d5b101dbc66b0539c9eead1642b4f0f1bf86dca175ce2be1a58937f14",
+      "size": 5787,
+      "nativeCritical": false
+    },
+    "dist/static/js/40-worker-offload.js": {
+      "sha256": "d4676c6e3b962502b214eda112f941fe77f64e189074684de91a03bfe62c6fec",
+      "size": 3410,
+      "nativeCritical": false
+    },
+    "dist/static/js/41-unified-state-bridge.js": {
+      "sha256": "a331ce7f575e27a2655505f407004137e943a008157214a9eaabd5f4eb8f7a70",
+      "size": 3884,
+      "nativeCritical": false
+    },
+    "dist/static/js/42-webusb-tether.js": {
+      "sha256": "27b2221567073754910c6f3fe3d83da56ff22502d0e1721d2961bc5d5a76adc5",
+      "size": 19785,
+      "nativeCritical": false
+    },
+    "dist/static/js/43-crdt-sync.js": {
+      "sha256": "d2b2eb9feeafc6eb311412690b5231a65a636fe0578e43c4153bdb2910a1fe5b",
+      "size": 6983,
+      "nativeCritical": false
+    },
+    "dist/static/js/44-webgpu-compute.js": {
+      "sha256": "85f9315a493640699814d5a26a1fd48dabdc46411769a4952702a625fcbb846c",
+      "size": 13100,
+      "nativeCritical": false
+    },
+    "dist/static/js/45-display-p3-pipeline.js": {
+      "sha256": "adc5994c04d35f07f121b5daaa3e9c54caf8db1ec17f0e8e85a29b8e290422ef",
+      "size": 3722,
+      "nativeCritical": false
+    },
+    "dist/static/js/46-adobe-killer-suite.js": {
+      "sha256": "b4cb3463ef5199a2afa597460626dfa81225fa1c7a337002a233142a69be5b5d",
+      "size": 42672,
+      "nativeCritical": false
+    },
+    "dist/static/js/47-adobe-takeover-pro.js": {
+      "sha256": "a7d8a47f8746a2b3521b8e3bfa4658687fe18fb32e164319bde41fa1a71a636e",
+      "size": 30981,
+      "nativeCritical": false
+    },
+    "dist/static/js/48-device-capabilities.js": {
+      "sha256": "6ac40ca60a6586e646decada429a50f2ddd3ea62b590b20ec39f064bc4a8d518",
+      "size": 6185,
+      "nativeCritical": false
+    },
+    "dist/static/js/49-cloud-studio-state.js": {
+      "sha256": "62954b8999be122bdb2ec6cbd058d10e975b3ce5825291ba807675432bfe4bc2",
+      "size": 11670,
+      "nativeCritical": false
+    },
+    "dist/static/js/50-nextgen-studio-suite.js": {
+      "sha256": "f7715742d73eb6bbb8404b613d465beb31354fd0b3ccddbbb82a7c623584bfbb",
+      "size": 30700,
+      "nativeCritical": false
+    },
+    "dist/static/js/51-universal-control-fallback.js": {
+      "sha256": "8e9d89b5b968f69da2ffaa5d8a67acb55574995576c7ab36ba814250010c5074",
+      "size": 2157,
+      "nativeCritical": false
+    },
+    "dist/static/js/52-error-notifier.js": {
+      "sha256": "87802c79b512f1fc9c4d36a2553fbd9eb70c8cd79d8a32e93765f1651166b40f",
+      "size": 15976,
+      "nativeCritical": false
+    },
+    "dist/static/js/worker-compute.js": {
+      "sha256": "7d4024c90ccb4916da125633d2d3e908edc635bd7de101e2186b56609ba11c36",
+      "size": 7442,
+      "nativeCritical": false
+    },
+    "dist/store/icons/apple-touch-icon.png": {
+      "sha256": "aced6834bf5f9bf84494bca7d9507ad215090eb43f6cd2ee55f76efcd8b079c3",
+      "size": 41794,
+      "nativeCritical": false
+    },
+    "dist/store/icons/icon-192.png": {
+      "sha256": "ef43928ba1f805de54a93af76ce9c51403fb4abeca747eb983de3bc030d25d43",
+      "size": 45517,
+      "nativeCritical": false
+    },
+    "dist/store/icons/icon-512.png": {
+      "sha256": "23ba8620f4e23856dc4f65256b814fd344363d2765b41aa159d0bd3bf62ff6f5",
+      "size": 240744,
+      "nativeCritical": false
+    },
+    "dist/store/icons/icon-maskable-512.png": {
+      "sha256": "8096d41387119a30f0ed84808ae39004bc2364ea76e74d8f3b10bfd9f7abf4c0",
+      "size": 189065,
+      "nativeCritical": false
+    },
+    "dist/store/store-banner.png": {
+      "sha256": "f9f77a9fefb24e92bef485215cb2ccda2cc5c19ac6f21631cd79cfc7bdd0d1df",
+      "size": 169338,
+      "nativeCritical": false
+    },
+    "dist/store/store-listing.json": {
+      "sha256": "1fa27b14da304e45effab30823f02fc826159f713014c6e42e8f60ec40f4d040",
+      "size": 1983,
+      "nativeCritical": false
+    },
+    "electron/main.cjs": {
+      "sha256": "96e6a0c09d1ec87c8a75e983eb6af2ed225ec8fe30fe16209153a24f8c0f86c1",
+      "size": 53969,
+      "nativeCritical": true
+    },
+    "electron/preload.cjs": {
+      "sha256": "f85586e1392b262e10459f94137fe82e72719108133293b5ee00b40815291153",
+      "size": 3112,
+      "nativeCritical": true
+    },
+    "firebase-applet-config.json": {
+      "sha256": "60efceece3b8d7b13dd2303dc5626db908d1bbc3a64b72dc90775f8bd6cdef20",
+      "size": 542,
+      "nativeCritical": false
+    },
+    "firestore.rules": {
+      "sha256": "e51564f2c343923291288596123e70bcefc6ad69e1c55da7ccf29a606c2bf47d",
+      "size": 32354,
+      "nativeCritical": false
+    },
+    "package.json": {
+      "sha256": "3d2ca76a859d78e9d139a21a61138add1fe06b1bee8dee4774be07161926b922",
+      "size": 2422,
+      "nativeCritical": false
+    },
+    "public/apple-touch-icon.png": {
+      "sha256": "aced6834bf5f9bf84494bca7d9507ad215090eb43f6cd2ee55f76efcd8b079c3",
+      "size": 41794,
+      "nativeCritical": false
+    },
+    "public/assets/samples/architecture_wide.jpg": {
+      "sha256": "b58fddfd8a5c77f47d0a7704a0d5aba20260bf53cf81d82d16dbce8f66ded8d5",
+      "size": 783544,
+      "nativeCritical": false
+    },
+    "public/assets/samples/coastal_panorama.jpg": {
+      "sha256": "e83a2feeabcb4cbc465ab8e97f890461b5fcdf4ca16fa19d211e172589242b93",
+      "size": 922144,
+      "nativeCritical": false
+    },
+    "public/assets/samples/golden_landscape.jpg": {
+      "sha256": "5d511aaea482ade048328586842a57f0c3a281e9b0dd0604d23e6b872c222093",
+      "size": 822654,
+      "nativeCritical": false
+    },
+    "public/assets/samples/night_street.jpg": {
+      "sha256": "8785741b4204c395e5a9761ae415746f9d37d247399ade2adda0400481fcafc7",
+      "size": 1125086,
+      "nativeCritical": false
+    },
+    "public/assets/samples/portrait_studio.jpg": {
+      "sha256": "a35a7cb5788201f15086c0592fb1f74b0f9b2f11249de63423975f4d4e292301",
+      "size": 790970,
+      "nativeCritical": false
+    },
+    "public/assets/showcase/alpine-alpenglow.jpg": {
+      "sha256": "d81bce19666abb7b860723d329ac55bef4654f3749ca57a2363518185ca3ed1d",
+      "size": 882895,
+      "nativeCritical": false
+    },
+    "public/assets/showcase/editorial-portrait.jpg": {
+      "sha256": "4febc02572a79a7b049318ab48c9966bce3e42bcb200ed9af2dc9f9ef75e27dd",
+      "size": 766892,
+      "nativeCritical": false
+    },
+    "public/assets/showcase/event-twilight.jpg": {
+      "sha256": "9dc8102a86f7638b99e0451be4a6cf440608e0eb6f4aefc7b2e114fbbcac4a56",
+      "size": 904217,
+      "nativeCritical": false
+    },
+    "public/assets/showcase/studio-darkroom.jpg": {
+      "sha256": "cb02261465a8c5f55eaf5bd775d25ec8a9f679d58035ac88fc352ab0697b0382",
+      "size": 726462,
+      "nativeCritical": false
+    },
+    "public/assets/showcase/wildlife-kingfisher.jpg": {
+      "sha256": "0ae1bcfa4489ae7ca3d4d219b3742e700bab83984607726cb9cfdcee69fb0a59",
+      "size": 688341,
+      "nativeCritical": false
+    },
+    "public/client-share.html": {
+      "sha256": "429e3b905693f9d4a81e635e97b4060213c001fc0f7c7577d495824091d8bc12",
+      "size": 4333,
+      "nativeCritical": false
+    },
+    "public/icon-192.png": {
+      "sha256": "ef43928ba1f805de54a93af76ce9c51403fb4abeca747eb983de3bc030d25d43",
+      "size": 45517,
+      "nativeCritical": false
+    },
+    "public/icon-512.png": {
+      "sha256": "23ba8620f4e23856dc4f65256b814fd344363d2765b41aa159d0bd3bf62ff6f5",
+      "size": 240744,
+      "nativeCritical": false
+    },
+    "public/icon-maskable-512.png": {
+      "sha256": "8096d41387119a30f0ed84808ae39004bc2364ea76e74d8f3b10bfd9f7abf4c0",
+      "size": 189065,
+      "nativeCritical": false
+    },
+    "public/landing.html": {
+      "sha256": "782a446b4e8dc30e28614b3dee849c927c91a819f2c7e187f8ac96a3901f68c2",
+      "size": 136273,
+      "nativeCritical": false
+    },
+    "public/legal/privacy-policy.html": {
+      "sha256": "81d0cd58560e87a620f065c39a7498b6d3f917e3826e1113d351fb3f8d0ed85d",
+      "size": 5022,
+      "nativeCritical": false
+    },
+    "public/legal/refund-policy.html": {
+      "sha256": "8280d314a86dd2a860dcd858ebc083910e5d9a107d65cce82ed6d2766a273fa6",
+      "size": 9316,
+      "nativeCritical": false
+    },
+    "public/legal/terms-of-service.html": {
+      "sha256": "4255c4a5c4b0d01fc7848d1e31f5d13025b69a1399f0dbd99dd9d1d1f45f37c4",
+      "size": 5413,
+      "nativeCritical": false
+    },
+    "public/logo.svg": {
+      "sha256": "e608043815a895a2b7b062992ad28a325d98d00a5cdd19b4669a26d6d5628d91",
+      "size": 2106,
+      "nativeCritical": false
+    },
+    "public/pricing.html": {
+      "sha256": "939af403f0f4f91e4e7d09453dea8a1c40f913e2e48211d50857ed4f8479358a",
+      "size": 18876,
+      "nativeCritical": false
+    },
+    "public/static/css/02-lrc-pro.css": {
+      "sha256": "562d683e22716c7d6343c457ec858f8537d9527820d39675b450d1264e37417c",
+      "size": 19794,
+      "nativeCritical": false
+    },
+    "public/static/css/03-info-guides.css": {
+      "sha256": "fb6273608cee81b9a21cc19cd68c65cbb4991b22f4617dc17593992bfd06bff0",
+      "size": 3508,
+      "nativeCritical": false
+    },
+    "public/static/css/04-publish-ready.css": {
+      "sha256": "cc39b28c0caf75ef32992f84cc347fe2eefbfd2214f7f1232eebaabced41bacf",
+      "size": 21968,
+      "nativeCritical": false
+    },
+    "public/static/css/05-exif-viewer.css": {
+      "sha256": "eefdb1993f2c67e7ab49514317279f2482b21b4176417e9f290d8f3468723a04",
+      "size": 10674,
+      "nativeCritical": false
+    },
+    "public/static/css/05-lrc2026.css": {
+      "sha256": "88b9d6fc79db4b6357a86d475bb091ab21052f2f8ecd9f8e0891d6e9f61771cd",
+      "size": 3142,
+      "nativeCritical": false
+    },
+    "public/static/css/06-gemini-studio.css": {
+      "sha256": "fed904b98cff56739f1ad3106cf5e798c6858e121214d4bc88da63457ce1f9f1",
+      "size": 7499,
+      "nativeCritical": false
+    },
+    "public/static/css/07-lens-overlay.css": {
+      "sha256": "a2962b38e1b8a5e287a68238ebfb39c076f76ace3acc57d016aa053c9c0659ec",
+      "size": 4359,
+      "nativeCritical": false
+    },
+    "public/static/css/08-learning-academy.css": {
+      "sha256": "d84d15894c452ac07a087dab22f56352ba8a5bfb99219713f10809da6996c1e7",
+      "size": 26352,
+      "nativeCritical": false
+    },
+    "public/static/css/09-cloud-sync.css": {
+      "sha256": "9a98500b3934b6d78235ca9935aa96094a3b7e90d8b4509649e56a4f3f95aebd",
+      "size": 18940,
+      "nativeCritical": false
+    },
+    "public/static/css/09-mobile-tablet.css": {
+      "sha256": "de9c87ce9b7555ef5fd646ce1f485331b749d8ab7f032961578da95063965376",
+      "size": 32977,
+      "nativeCritical": false
+    },
+    "public/static/css/10-client-share.css": {
+      "sha256": "8336000afeb17ea45a7d71838e578573509e305617d8c208e1edc36528476483",
+      "size": 11599,
+      "nativeCritical": false
+    },
+    "public/static/css/11-lrc-2026-ultra.css": {
+      "sha256": "3b6a8e1f59143c48fa93604abfbec57d632ed39091a308cbd01090daf6c7ce62",
+      "size": 8721,
+      "nativeCritical": false
+    },
+    "public/static/css/12-quantum-studio.css": {
+      "sha256": "f9b70fb317bb11d4db113b9e50c0ad8adcb11a270bec7437e6c8e1a10830c955",
+      "size": 9184,
+      "nativeCritical": false
+    },
+    "public/static/css/13-studio-suite-pro.css": {
+      "sha256": "6eb29696c4fae7077554176533c312dd44c677d8dd7c9340a3d6e6a078c1b30e",
+      "size": 16196,
+      "nativeCritical": false
+    },
+    "public/static/css/14-release-onboarding.css": {
+      "sha256": "f0bfa11b465164d9267ad7251bf07be9b8eca10d84cd116dfa1f5ac5b6604094",
+      "size": 16559,
+      "nativeCritical": false
+    },
+    "public/static/css/15-photorium-upgrades.css": {
+      "sha256": "0f3c1f1d52a21380025175d613e6fa6a2711c3febbad8ade008f5ffc1c29dca4",
+      "size": 3419,
+      "nativeCritical": false
+    },
+    "public/static/css/16-gpu-acceleration.css": {
+      "sha256": "1c3fecbd5c79233465858e9ce7ff308b0c214d93aafef56a562a82add1bdde7c",
+      "size": 657,
+      "nativeCritical": false
+    },
+    "public/static/css/17-ai-style-studio.css": {
+      "sha256": "d6fed51fcbeac87221bce736f3c9a0ac3ae6eaa6b16e8e55443a362a8ba2ad7b",
+      "size": 12074,
+      "nativeCritical": false
+    },
+    "public/static/css/18-lens-filters-eraser.css": {
+      "sha256": "e9bc2f6338ef807d05016a89d2598b9cd4aa884c8e1b8b800f7dd7e37cb0d056",
+      "size": 6451,
+      "nativeCritical": false
+    },
+    "public/static/css/19-smart-select-sorter.css": {
+      "sha256": "c8edd6fea9c6f959ada49fc62b660e7449ad2c40ba4bcf07cbb30e1a5777be6c",
+      "size": 12275,
+      "nativeCritical": false
+    },
+    "public/static/css/20-runtime-native.css": {
+      "sha256": "2bea8b90c74d5b125493047f537755757335bd4a2e62a66fcd95172e7266ef30",
+      "size": 2580,
+      "nativeCritical": false
+    },
+    "public/static/css/21-ui-simplification.css": {
+      "sha256": "954aa3c86ebb45af567afb7146f974da5815e5e243767ce33553c1efd4577a7f",
+      "size": 4284,
+      "nativeCritical": false
+    },
+    "public/static/css/components.css": {
+      "sha256": "23ef0ef6362bc9ef1e011e4c4781c5dcafca0db15a72fad6b0fec78b607d33d0",
+      "size": 9685,
+      "nativeCritical": false
+    },
+    "public/static/css/layout.css": {
+      "sha256": "c5ba748fba33fef920d0dd9568fee9b7c2142e763bc2bf20ab423f2a0030195c",
+      "size": 7803,
+      "nativeCritical": false
+    },
+    "public/static/css/themes.css": {
+      "sha256": "2044678f4a2f4e0a04d643f881f0d65b040c0160cb6d6346be8e06c2f829bba8",
+      "size": 8337,
+      "nativeCritical": false
+    },
+    "public/static/css/tokens.css": {
+      "sha256": "2a5311dcb13879e3053032f643a62938b7f0782d4feb2773154c9579cef871ef",
+      "size": 8648,
+      "nativeCritical": false
+    },
+    "public/static/data/releases.json": {
+      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
+      "size": 51162,
+      "nativeCritical": false
+    },
+    "public/static/js/01-layers.js": {
+      "sha256": "e17d99d729b0b6784706524cebc23c2bf1f6c0cdd15652d67f23355aa9d584c0",
+      "size": 29691,
+      "nativeCritical": false
+    },
+    "public/static/js/02-masks.js": {
+      "sha256": "f8cb7e1ecac0ef4001fa23dd793ec93a52f3401962c96984f8153f0c970b1dd5",
+      "size": 58300,
+      "nativeCritical": false
+    },
+    "public/static/js/03-autoedit-pure.js": {
+      "sha256": "894706b875bfa84452bacf3d9b034c43beee845c13018275ce4466ca2d9585d0",
+      "size": 34075,
+      "nativeCritical": false
+    },
+    "public/static/js/04-library.js": {
+      "sha256": "aa356c5904b893cdc0d8217384a5e70d9cb6e50aa1b9d0db98dd0b0ff5de5afb",
+      "size": 73587,
+      "nativeCritical": false
+    },
+    "public/static/js/05-ai-batch.js": {
+      "sha256": "ce1322e04dd84554a56bdd8269f01fdc950aed56025724033a3eacdb94e72473",
+      "size": 53883,
+      "nativeCritical": false
+    },
+    "public/static/js/06-ai-batch-2.js": {
+      "sha256": "c7bc4ad29b30d8333db1cd8af1c8d5754ff6dd2996470da92030219be8dcd5d7",
+      "size": 48353,
+      "nativeCritical": false
+    },
+    "public/static/js/07-layers-2.js": {
+      "sha256": "3a125f7491f968fcac6f95838b7ddb449c2894b2718ce7dce92d25959a82c53b",
+      "size": 114251,
+      "nativeCritical": false
+    },
+    "public/static/js/08-lrc-pro.js": {
+      "sha256": "95fc61451da6789907c427fd71cc0ca794ed2d175ad574a8f64f258aa8ec5503",
+      "size": 239325,
+      "nativeCritical": false
+    },
+    "public/static/js/09-info-guides.js": {
+      "sha256": "efd27f7b45787c987090fb1a68a8935f90605ab8be52c119f4af600586372fe0",
+      "size": 67234,
+      "nativeCritical": false
+    },
+    "public/static/js/10-publish-ready.js": {
+      "sha256": "276c7ef282163a6af408471e8df76e15d01f3da85dcd8ecf0a84e73aecd76756",
+      "size": 163227,
+      "nativeCritical": false
+    },
+    "public/static/js/11-exif-viewer.js": {
+      "sha256": "3669754109474be50562dab2ab71b3847302107bd1ae9430c1b255f9e91dc3a7",
+      "size": 44700,
+      "nativeCritical": false
+    },
+    "public/static/js/12-gemini-studio.js": {
+      "sha256": "ed71aa79cc1030d1a38f2fa2b39bef59ac878cec9bb01acc5a70ca4ae0ed931b",
+      "size": 25256,
+      "nativeCritical": false
+    },
+    "public/static/js/13-lens-overlay.js": {
+      "sha256": "7c2c8f5971a7aac699f57396b9d977aacab9c6455475609259adf89fa469cc8e",
+      "size": 34999,
+      "nativeCritical": false
+    },
+    "public/static/js/14-firebase-bridge.js": {
+      "sha256": "af0ed568bd3b5eb62f8836e79f45186e427cfc07a6a576614bf0fe1641995c48",
+      "size": 736997,
+      "nativeCritical": false
+    },
+    "public/static/js/15-lrc2026-bridge.js": {
+      "sha256": "a01e2b66e6254248a84d8f45b73c575afede0945d61314e09161f3d74ff81fa9",
+      "size": 27455,
+      "nativeCritical": false
+    },
+    "public/static/js/16-onboarding-academy.js": {
+      "sha256": "1ad012c8cb34a72d41b3efc6bd9d6d378780ec454623bd97009481729a4e484b",
+      "size": 107982,
+      "nativeCritical": false
+    },
+    "public/static/js/17-responsive-shell.js": {
+      "sha256": "9c7a605c42409e0f0814d511757d575f182d63781b846ee686f4c8ab5737863c",
+      "size": 54770,
+      "nativeCritical": false
+    },
+    "public/static/js/18-indexeddb-offline.js": {
+      "sha256": "703caff54c359fa7d03c788df5a61f0968226a160039807f2aec0ec7cfde51bf",
+      "size": 60277,
+      "nativeCritical": false
+    },
+    "public/static/js/19-voice-navigation.js": {
+      "sha256": "b06f36b9f5afa9effab24315e10d17b1940dd56def0895b2f90b709b48400b64",
+      "size": 10174,
+      "nativeCritical": false
+    },
+    "public/static/js/20-cloud-sync.js": {
+      "sha256": "f6a290c25e63fa6c7db86ae814ee4e55909b3a81c75c7cfb7fc74c845017532b",
+      "size": 95192,
+      "nativeCritical": false
+    },
+    "public/static/js/21-client-share.js": {
+      "sha256": "5bb0bb119a9ce6cfac1e72b5bdc1f768e1fe5c304ded8d2ce566d3623d54c758",
+      "size": 20268,
+      "nativeCritical": false
+    },
+    "public/static/js/22-lrc-2026-ultra.js": {
+      "sha256": "bb3cfa9efb13fab97177e1c5ef1fd56e0e599de5264d1b13d1321616c4416a26",
+      "size": 69305,
+      "nativeCritical": false
+    },
+    "public/static/js/23-quantum-studio.js": {
+      "sha256": "b76e354350d1fc4f21b0baee1409d530e5ed4f30f1d121fb29588e3a7e17385e",
+      "size": 32963,
+      "nativeCritical": false
+    },
+    "public/static/js/24-quantum-studio-2.js": {
+      "sha256": "2c25dec4e05b5dd613669cd91d56c381c1dc5765e8f1075bf8010eb76b3f6859",
+      "size": 37941,
+      "nativeCritical": false
+    },
+    "public/static/js/25-lrc-parity-quantum3.js": {
+      "sha256": "b1dd5fa98accb1c749b10893d4361d0b1775bead793e36c3c84af424c055908f",
+      "size": 39665,
+      "nativeCritical": false
+    },
+    "public/static/js/26-studio-suite-pro.js": {
+      "sha256": "0882ae9b27ba039d5f1cbbd0f3769545c7a27f8436a0ab2cf68eafe0edcc94f6",
+      "size": 102897,
+      "nativeCritical": false
+    },
+    "public/static/js/27-studio-diagnostics-branding.js": {
+      "sha256": "89b6f5bd1abd62d221f3c8864908a2082779c47d30121aaf89d9ed5e6dd9700d",
+      "size": 33494,
+      "nativeCritical": false
+    },
+    "public/static/js/28-release-onboarding.js": {
+      "sha256": "9f407f3f743dd489230d020d1f8ef56ab821ea0ddb1ead93dbc8a7aaa12478a2",
+      "size": 38864,
+      "nativeCritical": false
+    },
+    "public/static/js/29-metadata-export-suite.js": {
+      "sha256": "1b25f1917c701fa6871f37b51cbdb492fe8d62ae0ac6f748775a8b5f419092dd",
+      "size": 12310,
+      "nativeCritical": false
+    },
+    "public/static/js/30-timelapse-subject-lock.js": {
+      "sha256": "3c21ef97daae29537498057cf83df0379e23278541af51aaa5ece02d64a95745",
+      "size": 43837,
+      "nativeCritical": false
+    },
+    "public/static/js/31-photorium-upgrades.js": {
+      "sha256": "b057ae49bc67ed158bd0ec18da113e7125a69b0b62f4b422e4d3d73ce024b87c",
+      "size": 23337,
+      "nativeCritical": false
+    },
+    "public/static/js/32-gpu-acceleration.js": {
+      "sha256": "af8e3ba9ffa0bb10a6f59a8ee26ef27ee5a584b5fa8d36d70d631c09b60243bf",
+      "size": 8513,
+      "nativeCritical": false
+    },
+    "public/static/js/33-ai-style-studio.js": {
+      "sha256": "86c44051cde1ae2dcd6791dcb86afc13046dee896a0786fbaf03da6da7733f28",
+      "size": 141187,
+      "nativeCritical": false
+    },
+    "public/static/js/34-lens-filters-eraser.js": {
+      "sha256": "da1b6813ab25de20be592d2454364c5f5c46f1fe178fe73386b261df96ae8ab4",
+      "size": 59981,
+      "nativeCritical": false
+    },
+    "public/static/js/35-smart-select-ai.js": {
+      "sha256": "006595a8450ef3bd117543cb93b074101347e95b98c134154e776ff642af8126",
+      "size": 62811,
+      "nativeCritical": false
+    },
+    "public/static/js/36-ai-file-sorter-window.js": {
+      "sha256": "a0862fbc0129451ff3716983f7b1cdea2fd937e8695b7644bbef4b7f419e5f64",
+      "size": 45794,
+      "nativeCritical": false
+    },
+    "public/static/js/37-native-runtime-bridge.js": {
+      "sha256": "bd70cbdd743100a7bfd24480b970d5e24faf7aab21ef91e72e95016dce00fb73",
+      "size": 13797,
+      "nativeCritical": false
+    },
+    "public/static/js/38-ui-simplification.js": {
+      "sha256": "0c18e569f84ac2c2e55f3a5f1993ae568946254df74e14178ecd7a13a84e60e2",
+      "size": 2686,
+      "nativeCritical": false
+    },
+    "public/static/js/39-raw-wasm-engine.js": {
+      "sha256": "adf2db9d5b101dbc66b0539c9eead1642b4f0f1bf86dca175ce2be1a58937f14",
+      "size": 5787,
+      "nativeCritical": false
+    },
+    "public/static/js/40-worker-offload.js": {
+      "sha256": "d4676c6e3b962502b214eda112f941fe77f64e189074684de91a03bfe62c6fec",
+      "size": 3410,
+      "nativeCritical": false
+    },
+    "public/static/js/41-unified-state-bridge.js": {
+      "sha256": "a331ce7f575e27a2655505f407004137e943a008157214a9eaabd5f4eb8f7a70",
+      "size": 3884,
+      "nativeCritical": false
+    },
+    "public/static/js/42-webusb-tether.js": {
+      "sha256": "27b2221567073754910c6f3fe3d83da56ff22502d0e1721d2961bc5d5a76adc5",
+      "size": 19785,
+      "nativeCritical": false
+    },
+    "public/static/js/43-crdt-sync.js": {
+      "sha256": "d2b2eb9feeafc6eb311412690b5231a65a636fe0578e43c4153bdb2910a1fe5b",
+      "size": 6983,
+      "nativeCritical": false
+    },
+    "public/static/js/44-webgpu-compute.js": {
+      "sha256": "85f9315a493640699814d5a26a1fd48dabdc46411769a4952702a625fcbb846c",
+      "size": 13100,
+      "nativeCritical": false
+    },
+    "public/static/js/45-display-p3-pipeline.js": {
+      "sha256": "adc5994c04d35f07f121b5daaa3e9c54caf8db1ec17f0e8e85a29b8e290422ef",
+      "size": 3722,
+      "nativeCritical": false
+    },
+    "public/static/js/46-adobe-killer-suite.js": {
+      "sha256": "b4cb3463ef5199a2afa597460626dfa81225fa1c7a337002a233142a69be5b5d",
+      "size": 42672,
+      "nativeCritical": false
+    },
+    "public/static/js/47-adobe-takeover-pro.js": {
+      "sha256": "a7d8a47f8746a2b3521b8e3bfa4658687fe18fb32e164319bde41fa1a71a636e",
+      "size": 30981,
+      "nativeCritical": false
+    },
+    "public/static/js/48-device-capabilities.js": {
+      "sha256": "6ac40ca60a6586e646decada429a50f2ddd3ea62b590b20ec39f064bc4a8d518",
+      "size": 6185,
+      "nativeCritical": false
+    },
+    "public/static/js/49-cloud-studio-state.js": {
+      "sha256": "62954b8999be122bdb2ec6cbd058d10e975b3ce5825291ba807675432bfe4bc2",
+      "size": 11670,
+      "nativeCritical": false
+    },
+    "public/static/js/50-nextgen-studio-suite.js": {
+      "sha256": "f7715742d73eb6bbb8404b613d465beb31354fd0b3ccddbbb82a7c623584bfbb",
+      "size": 30700,
+      "nativeCritical": false
+    },
+    "public/static/js/51-universal-control-fallback.js": {
+      "sha256": "8e9d89b5b968f69da2ffaa5d8a67acb55574995576c7ab36ba814250010c5074",
+      "size": 2157,
+      "nativeCritical": false
+    },
+    "public/static/js/52-error-notifier.js": {
+      "sha256": "87802c79b512f1fc9c4d36a2553fbd9eb70c8cd79d8a32e93765f1651166b40f",
+      "size": 15976,
+      "nativeCritical": false
+    },
+    "public/static/js/53-drag-drop.js": {
+      "sha256": "928686cf939593154932f580b8538e5e411b873369ce28c40b6186345364aaaa",
+      "size": 15533,
+      "nativeCritical": false
+    },
+    "public/static/js/worker-compute.js": {
+      "sha256": "7d4024c90ccb4916da125633d2d3e908edc635bd7de101e2186b56609ba11c36",
+      "size": 7442,
+      "nativeCritical": false
+    },
+    "public/store/icons/apple-touch-icon.png": {
+      "sha256": "aced6834bf5f9bf84494bca7d9507ad215090eb43f6cd2ee55f76efcd8b079c3",
+      "size": 41794,
+      "nativeCritical": false
+    },
+    "public/store/icons/icon-192.png": {
+      "sha256": "ef43928ba1f805de54a93af76ce9c51403fb4abeca747eb983de3bc030d25d43",
+      "size": 45517,
+      "nativeCritical": false
+    },
+    "public/store/icons/icon-512.png": {
+      "sha256": "23ba8620f4e23856dc4f65256b814fd344363d2765b41aa159d0bd3bf62ff6f5",
+      "size": 240744,
+      "nativeCritical": false
+    },
+    "public/store/icons/icon-maskable-512.png": {
+      "sha256": "8096d41387119a30f0ed84808ae39004bc2364ea76e74d8f3b10bfd9f7abf4c0",
+      "size": 189065,
+      "nativeCritical": false
+    },
+    "public/store/store-banner.png": {
+      "sha256": "f9f77a9fefb24e92bef485215cb2ccda2cc5c19ac6f21631cd79cfc7bdd0d1df",
+      "size": 169338,
+      "nativeCritical": false
+    },
+    "public/store/store-listing.json": {
+      "sha256": "1fa27b14da304e45effab30823f02fc826159f713014c6e42e8f60ec40f4d040",
+      "size": 1983,
+      "nativeCritical": false
+    },
+    "releases.json": {
+      "sha256": "afd3d32d31506d66e830c7e87218bd27b6c5abf3a440642412f23fa6008f7d58",
+      "size": 51162,
+      "nativeCritical": false
+    }
+  }
+}

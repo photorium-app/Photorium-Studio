@@ -1,0 +1,64 @@
+
+.bd{left:8px;bottom:8px;padding:2px 6px;border-radius:5px;background:rgba(12,14,18,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(103,199,255,.32);color:#e0f2fe;font-variant-numeric:tabular-nums}
+/* Smart Next Strip (top-center pill) */
+#sb{display:none;position:fixed;left:50%;top:calc(var(--hh,48px) + 20px);transform:translateX(-50%);z-index:25;align-items:center;gap:var(--s2);padding:5px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--glass-b-hi);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--pop);transition:opacity .2s,transform .2s;max-width:94vw}
+body[data-m=dev] #sb.on{display:flex}body.hp #sb{opacity:0;pointer-events:none}
+#sb .sbl{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--accent)}#sb .sbc{border-radius:999px;padding:3px 11px;font-size:12px;white-space:nowrap}
+@keyframes sbp{0%{box-shadow:0 0 0 0 var(--accent)}100%{box-shadow:0 0 0 10px transparent}}.row.sbp{animation:sbp 1s ease-out 2;border-radius:8px}
+@media(prefers-reduced-motion:reduce){.row.sbp{animation:none;outline:2px solid var(--accent)}}
+.xpanel{z-index:60;background:var(--glass-elev);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--glass-b-hi);border-radius:12px;box-shadow:var(--pop);padding:14px}
+@keyframes sgDlgIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+dialog{background:var(--glass-elev);-webkit-backdrop-filter:blur(24px) saturate(1.22);backdrop-filter:blur(24px) saturate(1.22);color:var(--text);border:1px solid var(--glass-b-hi);border-radius:14px;padding:18px 20px;box-shadow:0 24px 64px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,255,255,.12)}
+dialog[open]{animation:sgDlgIn .16s cubic-bezier(.16,1,.3,1) both}
+dialog::backdrop{background:rgba(15,23,42,.34);backdrop-filter:blur(3px)}
+#p select,#p input.in,#aiCfg select,#aiCfg input.in{max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+#sk{max-width:700px;width:92vw}
+.sk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.sk-tabs button.on{border-color:var(--accent);background:var(--accent-soft);color:#fff}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px;max-height:54vh;overflow:auto;margin:8px 0}
+.sk-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.sk-cat{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);display:block;margin-bottom:2px}
+kbd{font:11px/1.2 var(--mono);padding:3px 7px;border-radius:5px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);color:#f8fafc;white-space:nowrap}
+#baiRev,#dupDlg{max-width:980px;width:94vw;max-height:88vh}
+#baiRev button,#dupDlg button{white-space:nowrap;font-size:12px;padding:4px 10px}
+.bai-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:12px;max-height:58vh;overflow:auto;margin:12px 0 4px}
+.bai-card,.dup-card{padding:12px;border-radius:11px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column;gap:8px}
+.bai-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bai-thumbs figure{margin:0;text-align:center}.bai-thumbs img{width:100%;height:122px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,.14)}
+.bai-thumbs figcaption{font-size:11px;color:var(--text-muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.bai-score{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-family:var(--mono);padding:2px 8px;border-radius:5px;background:var(--accent-soft);border:1px solid rgba(103,199,255,.35);color:#bae6fd;font-size:11.5px}
+.bai-opn{font-size:11px;padding:6px 8px;border-radius:6px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.30);color:#e9d5ff}
+.dup-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.dup-item{padding:8px;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column;gap:5px}
+.dup-item.best{border-color:var(--success);background:rgba(92,224,158,.08)}
+.dup-item img{width:100%;height:112px;object-fit:cover;border-radius:6px}
+.dup-pill{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:4px;align-self:flex-start}
+.dup-pill.best{background:rgba(92,224,158,.18);color:#6ee7b7;border:1px solid rgba(92,224,158,.4)}
+.dup-pill.dup{background:rgba(255,255,255,.07);color:#cbd5e1;border:1px solid rgba(255,255,255,.16)}
+#aiCfg{max-width:640px;width:92vw;max-height:86vh;overflow:auto}
+.cfg-card{padding:10px 12px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.10);margin-top:8px}
+.cfg-ok{color:var(--success);font-weight:600}.cfg-no{color:#fbbf24;font-weight:600}
+code.cmd{display:block;font:11px/1.45 var(--mono);padding:6px 8px;margin-top:5px;border-radius:6px;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.12);color:#bae6fd;overflow-x:auto}
+
+/* Canvas Floating Zoom HUD (#sg-zoom-hud) */
+.sg-zoom-hud{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);z-index:26;display:inline-flex;align-items:center;gap:8px;padding:4px 6px 4px 11px;border-radius:999px;background:rgba(8,14,28,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(103,199,255,.34);color:#e2e8f0;font-size:11.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.sg-zoom-hud[hidden],body:not([data-m="dev"]) .sg-zoom-hud{display:none!important}
+#sg-zoom-val{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--accent,#00e5ff);font-weight:700}
+#sg-zoom-fit{min-height:26px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#f8fafc}
+#sg-zoom-fit:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Export options: the toolbar scrolls (overflow) and has backdrop-filter, which clipped the dropdown. The panel is lifted to <body> while open. */
+.xpanel.xfloat{position:fixed!important;right:auto!important;z-index:9999!important}
+.xpanel.xhid{display:none!important}
+
+#intro{position:fixed;inset:0;z-index:100000;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#0e1d4a 0%,#050a1a 62%,#02040c 100%);color:#e6eefc;font-family:var(--font);transition:opacity .18s ease,visibility .18s}
+#intro.out{opacity:0;visibility:hidden}#intro .lg{width:128px;height:128px;filter:drop-shadow(0 0 26px rgba(61,214,255,.45));animation:ipop .45s cubic-bezier(.2,.9,.3,1.2) both}
+#intro .nm{font-size:28px;font-weight:700;letter-spacing:.34em;text-indent:.34em;background:linear-gradient(90deg,#3dd6ff,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent;animation:iup .4s .1s both}
+#intro .tg{font-size:12px;letter-spacing:.22em;text-transform:uppercase;opacity:.75;animation:iup .4s .15s both}
+#intro .slogan{font-size:14px;font-weight:500;letter-spacing:.03em;color:#bae6fd;opacity:.92;text-align:center;padding:0 18px;animation:iup .4s .2s both}
+#intro .bar{width:200px;height:3px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:6px;animation:iup .3s .15s both}#intro .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3dd6ff,#8b5cf6);animation:ibar .72s .05s linear forwards}
+#intro .sk{position:absolute;bottom:22px;left:16px;right:16px;text-align:center;font-size:11.5px;opacity:.68;letter-spacing:.04em;color:#cbd5e1}
+#intro .lg .ap{transform-origin:256px 256px;animation:ispin .65s .05s cubic-bezier(.3,.8,.3,1) both}
+@keyframes ipop{from{opacity:0;transform:scale(.75)}to{opacity:1;transform:none}}@keyframes iup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ibar{to{width:100%}}@keyframes ispin{from{transform:rotate(-120deg)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}#intro *{animation-duration:.01s!important;animation-delay:0s!important}#intro .bar i{animation:ibar .35s linear forwards!important}}

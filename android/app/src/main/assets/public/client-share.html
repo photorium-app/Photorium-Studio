@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>(function(){try{var g=typeof globalThis!=='undefined'?globalThis:window;if(!g.CSS)g.CSS={};if(typeof g.CSS.escape!=='function'){g.CSS.escape=function(v){if(arguments.length===0)throw new TypeError('1 argument required');var s=String(v),l=s.length,i=-1,c,r='',f=s.charCodeAt(0);if(l===1&&f===0x002D)return'\\'+s;while(++i<l){c=s.charCodeAt(i);if(c===0x0000){r+='\uFFFD';continue}if((c>=0x0001&&c<=0x001F)||c===0x007F||(i===0&&c>=0x0030&&c<=0x0039)||(i===1&&c>=0x0030&&c<=0x0039&&f===0x002D)){r+='\\'+c.toString(16)+' ';continue}if(c>=0x0080||c===0x002D||c===0x005F||(c>=0x0030&&c<=0x0039)||(c>=0x0041&&c<=0x005A)||(c>=0x0061&&c<=0x007A)){r+=s.charAt(i);continue}r+='\\'+s.charAt(i)}return r}}if(typeof g.CSS.supports!=='function'){g.CSS.supports=function(){return true}}}catch(_){}})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Photorium Client Preview</title>
+  <meta name="description" content="Private read-only client proofing and photo delivery gallery powered by Photorium Cloud.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/static/css/10-client-share.css">
+</head>
+<body>
+  <div id="cs-app" class="cs-app">
+    <header class="cs-header" id="cs-header">
+      <div class="cs-brand">
+        <div class="cs-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3"></rect>
+            <circle cx="12" cy="12" r="3.5"></circle>
+            <path d="M17 8.2h.01"></path>
+          </svg>
+        </div>
+        <div class="cs-title-group">
+          <div class="cs-eyebrow">Photorium Client Delivery</div>
+          <h1 id="cs-gallery-title">Loading Gallery…</h1>
+        </div>
+      </div>
+
+      <div class="cs-meta-pills" id="cs-meta-pills"></div>
+
+      <div class="cs-header-actions" id="cs-header-actions"></div>
+    </header>
+
+    <main class="cs-main" id="cs-main">
+      <div class="cs-state-card">
+        <div class="cs-spinner" aria-hidden="true"></div>
+        <h2>Loading Client Gallery</h2>
+        <p>Preparing high-resolution previews for your review…</p>
+      </div>
+    </main>
+
+    <div class="cs-lightbox" id="cs-lightbox" hidden aria-modal="true" role="dialog" aria-label="Photo Preview">
+      <div class="cs-lb-backdrop" id="cs-lb-backdrop"></div>
+      <div class="cs-lb-shell">
+        <div class="cs-lb-topbar">
+          <div class="cs-lb-counter" id="cs-lb-counter">1 / 1</div>
+          <div class="cs-lb-top-actions">
+            <button type="button" class="cs-btn cs-lb-like-btn" id="cs-lb-like-btn" title="Like photo (L)">
+              <span class="cs-heart">♡</span>
+              <span id="cs-lb-like-label">Like</span>
+            </button>
+            <a class="cs-btn cs-btn-primary" id="cs-lb-download-btn" href="#" download hidden>↓ Download Original</a>
+            <button type="button" class="cs-btn cs-lb-close" id="cs-lb-close" aria-label="Close Preview">✕</button>
+          </div>
+        </div>
+
+        <div class="cs-lb-stage">
+          <button type="button" class="cs-lb-nav cs-lb-prev" id="cs-lb-prev" aria-label="Previous photo">‹</button>
+          <div class="cs-lb-img-wrap">
+            <img id="cs-lb-img" alt="">
+          </div>
+          <button type="button" class="cs-lb-nav cs-lb-next" id="cs-lb-next" aria-label="Next photo">›</button>
+        </div>
+
+        <div class="cs-lb-footer">
+          <div class="cs-lb-info">
+            <div class="cs-lb-filename" id="cs-lb-filename"></div>
+            <div class="cs-lb-exif" id="cs-lb-exif"></div>
+          </div>
+          <form class="cs-lb-note-form" id="cs-lb-note-form">
+            <input type="text" id="cs-lb-note-input" maxlength="200" placeholder="Add a proofing note for the photographer (optional)…">
+            <button type="submit" class="cs-btn" id="cs-lb-note-save">Save Note</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="cs-toast" id="cs-toast" hidden></div>
+  </div>
+
+  <script src="/static/js/21-client-share.js" defer></script>
+</body>
+</html>

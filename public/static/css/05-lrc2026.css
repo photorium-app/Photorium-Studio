@@ -1,0 +1,183 @@
+/* Adobe Lightroom Classic 2026 Bridge UI */
+#lrc2026-dlg {
+  width: min(760px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+
+.lrc26-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lrc26-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.lrc26-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lrc26-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+
+.lrc26-tabs button {
+  padding: 6px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lrc26-tabs button.on {
+  background: var(--accent, #00e5ff);
+  color: var(--on-accent, #031525);
+  border-color: var(--accent, #00e5ff);
+  font-weight: 700;
+}
+
+.lrc26-pane[hidden] {
+  display: none !important;
+}
+
+.lrc26-sec {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  background: rgba(6, 11, 24, 0.42);
+}
+
+.lrc26-sec h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lrc26-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.lrc26-steps li {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.lrc26-kv {
+  display: grid;
+  grid-template-columns: 112px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 600px) {
+  .lrc26-kv {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lrc26-kv label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.lrc26-kv input.in {
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lrc26-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.lrc26-primary {
+  background: var(--accent, #00e5ff);
+  color: var(--on-accent, #031525);
+  border-color: var(--accent, #00e5ff);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lrc26-drop {
+  border: 1px dashed var(--border-input, rgba(148, 163, 184, 0.35));
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lrc26-drop.drag {
+  border-color: var(--accent, #00e5ff);
+  background: rgba(0, 229, 255, 0.08);
+}
+
+.lrc26-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lrc26-tbl th,
+.lrc26-tbl td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lrc26-tbl th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.lrc26-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+.lrc26-msg {
+  font-size: 12px;
+  margin-top: 8px;
+  min-height: 18px;
+  color: var(--accent, #00e5ff);
+}
+
+.lrc26-msg.err {
+  color: var(--danger, #fb7185);
+}

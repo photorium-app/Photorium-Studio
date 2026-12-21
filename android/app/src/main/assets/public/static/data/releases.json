@@ -1,0 +1,1137 @@
+{
+  "currentVersion": "1.86.3",
+  "releases": [
+    {
+      "version": "1.86.3",
+      "date": "2026-12-17",
+      "title": "v1.86.2 Beginner Mode Stability, Runtime Simulator & Tool Guard Release",
+      "highlights": [
+        "ResizeObserver Loop Elimination (public/static/js/01-layers.js, 17-responsive-shell.js, 16-onboarding-academy.js): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.2",
+      "date": "2026-12-17",
+      "title": "v1.86.2 Beginner Mode Stability, Runtime Simulator & Tool Guard Release",
+      "highlights": [
+        "Eliminated ResizeObserver loop notifications when switching between Mode: Beginner and Mode: Pro across top bar, responsive dock, and Lumi layout passes.",
+        "Unlocked #sg-rt-mode-select as an interactive Lightweight Web gating simulator across native desktop and mobile builds with live status feedback.",
+        "Wired Upscale AI engine (baiux) selection, enabled Built-in Offline fallback for generative scene edits (gen_scene), and added prerequisite feedback guards for Mask 1 lens focus, Soft Proof, and One-Tap AI Auto Enhance."
+      ],
+      "improvements": [
+        "Auto-enables aperture blur when selecting Mask 1 (your subject) in Lens Aperture and prompts clearly if Mask 1 has not been added yet.",
+        "Auto-loads the selected or first library photo when enabling Soft Proof or One-Tap AI Auto Enhance."
+      ],
+      "fixes": [
+        "Debounced #top and dock ResizeObserver callbacks using requestAnimationFrame."
+      ]
+    },
+    {
+      "version": "1.86.1",
+      "date": "2026-12-17",
+      "title": "v1.86.1 Before/After AI Split Preview, PC-Aware Local AI Packages & Rollback Delta Updater",
+      "highlights": [
+        "Interactive Before/After split preview in Develop compares original/pre-AI vs AI-edited photos with keyboard scrubbing, live percentages, and preserved edge/micro-detail.",
+        "Expanded Local AI catalog with 15 models across Speed/Balanced/Quality tiers and 3 PC-aware Local AI Packages with hardware telemetry and Recommended for Your PC compatibility scoring.",
+        "Check for Latest Version and Update Now inside the Download & Updates dialog alongside Desktop, Android APK, and transactional file-level rollback on delta update errors."
+      ],
+      "improvements": [
+        "Wired Soft Proof (S), Panels, Select, Lens B/A, Built-in Offline selector, and multi-select Library quick-cull stars/flags with clear UI feedback.",
+        "Balanced Studio viewport lighting and Book Matte Paper (#ebe7de) highlight tonal headroom."
+      ],
+      "fixes": [
+        "Eliminated unqualified ReferenceError: CSS is not defined errors across all tabs, dropdowns, and Electron/browser contexts."
+      ]
+    },
+    {
+      "version": "1.86.0",
+      "date": "2026-12-16",
+      "title": "v1.86.0 Studio Reliability, Built-in Offline Scene AI & Differential Updater",
+      "highlights": [
+        "Root-cause fixes for No-op controls: all 5 generative modes (Object Removal, Background Replacement, Sky Change, Relight, Extend Canvas), Object Eraser, One-Tap AI Auto Enhance, Undo/Redo, and Library quick-cull stars/flags now execute reliably.",
+        "Unlocked AI Detailer (baium) & Upscaler (upm) 'ai' options with instant built-in fallback, added CSS polyfill safety guards, and eliminated unwanted mid-session tour/modal interruptions.",
+        "Surfaced SHA-256 differential GitHub Release update checks and Update Now controls across the topbar, Diagnostics, Help, Profile, Desktop, Android, and PWA targets."
+      ],
+      "improvements": [
+        "Added role=status live status feedback and data-selected-* attributes across all 18 backend, model, GPU, and sort-scope selectors.",
+        "Updated quick-cull controls in-place without losing hover focus or detaching buttons during Library updates."
+      ],
+      "fixes": [
+        "Fixed Service Worker CLEAR_DELTA_CACHE selective asset invalidation and added GitHub raw-tag delta-manifest fallback.",
+        "Suppressed automatic onboarding overlays during automated CDP/WebDriver sessions unless explicitly requested."
+      ]
+    },
+    {
+      "version": "1.85.0",
+      "date": "2026-12-15",
+      "title": "Differential Delta Auto-Updater & Studio CDP Reliability Release",
+      "highlights": [
+        "True SHA-256 differential/delta auto-updater across NSIS installer, portable ZIP, unpacked desktop, Express server, Web/PWA, and Android APK—downloading only changed files instead of full builds.",
+        "Fixed cross-context CSS.escape / CSS.supports selector guards across Studio, Landing, Share, Pricing, and Electron preload.",
+        "Fixed Book Gemini Studio dialog brightness/backdrop, Lights Out mode status/isolation, and eliminated async Profile/Tour overlay interference."
+      ],
+      "improvements": [
+        "Connected quick-cull ★/✓/✕ buttons, Library All/B&W filter chips, AI Engine <select> badges, Undo/Redo history sync, and Book/Slideshow/Print feedback.",
+        "Added in-app Update Available banner with delta file count/byte savings, SHA-256 verification progress, and Update Now / Restart Now actions."
+      ],
+      "fixes": [
+        "Resolved CSS is not defined exceptions across Library, Develop, Map, and Book controls.",
+        "Preserved user library/, SQLite databases, settings, presets, and trial ledger cleanly across every delta update."
+      ]
+    },
+    {
+      "version": "1.84.0",
+      "date": "2026-12-13",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.83.0",
+      "date": "2026-12-13",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.82.0",
+      "date": "2026-12-13",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.81.0",
+      "date": "2026-12-12",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.80.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.79.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.78.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.77.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.76.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.75.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.74.0",
+      "date": "2026-12-11",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.73.0",
+      "date": "2026-12-10",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.72.0",
+      "date": "2026-12-10",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.71.0",
+      "date": "2026-12-10",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.70.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.69.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.68.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.67.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.66.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.65.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.64.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.63.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.62.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.61.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.60.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.59.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.58.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.57.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.56.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.55.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.54.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.53.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.52.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.51.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.50.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.49.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.48.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.47.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.46.0",
+      "date": "2026-12-09",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.45.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.44.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.43.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.42.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.41.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.40.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.39.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.38.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.37.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.36.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.35.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.34.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.33.0",
+      "date": "2026-12-08",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.32.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.31.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.30.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.29.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.28.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.27.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.26.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.25.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.24.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.23.0",
+      "date": "2026-12-06",
+      "title": "Live Cloudflare Worker Whop Membership Verification & Firebase Functions Cleanup",
+      "highlights": [
+        "Live Cloudflare Worker Verification (src/services/whopService.ts, src/firebase-bridge.ts, firestore.rules): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.22.0",
+      "date": "2026-12-06",
+      "title": "Whop Subscription Checkout, Firebase Cloud Function Verification & Complete Paddle/Stripe Removal",
+      "highlights": [
+        "Firebase Cloud Function (functions/src/index.ts, firebase.json): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.21.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.20.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.19.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.18.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.17.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.16.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.15.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.14.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.13.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "date": "2026-12-05",
+      "title": "Paddle-Compliant Pricing Page, 14-Day Refund Policy & Removal of Learning Academy",
+      "highlights": [
+        "Public Dedicated Pricing Page for Paddle Domain Verification (public/pricing.html, server.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "date": "2026-12-04",
+      "title": "Real-Time CRDT Multi-Device Room Sync, Tethered Live View & Focus Stacking, WebGPU 3D LUT/NLM Denoising & Display P3 Wide-Gamut",
+      "highlights": [
+        "Real-Time CRDT Multi-Device Room Sync (server/crdtServer.ts, server.ts, public/static/js/43-crdt-sync.js): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-12-04",
+      "title": "Direct WebUSB / PTP Camera Tethering, CRDT Slider-Level Delta Sync & WebGPU Compute Pipeline",
+      "highlights": [
+        "Phase 1 (P1) — Direct WebUSB / PTP Camera Tethering (src/platform/cameraTether.ts, public/static/js/42-webusb-tether.js): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-12-04",
+      "title": "Sensor-Level RAW Demosaic Engine, Web Worker Compute Pool, Unified Reactive State & Headless E2E Suite",
+      "highlights": [
+        "Phase A — Sensor-Level RAW Demosaicing & 14-Bit Highlight Recovery (src/platform/rawPipeline.ts, public/static/js/39-raw-wasm-engine.js): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-12-04",
+      "title": "Simplified & Reordered UI Workspace, Collapsible Tool Groups & Non-Intrusive Assistants",
+      "highlights": [
+        "Simplified & Reordered First-Look Workspace (public/static/css/21-ui-simplification.css, public/static/js/38-ui-simplification.js, index.html): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-12-04",
+      "title": "Tauri v2 & Capacitor Cross-Platform Native Stack, Web vs. Local App Architecture & Security Hardening",
+      "highlights": [
+        "Tauri v2 Desktop & Capacitor Mobile/Tablet Stack (src-tauri/, capacitor.config.ts, STORE-RELEASE-GUIDE.md): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-12-04",
+      "title": "Tauri v2 & Capacitor Cross-Platform Native Stack, Web vs. Local App Architecture & Security Hardening",
+      "highlights": [
+        "Tauri v2 Desktop & Capacitor Mobile/Tablet Stack (src-tauri/, capacitor.config.ts, STORE-RELEASE-GUIDE.md): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-03",
+      "title": "Pricing Update ($10/mo, $100/yr), Grandfathered Policy, GPU Acceleration & 3-Way Compute Engine",
+      "highlights": [
+        "Updated subscription pricing to $10/month and $100/year (save $20/yr), plus Course + Standard Plan at $12/month (Coming Soon status).",
+        "Grandfathered Half-Increase Policy: active subscribers pay only 50% (half) of any future price increase above their rate (e.g. $10 to $15 -> $12.50/mo).",
+        "Full GPU-Accelerated Rendering Pipeline with floating-point / half-float texture support (RGBA16F) for 60fps+ smooth live adjustments.",
+        "Settings Graphics Card / GPU Mode Selector (Auto, High-Performance, Low-Power, Compatibility Mode) and 3-Way Compute Engine Selector (GPU 100%, CPU 100%, Both / Hybrid).",
+        "Smart Tool Search & Autocomplete indexing 80+ tools and pro features across the app for instant navigation.",
+        "AI-First Contact Us flow with interactive support chat and direct email escalation to photorium.app.help@gmail.com."
+      ],
+      "improvements": [
+        "Workspace Background & Color Customization with preset themes, full color picker, and custom background image uploads.",
+        "Multi-Language Support (English, Arabic with RTL, French, Spanish, German) with persistent user preference.",
+        "Strict security hardening and downloadable build parity across all device platforms."
+      ],
+      "fixes": [
+        "Enhanced WebGL context loss/restoration resilience and memory management.",
+        "Ensured zero secrets exposure in client installers or downloadable bundles."
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-03",
+      "title": "Paddle Global Billing, Time-Lapse Video Studio & Multi-Format EXIF/GPS Export",
+      "highlights": [
+        "Paddle global currency checkout integration with automatic USD settlement and localized tax/VAT handling, plus standalone 'Ask for Lifetime Access' VIP workflow.",
+        "Facebook & Apple OAuth sign-in providers alongside Google and Email/Password with secure Firebase auth bridging.",
+        "Time-Lapse Subject Lock Video Studio: aligns and stabilizes multi-shot morning-to-night photo sequences with gradient saliency, cosine edge feathering, and MediaRecorder export + .xmp sidecar."
+      ],
+      "improvements": [
+        "Multi-Format Export & Metadata Suite: preserves camera EXIF, Make, Model, Lens, ISO, Shutter, FNumber, GPS coordinates, and non-visual XMP copyright attribution across JPEG, lossless PNG8/PNG16, WebP, 8/16-bit TIFF, and 16-bit Archival RAW Master TIFF.",
+        "Expanded 2-second stationary hover micro-video catalog covering all new Pro features and upgrades.",
+        "Harmed Firestore security rules and automated version sync with release-aware What's New modal and 3-step onboarding tour."
+      ],
+      "fixes": [
+        "Ensured zero visual distortion and full metadata preservation across all client export encoders.",
+        "Upgraded mobile responsive drawer and docked adjustment strip to integrate new Time-Lapse and Metadata options."
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-02",
+      "title": "Next-Gen Creative Suite, Lightroom Mobile Polish & Release Hub",
+      "highlights": [
+        "Automatic version tracking, release-aware \"What's New\" popup, and a 3-step Welcome Tour featuring a clear comparison against Adobe Lightroom Classic.",
+        "Lightroom Mobile upgrade for smartphones (including 360px Galaxy A12): clean single-line header, non-blocking split drawers, and an unobstructed docked adjustment strip with Grade and Optics sliders.",
+        "Next-Gen Creative Studio across 5 Lightroom-style dropdowns: Golden & Blue Hour Simulator, 3-Component Mood DNA Transfer, Time-Travel BTS Export, Color Palette Studio, and Lookbook Contact Sheets."
+      ],
+      "improvements": [
+        "Precision Pro Diagnostics: live 123° Skin Tone Vectorscope, Zone System Clipping Heatmap, Focus Peaking overlay, and Interactive \"Photo Doctor\" AI Critique.",
+        "Lens & Darkroom Imperfection Lab with Halation, Anamorphic Flare, Pro-Mist, Edge Falloff, Gallery Print Proofing, and Calligraphy Signature Watermark Studio.",
+        "Batch Series Harmony Analyzer, A/B Blind Edit Test, VIP/Founder Profile Card, and toggleable Web Audio UI micro-interactions."
+      ],
+      "fixes": [
+        "Fixed mobile top-bar crowding, clipped labels, and sliced background gradients on narrow phone screens.",
+        "Fixed Develop drawer overlays hiding the live photo during editing; canvas now resizes cleanly above open controls.",
+        "Improved modal slider grid and Blind A/B stage spacing on sub-520px mobile screens and compacted floating LumiBot size."
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-16",
+      "title": "Photorium Studio Initial Release",
+      "highlights": [
+        "Non-destructive WebGL2 RAW & photo engine with 16-bit TIFF, PNG, and JPEG master exports.",
+        "15 GB Photorium Cloud with Google-Drive-style folders, AI File Sorter, and password-protected Client Delivery Share Links.",
+        "Firebase Authentication, 7-Day Free Trial, subscription plans (Pro Monthly, Pro Annual, Course + Standard), and Firestore Lifetime VIP request approvals."
+      ],
+      "improvements": [
+        "Adobe Lightroom Classic 2026 bridge plugin export, Lens B/A calibration overlay, and Gemini Studio integration.",
+        "Roaming LumiBot AI companion with Web Speech voice narration and dual Beginner/Pro workspace modes."
+      ],
+      "fixes": [
+        "Verified 16-bit PNG RGB archiver pipeline and ESM plugin packaging."
+      ]
+    }
+  ]
+}

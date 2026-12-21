@@ -1,0 +1,1274 @@
+/* Mobile & Tablet Responsive Shell + Multi-Platform Download Modal Styles */
+/* Preserves >1024px desktop layout untouched while making <=1024px Lightroom Mobile clean & effortless */
+
+/* ===== Universal Multi-Platform Download Modal (#desktop-dlg) ===== */
+#desktop-dlg {
+  max-width: 780px;
+  width: min(780px, calc(100vw - 20px));
+}
+.dsk-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.dsk-tab {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.dsk-tab.on {
+  background: var(--accent, #00e5ff);
+  color: var(--on-accent, #031525);
+  border-color: var(--accent, #00e5ff);
+  font-weight: 700;
+}
+.dsk-pane[hidden] {
+  display: none !important;
+}
+.dsk-plat-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 12px;
+}
+.dsk-steps {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.dsk-steps li + li {
+  margin-top: 4px;
+}
+.dsk-steps code {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.dsk-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dsk-open-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent, #00e5ff);
+  color: var(--accent, #00e5ff);
+  background: rgba(0, 229, 255, 0.08);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 12.5px;
+  text-align: center;
+}
+.dsk-open-tab[hidden] {
+  display: none !important;
+}
+.dsk-tabs[hidden] {
+  display: none !important;
+}
+.dsk-detected-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.24);
+  font-size: 12px;
+}
+.dsk-arch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+.dsk-arch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.dsk-arch-card:hover {
+  border-color: rgba(0, 229, 255, 0.5);
+}
+.dsk-arch-card.on {
+  border-color: var(--accent, #00e5ff);
+  background: rgba(0, 229, 255, 0.14);
+  box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.35);
+}
+.dsk-arch-title {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.dsk-arch-sub {
+  font-size: 11px;
+  color: var(--muted, #94a3b8);
+}
+.dsk-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.dsk-link-btn {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--accent, #00e5ff);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.dsk-status-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.dsk-status-note[hidden] {
+  display: none !important;
+}
+@media (max-width: 640px) {
+  .dsk-plat-grid,
+  .dsk-arch-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ===== Empty Library Onboarding Card (Desktop & Mobile) ===== */
+.sg-lib-empty {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  width: min(460px, 100%);
+  margin: auto;
+  padding: 22px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: rgba(9, 17, 36, 0.86);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+}
+.sg-lib-empty-ico,
+.sg-le-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.32);
+  color: var(--accent, #00e5ff);
+}
+.sg-lib-empty-ico svg,
+.sg-le-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.sg-lib-empty h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
+.sg-lib-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 36ch;
+}
+.sg-lib-empty-acts,
+.sg-le-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+  width: 100%;
+}
+.sg-lib-empty-acts button,
+.sg-le-actions button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.sg-lib-empty-acts .sg-lib-empty-pri,
+.sg-le-actions .sg-le-pri {
+  background: var(--accent, #00e5ff);
+  color: var(--on-accent, #031525);
+  border-color: var(--accent, #00e5ff);
+}
+
+/* ===== Mobile/Tablet Shell Elements (Hidden on Desktop > 1024px) ===== */
+#sg-mobile-bar,
+#sg-mobile-more-btn,
+#sg-mob-top-actions,
+#sg-drawer-backdrop,
+#sg-more-sheet,
+#sg-lr-dock,
+#sg-lr-compare,
+#sg-mob-batch-bar,
+.sg-sheet-head {
+  display: none;
+}
+
+/* ===== Touch Ergonomics on Coarse Pointers ===== */
+@media (pointer: coarse) {
+  input[type="range"] {
+    height: 30px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -9px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  .sg-ac-node-btn {
+    min-height: 64px;
+  }
+}
+
+/* ===== Tablet & Phone Responsive Shell (<= 1024px) ===== */
+@media (max-width: 1024px) {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Compact Single-Row Top Header — Strictly Single-Line, Zero Overlap, Zero Clipped Patterns */
+  html body[data-m] #top {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    max-height: 46px !important;
+    margin: 0 !important;
+    padding: 0 10px !important;
+    gap: 6px !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    border-radius: 0 !important;
+    border-top: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(103, 199, 255, 0.22) !important;
+    background: rgba(10, 15, 28, 0.96) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    backdrop-filter: blur(14px) !important;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.44) !important;
+    z-index: 9515 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  html body[data-m] #top .brand {
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    color: #f8fafc !important;
+  }
+
+  /* Bulletproof hide for secondary desktop widgets in mobile #top, while keeping #hb accessible */
+  html body[data-m] #top > *:not(.brand):not(#sg-mob-top-actions):not(#sg-mobile-more-btn):not(#hb) {
+    display: none !important;
+  }
+
+  html body[data-m] #top #hb {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
+    padding: 0 8px !important;
+    margin: 0 !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    z-index: 1005 !important;
+    pointer-events: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* Compact Mobile Action Bar inside #top */
+  html body[data-m] #top #sg-mob-top-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    overflow: hidden !important;
+  }
+
+  html body[data-m] #top #sg-mob-top-actions button,
+  html body[data-m] #top #sg-mobile-more-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 10px !important;
+    margin: 0 !important;
+    border-radius: 8px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    flex: 0 0 auto !important;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+
+  html body[data-m] #top #sg-mob-top-actions .sg-mob-left {
+    margin-right: auto !important;
+  }
+
+  html body[data-m] #top #sg-mob-top-actions .sg-mob-pri {
+    background: var(--accent, #00e5ff) !important;
+    color: var(--on-accent, #031525) !important;
+    border-color: var(--accent, #00e5ff) !important;
+  }
+
+  html body[data-m] #top #sg-mob-top-actions button.on {
+    background: rgba(0, 229, 255, 0.18) !important;
+    border-color: var(--accent, #00e5ff) !important;
+    color: var(--accent, #00e5ff) !important;
+  }
+
+  html body[data-m] #top #sg-mobile-more-btn {
+    border: 1px solid rgba(103, 199, 255, 0.36) !important;
+    background: rgba(103, 199, 255, 0.12) !important;
+    color: #e2e8f0 !important;
+  }
+
+  /* Galaxy A12 & Narrow Phones (<= 680px): ensure zero crowding or ellipsis clipping */
+  @media (max-width: 680px) {
+    html body[data-m="dev"] #top .brand {
+      display: none !important;
+    }
+    html body[data-m="dev"] #top #sg-mob-top-actions {
+      justify-content: flex-end !important;
+    }
+    html body[data-m] #top .brand {
+      font-size: 10.5px !important;
+      letter-spacing: 0.06em !important;
+    }
+    html body[data-m] #top #sg-mob-top-actions button,
+    html body[data-m] #top #sg-mobile-more-btn {
+      padding: 0 8px !important;
+      font-size: 11px !important;
+      height: 32px !important;
+      min-height: 32px !important;
+    }
+  }
+
+  @media (max-width: 390px) {
+    html body[data-m] #top {
+      padding: 0 7px !important;
+      gap: 4px !important;
+    }
+    html body[data-m] #top #sg-mob-top-actions {
+      gap: 4px !important;
+    }
+    html body[data-m] #top #sg-mob-top-actions button,
+    html body[data-m] #top #sg-mobile-more-btn {
+      padding: 0 7px !important;
+      font-size: 10.5px !important;
+    }
+  }
+
+  /* Full-Screen Viewport Canvas (Develop) — Instantaneous Clear Resize Above Dock & Split Drawers */
+  html body[data-m="dev"] #v {
+    position: fixed !important;
+    top: var(--hh, 46px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: calc(var(--sg-mb-h, 48px) + var(--sg-lr-dock-h, 0px)) !important;
+    padding: 6px !important;
+    z-index: 1 !important;
+  }
+
+  /* Floating Top-Left Zoom HUD & Top-Right Compare Controls inside #v (Zero Middle Collision) */
+  body[data-m="dev"][data-loaded="1"] .sg-zoom-hud {
+    top: calc(var(--hh, 46px) + 8px);
+    left: 8px;
+    bottom: auto;
+    transform: none;
+    min-height: 32px;
+    padding: 2px 5px 2px 10px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  body[data-m="dev"][data-loaded="1"] .sg-zoom-hud #sg-zoom-fit {
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+  }
+
+  /* Floating Top-Right Before/Split Compare Controls inside #v */
+  body[data-m="dev"][data-loaded="1"] #sg-lr-compare {
+    display: flex;
+    position: fixed;
+    top: calc(var(--hh, 46px) + 8px);
+    right: 8px;
+    z-index: 30;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(8, 13, 25, 0.78);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  #sg-lr-compare button {
+    min-height: 30px;
+    padding: 3px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+  #sg-lr-compare button.on {
+    background: var(--accent, #00e5ff);
+    color: var(--on-accent, #031525);
+  }
+
+  /* ===== Mobile Library Multi-Select Action Bar (#sg-mob-batch-bar) ===== */
+  body[data-m="lib"] #sg-mob-batch-bar.on {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--sg-mb-h, 48px) + 8px);
+    z-index: 9518;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: rgba(9, 15, 30, 0.94);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(0, 229, 255, 0.36);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56);
+    overflow-x: auto;
+    touch-action: pan-x;
+    scrollbar-width: none;
+  }
+  #sg-mob-batch-bar::-webkit-scrollbar {
+    display: none;
+  }
+  #sg-mob-batch-bar span {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--accent, #00e5ff);
+    white-space: nowrap;
+    padding: 0 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  #sg-mob-batch-bar button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #sg-mob-batch-bar .sg-mb-pri {
+    background: var(--accent, #00e5ff);
+    color: var(--on-accent, #031525);
+    border-color: var(--accent, #00e5ff);
+  }
+  #sg-mob-batch-bar .sg-mb-danger {
+    border-color: rgba(251, 113, 133, 0.48);
+    color: #fecdd3;
+    background: rgba(251, 113, 133, 0.14);
+  }
+
+  /* ===== Adobe Lightroom Mobile Compact Docked Adjustment Strip (#sg-lr-dock) ===== */
+  body[data-m="dev"][data-loaded="1"] #sg-lr-dock {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--sg-mb-h, 48px);
+    z-index: 9510;
+    background: rgba(9, 14, 26, 0.94);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(103, 199, 255, 0.24);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+  }
+  /* Hide dock strip when a split drawer (Adjust All, Layers, Filmstrip, Modules) is open */
+  body[data-m="dev"][data-m-drawer="panel"] #sg-lr-dock,
+  body[data-m="dev"][data-m-drawer="layers"] #sg-lr-dock,
+  body[data-m="dev"][data-m-drawer="strip"] #sg-lr-dock,
+  body[data-m="dev"][data-m-drawer="more"] #sg-lr-dock {
+    display: none !important;
+  }
+
+  #sg-lr-tray {
+    padding: 5px 10px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  #sg-lr-tray.collapsed {
+    display: none !important;
+  }
+
+  .sg-lr-chips {
+    display: flex;
+    gap: 5px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .sg-lr-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .sg-lr-chip {
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    background: rgba(255, 255, 255, 0.05);
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .sg-lr-chip.on {
+    border-color: var(--accent, #00e5ff);
+    background: rgba(0, 229, 255, 0.16);
+    color: #f8fafc;
+    font-weight: 700;
+  }
+  .sg-lr-chip.mod::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent, #00e5ff);
+    display: inline-block;
+  }
+
+  .sg-lr-slider-hdr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  .sg-lr-slider-hdr #sg-lr-sname {
+    font-weight: 700;
+    color: #e2e8f0;
+  }
+  .sg-lr-slider-hdr #sg-lr-sval {
+    font-family: var(--mono, monospace);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--accent, #00e5ff);
+    margin-left: auto;
+  }
+  .sg-lr-slider-hdr #sg-lr-sreset,
+  .sg-lr-slider-hdr #sg-lr-shide {
+    min-height: 26px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+  #sg-lr-range {
+    width: 100%;
+    margin: 0;
+    height: 28px;
+    min-height: 28px;
+    touch-action: pan-y;
+  }
+
+  /* Inline Mobile AI Chat inside Develop Dock */
+  .sg-lr-chat-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .sg-lr-chat-top::-webkit-scrollbar {
+    display: none;
+  }
+  .sg-lr-chat-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sg-lr-chat-row input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 36px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(103, 199, 255, 0.34);
+    background: rgba(0, 0, 0, 0.36);
+    color: var(--text);
+    font-size: 12px;
+  }
+  .sg-lr-chat-row button {
+    min-height: 36px;
+    padding: 5px 11px;
+    border-radius: 8px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  #sg-lr-chat-go {
+    background: var(--accent, #00e5ff);
+    color: var(--on-accent, #031525);
+    border-color: var(--accent, #00e5ff);
+  }
+  #sg-lr-chat-msg {
+    font-size: 11px;
+    line-height: 1.3;
+    color: #cbd5e1;
+    max-height: 2.6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sg-lr-chat-be {
+    min-height: 30px;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    border-color: rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    white-space: nowrap;
+  }
+
+  /* Bottom Lightroom Tool Strip */
+  #sg-lr-rail {
+    display: flex;
+    gap: 3px;
+    padding: 3px 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  #sg-lr-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .sg-lr-tool {
+    position: relative;
+    flex: 0 0 auto;
+    min-height: 36px;
+    min-width: 48px;
+    padding: 3px 7px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .sg-lr-tool.on {
+    color: var(--accent, #00e5ff);
+    background: rgba(0, 229, 255, 0.14);
+    border-color: rgba(0, 229, 255, 0.34);
+  }
+  .sg-lr-tool.on::after {
+    content: "";
+    position: absolute;
+    left: 24%;
+    right: 24%;
+    bottom: 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent, #00e5ff);
+  }
+
+  /* Full-Screen Library Grid */
+  body[data-m="lib"] {
+    display: block !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+  }
+  body[data-m="lib"] #th {
+    position: fixed !important;
+    top: var(--hh, 46px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 6px 6px 12px !important;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important;
+    grid-auto-rows: 88px !important;
+    gap: 6px !important;
+    z-index: 1 !important;
+  }
+  body[data-m="lib"] #th .thw {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)) !important;
+    grid-auto-rows: 88px !important;
+    gap: 6px !important;
+  }
+
+  /* Hide Suggested Next strip on mobile/tablet so canvas stays roomy */
+  #sb {
+    display: none !important;
+  }
+
+  /* Keep Roaming AI Companion cleanly sized and non-intrusive above dock */
+  #sg-robo-dock-chip {
+    bottom: calc(var(--sg-mb-h, 48px) + var(--sg-lr-dock-h, 0px) + 10px) !important;
+    left: 10px !important;
+    z-index: 9995 !important;
+    pointer-events: auto !important;
+  }
+  #sg-robo-companion {
+    max-width: calc(100vw - 16px) !important;
+    transform-origin: bottom left;
+  }
+  @media (max-width: 680px) {
+    #sg-robo-companion {
+      width: min(264px, calc(100vw - 16px)) !important;
+    }
+    #sg-robo-companion .sg-robo-bubble {
+      padding: 8px 10px !important;
+    }
+    #sg-robo-companion .sg-robo-text {
+      font-size: 11px !important;
+      margin-bottom: 6px !important;
+    }
+    #sg-robo-companion .sg-robo-avatar-btn {
+      padding: 4px 9px 4px 5px !important;
+      font-size: 11.5px !important;
+    }
+    #sg-robo-companion .sg-robo-svg {
+      width: 26px !important;
+      height: 26px !important;
+    }
+  }
+
+  /* Fixed Mobile & Tablet Bottom Bar */
+  #sg-mobile-bar {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9520;
+    min-height: calc(46px + env(safe-area-inset-bottom, 0px));
+    padding: 3px 4px calc(3px + env(safe-area-inset-bottom, 0px));
+    gap: 3px;
+    align-items: stretch;
+    justify-content: space-around;
+    background: rgba(10, 14, 24, 0.97);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(103, 199, 255, 0.24);
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45);
+  }
+  .sg-mb-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    padding: 2px 2px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sg-mb-btn svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .sg-mb-btn.on {
+    color: #00e5ff;
+    background: rgba(0, 229, 255, 0.14);
+    border-color: rgba(0, 229, 255, 0.38);
+  }
+
+  /* Drawer Backdrop — Transparent & Non-Blocking in Develop so Live Photo Remains Clear & Interactive */
+  #sg-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 9524;
+    background: rgba(3, 7, 16, 0.52);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  body[data-m="lib"][data-m-drawer="panel"] #sg-drawer-backdrop,
+  body[data-m="lib"][data-m-drawer="more"] #sg-drawer-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body[data-m="dev"] #sg-drawer-backdrop {
+    background: transparent !important;
+    pointer-events: none !important;
+    opacity: 0 !important;
+  }
+
+  /* Reusable Bottom-Sheet Handle Header inside #p & #left-rail */
+  .sg-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 8px 4px 7px;
+    margin: 0 0 6px;
+    background: rgba(13, 18, 30, 0.98);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .sg-sheet-head b {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+  }
+  .sg-sheet-close {
+    min-height: 32px;
+    padding: 4px 11px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+
+  /* Library Full-Options Drawer (#p) */
+  body[data-m="lib"] #p {
+    position: fixed !important;
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: calc(var(--sg-mb-h, 48px) + 6px) !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: min(68dvh, 520px) !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(103, 199, 255, 0.34) !important;
+    background: rgba(13, 18, 30, 0.97) !important;
+    padding: 0 14px 18px !important;
+    z-index: 9530 !important;
+    overflow-y: auto !important;
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+  }
+
+  /* Develop Compact Split-Screen Bottom Strip Drawer (#p) — Keeps Photo Clearly Visible Above! */
+  body[data-m="dev"] #p {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: min(40dvh, 300px) !important;
+    border-radius: 16px 16px 0 0 !important;
+    border-top: 1px solid rgba(103, 199, 255, 0.34) !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    border-bottom: 0 !important;
+    background: rgba(11, 16, 28, 0.96) !important;
+    padding: 0 12px 14px !important;
+    z-index: 9512 !important;
+    overflow-y: auto !important;
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+  }
+  body[data-m="lib"][data-m-drawer="panel"] #p,
+  body[data-m="dev"][data-m-drawer="panel"] #p {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Left Rail (Layers & AI Chat) as Compact Split-Screen Bottom Strip in Develop */
+  body[data-m="dev"] #left-rail {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    width: auto !important;
+    max-height: min(40dvh, 300px) !important;
+    border-radius: 16px 16px 0 0 !important;
+    border-top: 1px solid rgba(103, 199, 255, 0.34) !important;
+    background: rgba(11, 16, 28, 0.96) !important;
+    padding: 0 12px 14px !important;
+    z-index: 9512 !important;
+    overflow-y: auto !important;
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+  }
+  body[data-m="dev"][data-m-drawer="layers"] #left-rail {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  body[data-m="dev"] #left-rail #lp {
+    max-height: none;
+    flex: none;
+  }
+  body[data-m="dev"] #left-rail #cmd {
+    flex: none;
+    min-height: auto;
+  }
+
+  /* Develop Filmstrip (#th) as Low-Profile Bottom Drawer */
+  body[data-m="dev"] #th {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    height: 88px !important;
+    border-radius: 14px 14px 0 0 !important;
+    z-index: 9512 !important;
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+  }
+  body[data-m="dev"][data-m-drawer="strip"] #th {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Dedicated LrC Modules (Map, Book, Slideshow, Print, Web) */
+  body[data-m="map"] #lrc-workspace,
+  body[data-m="book"] #lrc-workspace,
+  body[data-m="slide"] #lrc-workspace,
+  body[data-m="print"] #lrc-workspace,
+  body[data-m="web"] #lrc-workspace {
+    top: var(--hh, 46px) !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 1fr !important;
+  }
+  .lrc-ws-panel {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: var(--sg-mb-h, 48px) !important;
+    max-height: min(44dvh, 330px) !important;
+    border-radius: 16px 16px 0 0 !important;
+    border-top: 1px solid rgba(103, 199, 255, 0.34) !important;
+    background: rgba(13, 18, 30, 0.97) !important;
+    z-index: 9512 !important;
+    padding: 0 14px 16px !important;
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+  }
+  body[data-m-drawer="ws"] .lrc-ws-panel {
+    transform: translate3d(0, 0, 0) !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  /* Overflow Tools Sheet (#sg-more-sheet) — Low-Profile in Develop so Photo Stays Visible */
+  #sg-more-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--sg-mb-h, 48px);
+    max-height: min(68dvh, 520px);
+    overflow-y: auto;
+    z-index: 9535;
+    padding: 0 14px 16px;
+    border-radius: 16px 16px 0 0;
+    border-top: 1px solid rgba(103, 199, 255, 0.36);
+    background: rgba(11, 17, 30, 0.97);
+    color: var(--text);
+    box-shadow: 0 -14px 44px rgba(0, 0, 0, 0.65);
+    transform: translate3d(0, calc(100% + 100px), 0);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+  }
+  body[data-m="dev"] #sg-more-sheet {
+    max-height: min(44dvh, 340px);
+    z-index: 9512;
+  }
+  body[data-m-drawer="more"] #sg-more-sheet {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sg-more-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .sg-more-sec h4 {
+    margin: 0;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #7dd3fc;
+  }
+  .sg-more-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 7px;
+  }
+  .sg-more-grid button {
+    min-height: 40px;
+    padding: 6px 8px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .sg-more-grid button.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: #fff;
+  }
+
+  /* Loupe HUD & Lens HUD Positioning */
+  #lrc-loupe-hud {
+    top: calc(var(--hh, 46px) + 52px) !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    font-size: 10.5px !important;
+  }
+  #lrc-compare-ov {
+    top: calc(var(--hh, 46px) + 6px) !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: calc(var(--sg-mb-h, 48px) + 8px) !important;
+  }
+  .lrc-cmp-grid.two {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Academy Responsive Adjustments */
+  body[data-m="academy"] {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  #sg-academy-view {
+    margin-top: var(--hh, 48px);
+    padding: 12px 12px calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .sg-ac-banner {
+    padding: 12px;
+    gap: 10px;
+  }
+  .sg-ac-mentor-strip {
+    min-width: 0;
+  }
+  .sg-ac-mentor-strip h2 {
+    font-size: 15.5px;
+  }
+  .sg-ac-prog-box {
+    width: 100%;
+  }
+  .sg-ac-prog-meter {
+    flex: 1 1 150px;
+    min-width: 140px;
+  }
+  .sg-ac-path {
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 2px 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sg-ac-path::before {
+    display: none;
+  }
+  .sg-ac-node-btn {
+    flex: 0 0 78px;
+  }
+  .sg-ac-node-btn:nth-child(even) {
+    margin-top: 0;
+  }
+  .sg-ac-stage-card,
+  .sg-ac-deck-card {
+    padding: 12px;
+  }
+  .sg-ac-stage-bar button {
+    min-height: 44px;
+  }
+
+  /* Dialogs, Modals & File Menu on Mobile/Tablet */
+  dialog,
+  #sg-file-menu,
+  #desktop-dlg,
+  #sg-pub-dlg,
+  #sort-dlg,
+  #comp-pano-dlg,
+  #comp-mexp-dlg,
+  #pro-diag-dlg,
+  #lrc2026-dlg,
+  #gs-dlg {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 88dvh !important;
+    margin: auto;
+  }
+  #sg-file-menu {
+    left: 8px !important;
+    right: 8px !important;
+    top: calc(var(--hh, 48px) + 6px) !important;
+  }
+  .dsk-plat-grid,
+  .ns-grid-2,
+  .sg-wel-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .sg-pw-card,
+  .sg-wel-card,
+  .sg-cert-card,
+  .sg-cert-pw-card {
+    padding: 16px !important;
+    max-height: 92dvh !important;
+  }
+  .sg-pw-title,
+  .sg-wel-title {
+    font-size: 19px !important;
+  }
+  .sg-cert-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sg-cert-controls label {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 540px) {
+  .sg-pub-grid {
+    grid-template-columns: 1fr !important;
+  }
+  #sg-paywall,
+  #sg-welcome-modal,
+  #sg-cert-modal,
+  #sg-cert-paywall-modal {
+    padding: 10px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sg-drawer-backdrop,
+  #p,
+  #left-rail,
+  #th,
+  .lrc-ws-panel,
+  #sg-more-sheet {
+    transition: none !important;
+  }
+}

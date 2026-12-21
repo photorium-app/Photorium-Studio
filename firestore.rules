@@ -1,0 +1,581 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedAccount() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true || (
+          'firebase' in request.auth.token
+          && 'sign_in_provider' in request.auth.token.firebase
+          && request.auth.token.firebase.sign_in_provider in ['google.com', 'facebook.com', 'apple.com']
+        )
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isEmailVerified()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'kiroemad374@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && data.uid is string && data.uid == adminId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    // Validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'authProvider', 'signInCount', 'lastLoginAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'authProvider', 'signInCount', 'lastLoginAt', 'createdAt', 'updatedAt', 'deviceId', 'trialStartedAt', 'trialEndsAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role is string && data.role == 'user'
+        && data.authProvider is string && data.authProvider in ['google', 'facebook', 'apple', 'password']
+        && data.signInCount is number && data.signInCount >= 1 && data.signInCount <= 1000000
+        && data.lastLoginAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('deviceId' in data) || (data.deviceId is string && isValidId(data.deviceId) && data.deviceId.size() >= 8))
+        && (!('trialStartedAt' in data) || data.trialStartedAt is timestamp)
+        && (!('trialEndsAt' in data) || data.trialEndsAt is timestamp);
+    }
+
+    function isValidTrialDevice(data, deviceId) {
+      return data.keys().hasAll(['deviceId', 'claimedByUid', 'claimedAt'])
+        && data.keys().hasOnly(['deviceId', 'claimedByUid', 'claimedAt'])
+        && data.deviceId is string && data.deviceId == deviceId && isValidId(data.deviceId) && data.deviceId.size() >= 8
+        && data.claimedByUid is string && isValidId(data.claimedByUid)
+        && data.claimedAt is timestamp;
+    }
+
+    function isValidBillingState(data, userId) {
+      return data.keys().hasAll(['uid', 'plan', 'activePlanId', 'provider', 'trialStartedAt', 'trialEndsAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'plan', 'activePlanId', 'provider', 'trialStartedAt', 'trialEndsAt', 'lastOrderId', 'whopMembershipId', 'whopStatus', 'whopPlanId', 'whopRenewsAt', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.plan is string && data.plan in ['trial', 'pro', 'expired', 'canceled']
+        && data.activePlanId is string && data.activePlanId in ['trial_7d', 'pro_monthly', 'pro_annual', 'locked']
+        && data.provider is string && data.provider == 'whop'
+        && data.trialStartedAt is timestamp
+        && data.trialEndsAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('lastOrderId' in data) || (data.lastOrderId is string && data.lastOrderId.size() <= 128))
+        && (!('whopMembershipId' in data) || (data.whopMembershipId is string && data.whopMembershipId.size() <= 128))
+        && (!('whopStatus' in data) || (data.whopStatus is string && data.whopStatus in ['active', 'trialing', 'completed', 'canceled', 'expired', 'invalid', 'past_due', 'revoked'] && data.whopStatus.size() <= 64))
+        && (!('whopPlanId' in data) || (data.whopPlanId is string && data.whopPlanId.size() <= 128))
+        && (!('whopRenewsAt' in data) || (data.whopRenewsAt is string && data.whopRenewsAt.size() <= 128));
+    }
+
+    function isValidOrderRecord(data, userId, orderId) {
+      return data.keys().hasAll(['uid', 'orderId', 'planId', 'amountCents', 'currency', 'status', 'provider', 'mode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'orderId', 'planId', 'amountCents', 'currency', 'status', 'provider', 'mode', 'externalId', 'verificationMac', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.orderId is string && data.orderId == orderId && isValidId(data.orderId)
+        && data.planId is string && data.planId in ['pro_monthly', 'pro_annual']
+        && data.amountCents is number && data.amountCents > 0 && data.amountCents <= 1000000
+        && data.currency is string && data.currency == 'USD'
+        && data.status is string && data.status in ['pending', 'paid', 'canceled']
+        && data.provider is string && data.provider == 'whop'
+        && data.mode is string && data.mode in ['live', 'sandbox']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('externalId' in data) || (data.externalId is string && data.externalId.size() <= 128))
+        && (!('verificationMac' in data) || (data.verificationMac is string && data.verificationMac.size() <= 128));
+    }
+
+    function isValidAnalyticsEvent(data, userId) {
+      return data.keys().hasAll(['uid', 'eventName', 'sessionId', 'path', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'eventName', 'sessionId', 'path', 'createdAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.eventName is string && data.eventName.size() >= 1 && data.eventName.size() <= 64
+        && data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 64
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCloudPhoto(data, userId, cloudId) {
+      return data.keys().hasAll(['uid', 'cloudId', 'sha', 'filename', 'ext', 'bytes', 'width', 'height', 'rating', 'flag', 'keywords', 'editJson', 'camera', 'deviceLabel', 'deleted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'cloudId', 'sha', 'filename', 'ext', 'bytes', 'width', 'height', 'rating', 'flag', 'keywords', 'editJson', 'camera', 'deviceLabel', 'deleted', 'parentFolderPath', 'folderCategory', 'thumbUrl', 'fileUrl', 'thumbDataUrl', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.cloudId is string && data.cloudId == cloudId && isValidId(data.cloudId)
+        && data.sha is string && data.sha.size() == 64 && data.sha.matches('^[a-f0-9]{64}$')
+        && data.filename is string && data.filename.size() >= 1 && data.filename.size() <= 180
+        && data.ext is string && data.ext.size() >= 1 && data.ext.size() <= 12
+        && data.bytes is number && data.bytes >= 0 && data.bytes <= 200000000
+        && data.width is number && data.width >= 0 && data.width <= 50000
+        && data.height is number && data.height >= 0 && data.height <= 50000
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.flag is string && data.flag in ['none', 'picked', 'rejected']
+        && data.keywords is string && data.keywords.size() <= 500
+        && data.editJson is string && data.editJson.size() <= 150000
+        && data.camera is string && data.camera.size() <= 120
+        && data.deviceLabel is string && data.deviceLabel.size() <= 80
+        && data.deleted is bool
+        && (!('parentFolderPath' in data) || (data.parentFolderPath is string && data.parentFolderPath.size() <= 160))
+        && (!('folderCategory' in data) || (data.folderCategory is string && data.folderCategory.size() <= 160))
+        && (!('thumbUrl' in data) || (data.thumbUrl is string && data.thumbUrl.size() <= 1024))
+        && (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() <= 1024))
+        && (!('thumbDataUrl' in data) || (data.thumbDataUrl is string && data.thumbDataUrl.size() <= 48000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudFolder(data, userId, folderId) {
+      return data.keys().hasAll(['uid', 'folderId', 'name', 'path', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'folderId', 'name', 'path', 'color', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.folderId is string && data.folderId == folderId && isValidId(data.folderId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.path is string && data.path.size() >= 1 && data.path.size() <= 160
+        && (!('color' in data) || (data.color is string && data.color.size() <= 32))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudPreset(data, userId, presetId) {
+      return data.keys().hasAll(['uid', 'presetId', 'name', 'dataJson', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'presetId', 'name', 'dataJson', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.presetId is string && data.presetId == presetId && isValidId(data.presetId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.dataJson is string && data.dataJson.size() >= 1 && data.dataJson.size() <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudCollection(data, userId, collId) {
+      return data.keys().hasAll(['uid', 'collId', 'name', 'photoCloudIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'collId', 'name', 'photoCloudIds', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.collId is string && data.collId == collId && isValidId(data.collId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.photoCloudIds is list && data.photoCloudIds.size() <= 5000
+        && (data.photoCloudIds.size() == 0 || (data.photoCloudIds[0] is string && data.photoCloudIds[0].size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudShare(data, shareId) {
+      return data.keys().hasAll(['shareId', 'ownerUid', 'title', 'targetType', 'folderName', 'cloudIds', 'accessMode', 'allowDownload', 'likedCloudIds', 'revoked', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shareId', 'ownerUid', 'title', 'targetType', 'folderName', 'cloudIds', 'accessMode', 'allowDownload', 'likedCloudIds', 'revoked', 'createdAt', 'updatedAt'])
+        && data.shareId is string && data.shareId == shareId && isValidId(data.shareId)
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.targetType is string && data.targetType in ['folder', 'files']
+        && data.folderName is string && data.folderName.size() <= 160
+        && data.cloudIds is list && data.cloudIds.size() <= 500
+        && (data.cloudIds.size() == 0 || (data.cloudIds[0] is string && data.cloudIds[0].size() <= 128))
+        && data.accessMode is string && data.accessMode in ['public', 'private']
+        && data.allowDownload is bool
+        && data.likedCloudIds is list && data.likedCloudIds.size() <= 500
+        && (data.likedCloudIds.size() == 0 || (data.likedCloudIds[0] is string && data.likedCloudIds[0].size() <= 128))
+        && data.revoked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVipRequest(data) {
+      return data.keys().hasAll(['uid', 'email', 'requested_tier', 'note', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'requested_tier', 'note', 'status', 'createdAt', 'updatedAt', 'reviewedAt', 'reviewedBy'])
+        && data.uid is string && data.uid.size() <= 128 && (data.uid == '' || data.uid.matches('^[a-zA-Z0-9_\\-]+$'))
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.requested_tier is string && data.requested_tier in ['pro', 'full_academy']
+        && data.note is string && data.note.size() <= 500
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 254));
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Explicit admins registry (bootstrap owner auto-registered + Console-managed admins)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, delete: if false;
+      allow create: if isValidId(adminId)
+        && isOwner(adminId)
+        && isBootstrapAdmin()
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId)
+        && isOwner(adminId)
+        && isBootstrapAdmin()
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    // Per-device 7-day trial lock records (non-PII, prevents multi-account trial abuse on one device)
+    match /trialDevices/{deviceId} {
+      allow get: if isValidId(deviceId) && deviceId.size() >= 8 && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId) && deviceId.size() >= 8
+        && isVerifiedAccount()
+        && isValidTrialDevice(incoming(), deviceId)
+        && incoming().claimedByUid == request.auth.uid
+        && incoming().claimedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // User profile & nested billing / orders / analytics / cloud sync
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isVerifiedAccount()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastLoginAt == request.time
+        && (!('trialStartedAt' in incoming()) || incoming().trialStartedAt == request.time)
+        && (!('trialEndsAt' in incoming()) || incoming().trialEndsAt <= request.time + duration.value(7, 'd') + duration.value(120, 's'));
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().role == existing().role
+        && incoming().updatedAt == request.time
+        && (!('deviceId' in existing()) || ('deviceId' in incoming() && incoming().deviceId == existing().deviceId))
+        && (!('trialStartedAt' in existing()) || ('trialStartedAt' in incoming() && incoming().trialStartedAt == existing().trialStartedAt))
+        && (!('trialEndsAt' in existing()) || ('trialEndsAt' in incoming() && incoming().trialEndsAt == existing().trialEndsAt))
+        && (!('trialEndsAt' in incoming()) || ('trialEndsAt' in existing()) || incoming().trialEndsAt <= request.time + duration.value(7, 'd') + duration.value(120, 's'))
+        && (
+          isAdmin() || (
+            isVerifiedAccount()
+            && isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'authProvider', 'signInCount', 'lastLoginAt', 'updatedAt', 'deviceId', 'trialStartedAt', 'trialEndsAt'])
+          )
+        );
+      allow delete: if false;
+
+      match /billing/{stateId} {
+        allow get: if isValidId(userId) && isValidId(stateId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(stateId) && stateId == 'state'
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount()
+          && isOwner(userId)
+          && isValidBillingState(incoming(), userId)
+          && incoming().plan in ['trial', 'expired']
+          && (
+            (incoming().plan == 'trial' && incoming().activePlanId == 'trial_7d') ||
+            (incoming().plan == 'expired' && incoming().activePlanId == 'locked')
+          )
+          && incoming().trialStartedAt == request.time
+          && incoming().trialEndsAt <= request.time + duration.value(7, 'd') + duration.value(120, 's')
+          && (incoming().plan == 'expired' || incoming().trialEndsAt > request.time)
+          && (!('createdAt' in incoming()) || incoming().createdAt == request.time)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(stateId) && stateId == 'state'
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidBillingState(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount()
+              && isOwner(userId)
+              && incoming().trialStartedAt == existing().trialStartedAt
+              && incoming().trialEndsAt == existing().trialEndsAt
+              && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+              && (
+                (existing().plan == 'trial' && incoming().plan == 'expired' && incoming().activePlanId == 'locked'
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'activePlanId', 'updatedAt'])) ||
+                (incoming().plan == 'pro' && incoming().lastOrderId is string
+                  && exists(/databases/$(database)/documents/users/$(userId)/orders/$(incoming().lastOrderId))
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'provider', 'activePlanId', 'lastOrderId', 'whopMembershipId', 'whopStatus', 'whopPlanId', 'whopRenewsAt', 'updatedAt'])) ||
+                (incoming().plan == 'pro'
+                  && incoming().provider == 'whop'
+                  && incoming().activePlanId in ['pro_monthly', 'pro_annual']
+                  && incoming().whopMembershipId is string
+                  && incoming().whopMembershipId.matches('^mem_[a-zA-Z0-9_\\-]{3,128}$')
+                  && incoming().whopStatus is string
+                  && incoming().whopStatus in ['active', 'trialing', 'completed']
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'provider', 'activePlanId', 'whopMembershipId', 'whopStatus', 'whopPlanId', 'whopRenewsAt', 'updatedAt'])) ||
+                (existing().plan == 'pro' && incoming().plan in ['canceled', 'expired'] && incoming().activePlanId == 'locked'
+                  && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'activePlanId', 'whopStatus', 'updatedAt']))
+              )
+            )
+          );
+        allow delete: if false;
+      }
+
+      match /orders/{orderId} {
+        allow get: if isValidId(userId) && isValidId(orderId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(orderId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidOrderRecord(incoming(), userId, orderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (incoming().status == 'pending' || (incoming().status == 'paid' && 'verificationMac' in incoming() && incoming().verificationMac.size() >= 16));
+        allow update: if isValidId(userId) && isValidId(orderId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidOrderRecord(incoming(), userId, orderId)
+          && incoming().uid == existing().uid
+          && incoming().orderId == existing().orderId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount() && isOwner(userId)
+              && existing().status == 'pending'
+              && incoming().status == 'paid'
+              && 'verificationMac' in incoming()
+              && incoming().verificationMac.size() >= 16
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verificationMac', 'externalId', 'updatedAt'])
+            )
+          );
+        allow delete: if false;
+      }
+
+      match /analyticsEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidAnalyticsEvent(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      match /cloudPhotos/{cloudId} {
+        allow get: if isValidId(userId) && isValidId(cloudId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(cloudId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidCloudPhoto(incoming(), userId, cloudId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(cloudId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCloudPhoto(incoming(), userId, cloudId)
+          && incoming().uid == existing().uid
+          && incoming().cloudId == existing().cloudId
+          && incoming().sha == existing().sha
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount() && isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'filename', 'ext', 'bytes', 'width', 'height', 'rating', 'flag', 'keywords', 'editJson', 'camera', 'deviceLabel', 'deleted', 'parentFolderPath', 'folderCategory', 'thumbUrl', 'fileUrl', 'thumbDataUrl', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(cloudId) && ((isVerifiedAccount() && isOwner(userId)) || isAdmin());
+      }
+
+      match /cloudFolders/{folderId} {
+        allow get: if isValidId(userId) && isValidId(folderId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(folderId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidCloudFolder(incoming(), userId, folderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(folderId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCloudFolder(incoming(), userId, folderId)
+          && incoming().uid == existing().uid
+          && incoming().folderId == existing().folderId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount() && isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'path', 'color', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(folderId) && ((isVerifiedAccount() && isOwner(userId)) || isAdmin());
+      }
+
+      match /cloudPresets/{presetId} {
+        allow get: if isValidId(userId) && isValidId(presetId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(presetId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidCloudPreset(incoming(), userId, presetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(presetId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCloudPreset(incoming(), userId, presetId)
+          && incoming().uid == existing().uid
+          && incoming().presetId == existing().presetId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount() && isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'dataJson', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(presetId) && ((isVerifiedAccount() && isOwner(userId)) || isAdmin());
+      }
+
+      match /cloudCollections/{collId} {
+        allow get: if isValidId(userId) && isValidId(collId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isBootstrapAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(userId) && isValidId(collId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isVerifiedAccount() && isOwner(userId)
+          && isValidCloudCollection(incoming(), userId, collId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(collId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCloudCollection(incoming(), userId, collId)
+          && incoming().uid == existing().uid
+          && incoming().collId == existing().collId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              isVerifiedAccount() && isOwner(userId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoCloudIds', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(collId) && ((isVerifiedAccount() && isOwner(userId)) || isAdmin());
+      }
+    }
+
+    // Read-only client delivery share tokens for cloud folders and files
+    match /cloudShares/{shareId} {
+      allow get: if isValidId(shareId) && (
+        (resource != null && existing().accessMode == 'public' && existing().revoked == false)
+        || (isSignedIn() && resource != null && existing().ownerUid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        isBootstrapAdmin()
+        || resource.data.ownerUid == request.auth.uid
+      );
+      allow create: if isValidId(shareId)
+        && isVerifiedAccount()
+        && isOwner(incoming().ownerUid)
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && isValidCloudShare(incoming(), shareId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(shareId)
+        && isValidCloudShare(incoming(), shareId)
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().shareId == existing().shareId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isVerifiedAccount()
+            && isOwner(existing().ownerUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'targetType', 'folderName', 'cloudIds', 'accessMode', 'allowDownload', 'likedCloudIds', 'revoked', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(shareId) && ((isVerifiedAccount() && isOwner(existing().ownerUid)) || isAdmin());
+    }
+
+    // Lifetime VIP Access Requests — reviewed & approved in Firebase
+    match /vip_requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        requestId == request.auth.uid
+        || isAdmin()
+        || (resource != null && existing().uid == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || resource.data.uid == request.auth.uid
+        || (isEmailVerified() && 'email' in request.auth.token && request.auth.token.email is string && resource.data.email == request.auth.token.email.lower())
+      );
+      allow create: if isValidId(requestId)
+        && isValidVipRequest(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isSignedIn()
+            && requestId == request.auth.uid
+            && incoming().uid == request.auth.uid
+            && incoming().status == 'pending'
+            && !('reviewedAt' in incoming())
+            && !('reviewedBy' in incoming())
+          )
+        );
+      allow update: if isValidId(requestId)
+        && isValidVipRequest(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isSignedIn()
+            && existing().uid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status == 'pending'
+            && !('reviewedAt' in incoming())
+            && !('reviewedBy' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['requested_tier', 'note', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

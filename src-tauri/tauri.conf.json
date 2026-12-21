@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Photorium",
+  "version": "1.86.6",
+  "identifier": "app.photorium.studio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:3000",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Photorium Studio",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false,
+        "backgroundColor": "#060b18"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://*.googleusercontent.com https://*.firebasestorage.app https://firebasestorage.googleapis.com https://maps.gstatic.com https://maps.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://photorium-verify.kiroemad374.workers.dev https://whop.com https://*.whop.com https://*.googleapis.com https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; media-src 'self' blob: data:; frame-src https://*.firebaseapp.com https://whop.com https://*.whop.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+      "assetProtocol": {
+        "enable": false,
+        "scope": []
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "Photography",
+    "shortDescription": "Non-destructive GPU RAW & photo studio with AI batch grading, smart file sorting & time-lapse tools.",
+    "longDescription": "Photorium is a local-first, GPU-accelerated RAW and JPEG darkroom combining Lightroom-grade tonal controls, optical lens filters, object eraser, AI Style Studio, and Subject-Locked Time-Lapse export.",
+    "copyright": "© 2026 Photorium Studio (photorium.app.help@gmail.com). All rights reserved.",
+    "targets": [
+      "msi",
+      "nsis",
+      "app",
+      "dmg",
+      "deb",
+      "appimage"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png",
+      "../public/icon-192.png",
+      "../public/icon-512.png"
+    ],
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "wix": {
+        "language": "en-US"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "entitlements": "entitlements.plist",
+      "hardenedRuntime": true
+    }
+  },
+  "plugins": {
+    "updater": {
+      "active": true,
+      "endpoints": [
+        "https://photorium.app/api/app/updates.json"
+      ],
+      "dialog": true
+    }
+  }
+}

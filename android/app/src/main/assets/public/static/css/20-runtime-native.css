@@ -1,0 +1,131 @@
+/* ===== Photorium Cross-Platform Native Runtime Bridge (Tauri + Capacitor), Resource Guard & UI Polish ===== */
+
+#sg-download-gate-dlg {
+  max-width: 540px;
+  width: 92vw;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(10, 18, 38, 0.98), rgba(6, 11, 24, 0.98));
+  color: var(--text, #f1f5f9);
+  padding: 20px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+}
+
+#sg-download-gate-dlg::backdrop {
+  background: rgba(2, 6, 18, 0.76);
+  backdrop-filter: blur(6px);
+}
+
+.sg-dg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sg-dg-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.sg-dg-list {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(15, 30, 64, 0.45);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.sg-dg-list li {
+  margin: 4px 0;
+}
+
+.sg-dg-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.sg-dg-primary {
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #ffffff;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.sg-dg-primary:hover {
+  filter: brightness(1.08);
+}
+
+.sg-rt-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.14);
+  color: #bae6fd;
+}
+
+.sg-rt-badge.is-web {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fde68a;
+}
+
+.sg-stack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sg-stack-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border, rgba(56, 189, 248, 0.22));
+  background: rgba(15, 23, 42, 0.56);
+  font-size: 12px;
+}
+
+/* UI Cleanliness & Header Decluttering */
+#top {
+  gap: 5px;
+  min-height: 44px;
+}
+
+#top .brand {
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+/* Ensure custom themes & backdrops always preserve panel legibility */
+aside#p,
+aside#lp,
+#cmd {
+  backdrop-filter: blur(12px);
+}
+
+@media (max-width: 1024px) {
+  #sg-download-gate-dlg {
+    padding: 16px;
+  }
+}

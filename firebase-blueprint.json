@@ -1,0 +1,646 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile synchronized from Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "facebook", "apple", "password"]
+        },
+        "signInCount": {
+          "type": "number"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "trialStartedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trialEndsAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "authProvider", "signInCount", "lastLoginAt", "createdAt", "updatedAt"]
+    },
+    "TrialDevice": {
+      "title": "TrialDevice",
+      "description": "Device-level 7-day trial lock record preventing free trial resets or account-switching bypasses on the same device.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deviceId", "claimedByUid", "claimedAt"]
+    },
+    "BillingState": {
+      "title": "BillingState",
+      "description": "User trial and paid subscription entitlement record stored under users/{userId}/billing/state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["trial", "pro", "expired", "canceled"]
+        },
+        "activePlanId": {
+          "type": "string",
+          "enum": ["trial_7d", "pro_monthly", "pro_annual", "locked"]
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["whop"]
+        },
+        "trialStartedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trialEndsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastOrderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "whopMembershipId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "whopStatus": {
+          "type": "string",
+          "enum": ["active", "trialing", "completed", "canceled", "expired", "invalid", "past_due", "revoked"]
+        },
+        "whopPlanId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "whopRenewsAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "plan", "activePlanId", "provider", "trialStartedAt", "trialEndsAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Subscription checkout and verification record stored under users/{userId}/orders/{orderId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["pro_monthly", "pro_annual"]
+        },
+        "amountCents": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "paid", "canceled"]
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["whop"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live", "sandbox"]
+        },
+        "externalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "verificationMac": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "orderId", "planId", "amountCents", "currency", "status", "provider", "mode", "createdAt", "updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Client usage milestone event logged under users/{userId}/analyticsEvents/{eventId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "eventName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "eventName", "sessionId", "path", "createdAt"]
+    },
+    "VipRequest": {
+      "title": "VipRequest",
+      "description": "Complimentary lifetime VIP access request stored in Firestore vip_requests/{requestId}. Pending on creation; approved or rejected exclusively by Firebase admin/owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]*$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "requested_tier": {
+          "type": "string",
+          "enum": ["pro", "full_academy"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 254
+        }
+      },
+      "required": ["uid", "email", "requested_tier", "note", "status", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit owner/admin registry for Firebase RBAC checks.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "CloudPhoto": {
+      "title": "CloudPhoto",
+      "description": "Cross-device synced cloud photo metadata and non-destructive WebGL2 edit state under users/{userId}/cloudPhotos/{cloudId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "cloudId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "sha": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "ext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "bytes": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "flag": {
+          "type": "string",
+          "enum": ["none", "picked", "rejected"]
+        },
+        "keywords": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "editJson": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "camera": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "parentFolderPath": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "folderCategory": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "thumbUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "fileUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "thumbDataUrl": {
+          "type": "string",
+          "maxLength": 48000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "cloudId", "sha", "filename", "ext", "bytes", "width", "height", "rating", "flag", "keywords", "editJson", "camera", "deviceLabel", "deleted", "createdAt", "updatedAt"]
+    },
+    "CloudPreset": {
+      "title": "CloudPreset",
+      "description": "Cross-device synced user Develop preset stored under users/{userId}/cloudPresets/{presetId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "presetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dataJson": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "presetId", "name", "dataJson", "createdAt", "updatedAt"]
+    },
+    "CloudCollection": {
+      "title": "CloudCollection",
+      "description": "Cross-device synced photo collection stored under users/{userId}/cloudCollections/{collId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "collId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoCloudIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "collId", "name", "photoCloudIds", "createdAt", "updatedAt"]
+    },
+    "CloudFolder": {
+      "title": "CloudFolder",
+      "description": "User custom cloud folder stored under users/{userId}/cloudFolders/{folderId}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "color": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "folderId", "name", "path", "createdAt", "updatedAt"]
+    },
+    "CloudShare": {
+      "title": "CloudShare",
+      "description": "Read-only client delivery share link metadata and access token stored under /cloudShares/{shareId}.",
+      "type": "object",
+      "properties": {
+        "shareId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["folder", "files"]
+        },
+        "folderName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "cloudIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "accessMode": {
+          "type": "string",
+          "enum": ["public", "private"]
+        },
+        "allowDownload": {
+          "type": "boolean"
+        },
+        "likedCloudIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["shareId", "ownerUid", "title", "targetType", "folderName", "cloudIds", "accessMode", "allowDownload", "likedCloudIds", "revoked", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Signed-in Firebase user profile documents."
+    },
+    "/users/{userId}/billing/{stateId}": {
+      "schema": { "$ref": "#/entities/BillingState" },
+      "description": "User subscription and trial billing state."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "User subscription checkout orders."
+    },
+    "/users/{userId}/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Per-user analytics milestone events."
+    },
+    "/users/{userId}/cloudPhotos/{cloudId}": {
+      "schema": { "$ref": "#/entities/CloudPhoto" },
+      "description": "Per-account cross-device synced cloud photos and non-destructive edit states."
+    },
+    "/users/{userId}/cloudFolders/{folderId}": {
+      "schema": { "$ref": "#/entities/CloudFolder" },
+      "description": "Per-account user-created cloud folders for photo organization."
+    },
+    "/users/{userId}/cloudPresets/{presetId}": {
+      "schema": { "$ref": "#/entities/CloudPreset" },
+      "description": "Per-account cross-device synced Develop presets."
+    },
+    "/users/{userId}/cloudCollections/{collId}": {
+      "schema": { "$ref": "#/entities/CloudCollection" },
+      "description": "Per-account cross-device synced collections."
+    },
+    "/cloudShares/{shareId}": {
+      "schema": { "$ref": "#/entities/CloudShare" },
+      "description": "Read-only client delivery share tokens for folders and files."
+    },
+    "/vip_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/VipRequest" },
+      "description": "Lifetime free VIP access requests reviewed and approved directly in Firebase."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Explicit admin UID allowlist documents."
+    },
+    "/trialDevices/{deviceId}": {
+      "schema": { "$ref": "#/entities/TrialDevice" },
+      "description": "Per-device one-time 7-day trial lock records."
+    }
+  }
+}

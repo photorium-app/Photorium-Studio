@@ -1,0 +1,500 @@
+/* Photorium Quantum Studio (3D Relight Orb, Portrait Micro-Retouch, Solar Atmosphere, Edit DNA, Social Safe-Zones, Sync Burst 100% Loupe) */
+
+#qst-sec {
+  margin-top: 8px;
+}
+
+.qst-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 4px 0 8px;
+  line-height: 1.4;
+}
+
+.qst-orb-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+#qst-orb {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  flex: none;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 35%, rgba(255, 224, 160, 0.28), rgba(24, 30, 44, 0.92) 68%, #0b0e14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
+}
+
+#qst-orb::before,
+#qst-orb::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#qst-orb::before {
+  left: 50%;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+}
+
+#qst-orb::after {
+  top: 50%;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+}
+
+#qst-orb-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffd37a;
+  border: 2px solid #fff;
+  box-shadow: 0 0 10px rgba(255, 211, 122, 0.85);
+  transform: translate(-50%, -50%);
+  left: 68%;
+  top: 32%;
+  pointer-events: none;
+}
+
+.qst-orb-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qst-readout {
+  font-family: var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.qst-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.qst-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.qst-btn {
+  font-size: 11.5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--control);
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.qst-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.qst-btn.on {
+  border-color: #3dd6ff;
+  background: rgba(61, 214, 255, 0.14);
+  color: #fff;
+}
+
+.qst-dna-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 19, 28, 0.82);
+  font-size: 11.5px;
+}
+
+.qst-dna-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0;
+}
+
+.qst-dna-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  padding: 4px 5px;
+  text-align: center;
+  font-family: var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+}
+
+.qst-dna-stat span {
+  display: block;
+  font-family: var(--font, sans-serif);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+/* Social Safe-Zone Overlay on #v (never modifies #c colors or exports) */
+#qst-safe-ov {
+  position: absolute;
+  pointer-events: none;
+  z-index: 26;
+}
+
+/* Synchronized Burst 100% Loupe Modal */
+#qst-burst-dlg {
+  width: min(1160px, 95vw);
+  max-width: 95vw;
+  background: #10131a;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+#qst-burst-dlg::backdrop {
+  background: rgba(4, 7, 13, 0.78);
+}
+
+.qst-burst-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.qst-burst-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.qst-loupe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #161a24;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.qst-loupe-card.picked {
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.qst-loupe-card.rejected {
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.qst-loupe-view {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #0a0c10;
+  cursor: grab;
+  touch-action: none;
+}
+
+.qst-loupe-view:active {
+  cursor: grabbing;
+}
+
+.qst-loupe-view canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.qst-loupe-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+/* Quantum Studio II: Zone X-Ray Legend, Harmonics Swatches, Skin Radar, Macro Recorder, Print Wall & Storyboard */
+.qst-zone-bar {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.qst-zone-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: var(--text-muted);
+  margin: 2px 0 6px;
+  font-family: var(--mono, monospace);
+}
+
+.qst-swatches {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+  align-items: center;
+}
+
+.qst-swatch {
+  flex: 1;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  position: relative;
+}
+
+.qst-swatch-lbl {
+  font-size: 9px;
+  font-family: var(--mono, monospace);
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 2px;
+}
+
+.qst-rec-btn.recording {
+  border-color: #fb7185;
+  background: rgba(251, 113, 133, 0.2);
+  color: #fecdd3;
+}
+
+#qst-print-dlg,
+#qst-story-dlg {
+  width: min(1140px, 95vw);
+  max-width: 95vw;
+  background: #10131a;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+#qst-print-dlg::backdrop,
+#qst-story-dlg::backdrop {
+  background: rgba(4, 7, 13, 0.8);
+}
+
+.qst-print-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 0.9fr);
+  gap: 14px;
+  margin-top: 10px;
+}
+
+@media (max-width: 820px) {
+  .qst-print-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.qst-wall-stage {
+  background: #1b1f27;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  min-height: 360px;
+}
+
+#qst-wall-canvas {
+  max-width: 100%;
+  max-height: 62vh;
+  border-radius: 6px;
+}
+
+.qst-story-wrap {
+  margin-top: 10px;
+  max-height: 64vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.qst-story-ch {
+  background: #151924;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.qst-story-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.qst-story-card {
+  background: #0d1017;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qst-story-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.qst-email-box {
+  width: 100%;
+  min-height: 92px;
+  background: #0b0e14;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 11.5px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* Quantum Studio III & Full LrC Parity */
+#qst3-rgb-readout {
+  font-family: var(--mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--accent, #3dd6ff);
+  background: rgba(10, 14, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin: 4px 0 6px;
+  text-align: center;
+}
+
+.lrc3-solo-bar,
+.lrc3-painter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.lrc3-solo-bar > button {
+  flex: 1;
+}
+
+#lrc3-painter-box {
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+body.lrc3-painting #th .cell img {
+  cursor: crosshair;
+}
+
+#qst3-cmp-dlg {
+  width: min(1160px, 95vw);
+  max-width: 95vw;
+  background: #10131a;
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+#qst3-cmp-dlg::backdrop {
+  background: rgba(4, 7, 13, 0.82);
+}
+
+.lrc3-cmp-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0 6px;
+}
+
+.lrc3-cmp-wrap {
+  max-height: 62vh;
+  overflow: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: #0b0e15;
+}
+
+.lrc3-cmp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.lrc3-cmp-tbl th,
+.lrc3-cmp-tbl td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  vertical-align: top;
+}
+
+.lrc3-cmp-tbl thead th {
+  position: sticky;
+  top: 0;
+  background: #151a26;
+  z-index: 2;
+  font-weight: 600;
+}
+
+.lrc3-verd {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.lrc3-verd.win {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.lrc3-verd.par {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+

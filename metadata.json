@@ -1,0 +1,8 @@
+{
+  "name": "ShutterGlass Studio",
+  "description": "Pro non-destructive WebGL2 \u0026 WebGPU RAW photo studio with Lightroom Classic-style menus, AI File Sorter, HDR/Panorama \u0026 Multiple Exposure compositing, real-photo hover guides, Gemini Studio, and roaming LumiBot companion with voice narration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

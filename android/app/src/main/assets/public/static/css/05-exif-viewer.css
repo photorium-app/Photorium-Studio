@@ -1,0 +1,560 @@
+/* exif-metadata-viewer component styles — theme-aware for Neon Studio and Classic Dark */
+
+exif-metadata-viewer {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--control);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+  #p .libonly {
+    min-width: 0;
+    max-width: 100%;
+  }
+  exif-metadata-viewer {
+    max-width: calc(100vw - 28px);
+  }
+}
+
+body[data-theme="neon"] exif-metadata-viewer {
+  background: rgba(6, 14, 34, 0.72);
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+body[data-theme="classic"] exif-metadata-viewer {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Hide legacy plain-text capture line when exif-metadata-viewer is active */
+#info {
+  display: none !important;
+}
+
+.exif-hdr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
+}
+
+.exif-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.exif-file {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.exif-empty {
+  margin: 9px 0 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.exif-triad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  margin: 0;
+}
+
+.exif-stat {
+  padding: 8px 6px 8px 0;
+  min-width: 0;
+}
+
+.exif-stat + .exif-stat {
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.exif-stat-k {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.exif-stat-v {
+  display: block;
+  margin: 0;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-theme="neon"] .exif-stat-v:not(.is-missing) {
+  color: #e0f7ff;
+}
+
+.exif-stat-v.is-missing,
+.exif-row-v.is-missing {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.exif-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 0;
+  padding: 0;
+}
+
+.exif-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.exif-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 1px;
+}
+
+.exif-row-k {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.exif-row-v {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exif-row-v.is-mono {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+.exif-note {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.exif-calib-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.exif-calib-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.exif-calib-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.exif-calib-src {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  color: var(--accent);
+}
+
+.exif-calib-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+
+.exif-calib-rows .exif-row {
+  grid-template-columns: 88px minmax(0, 1fr);
+  padding: 4px 0;
+}
+
+.exif-profile-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.exif-profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  background: var(--accent-soft, rgba(103, 199, 255, 0.14));
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: var(--text);
+}
+
+body[data-theme="neon"] .exif-profile-badge {
+  background: rgba(0, 229, 255, 0.11);
+  border-color: rgba(0, 229, 255, 0.38);
+  color: #a5f3fc;
+}
+
+body[data-theme="classic"] .exif-profile-badge {
+  background: rgba(103, 199, 255, 0.12);
+  border-color: rgba(103, 199, 255, 0.34);
+  color: #e0f2fe;
+}
+
+.exif-profile-badge svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.exif-profile-badge span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exif-profile-sub {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Custom Lens Correction Profile (.lcp) upload & app-state association */
+.exif-lcp-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exif-lcp-hdr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exif-lcp-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.exif-lcp-target {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.exif-lcp-assigned {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+}
+
+.exif-lcp-assigned-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.exif-lcp-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6ee7b7;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body[data-theme="classic"] .exif-lcp-name {
+  color: #34d399;
+}
+
+.exif-lcp-remove {
+  font-size: 10px !important;
+  padding: 2px 7px !important;
+  border-radius: 5px !important;
+  flex-shrink: 0;
+}
+
+.exif-lcp-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.exif-lcp-upload-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.exif-lcp-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.exif-lcp-input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.exif-lcp-input::file-selector-button {
+  font: 600 11px/1.2 inherit;
+  padding: 4px 8px;
+  margin-right: 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  cursor: pointer;
+}
+
+body[data-theme="neon"] .exif-lcp-input::file-selector-button {
+  border-color: rgba(0, 229, 255, 0.36);
+  background: rgba(0, 229, 255, 0.12);
+  color: #cffafe;
+}
+
+.exif-lcp-status {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--accent, #00e5ff);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.exif-lcp-status.is-error {
+  color: #fca5a5;
+}
+
+/* LCP Profile Management: Lens Identifier input, Drag & Drop zone, Registered list */
+.exif-lcp-count {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.exif-lcp-id-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.exif-lcp-id-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.exif-lcp-id-input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 11.5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-input, var(--border));
+  background: var(--control, rgba(0, 0, 0, 0.25));
+  color: var(--text);
+}
+
+.exif-lcp-id-input:focus {
+  outline: none;
+  border-color: var(--accent, #00e5ff);
+}
+
+.exif-lcp-dropzone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1.5px dashed var(--border-input, var(--border));
+  background: rgba(0, 0, 0, 0.20);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.exif-lcp-dropzone.is-dragover {
+  border-color: var(--accent, #00e5ff);
+  background: var(--accent-soft, rgba(0, 229, 255, 0.14));
+  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.22);
+}
+
+.exif-lcp-drop-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.exif-lcp-drop-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.exif-lcp-drop-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.exif-lcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.exif-lcp-empty {
+  margin: 2px 0 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.exif-lcp-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border);
+}
+
+.exif-lcp-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.exif-lcp-item-id {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exif-lcp-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.exif-lcp-active-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #6ee7b7;
+}
+
+.exif-lcp-item-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+

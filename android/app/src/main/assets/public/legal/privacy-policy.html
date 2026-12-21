@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — Photorium</title>
+  <style>
+    :root { color-scheme: dark; --bg: #060b18; --card: #0b1630; --border: rgba(56,189,248,.24); --text: #f1f5f9; --muted: #94a3b8; --accent: #00e5ff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at 15% 10%, #0c1b3a 0%, #060b18 60%); color: var(--text); line-height: 1.65; }
+    main { max-width: 820px; margin: 40px auto; padding: 32px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 50px rgba(2,6,20,.65); }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -.01em; }
+    h2 { margin: 26px 0 8px; font-size: 18px; color: var(--accent); }
+    p, li { color: #dbe5f3; font-size: 14.5px; }
+    .meta { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .nav { display: flex; gap: 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy</h1>
+    <div class="meta">Photorium · Release v1.0.0 · Effective Date: November 16, 2026</div>
+
+    <p>Photorium is engineered with a local-first architecture. Your original photos, non-destructive edit history, presets, and catalog metadata reside in your configured application library (SQLite database and local storage) unless you explicitly opt in to optional cloud features.</p>
+
+    <h2>1. Information Stored Locally</h2>
+    <ul>
+      <li><strong>Photo Catalog &amp; Edits:</strong> Imported image files, generated thumbnails, EXIF/IPTC metadata, GPS coordinates you assign, collections, presets, and brand kits are stored locally in <code>library/</code>.</li>
+      <li><strong>Account &amp; Licensing Records:</strong> If you register an account, we store your email address, display name, salted scrypt password hash, session token hashes, and billing/entitlement status in SQLite. Plaintext passwords are never stored.</li>
+      <li><strong>Browser Preferences:</strong> UI preferences (theme, export presets, analytics opt-out state, and optional locally entered API keys) are stored in your browser <code>localStorage</code>.</li>
+    </ul>
+
+    <h2>2. Local-First Processing &amp; Cloud LLM Opt-In (Gemini / OpenAI)</h2>
+    <ul>
+      <li><strong>Local Keyword Engine &amp; Local LLMs:</strong> Default AI editing commands and local LLM connections (Ollama / LM Studio) run locally without transmitting originals to external servers.</li>
+      <li><strong>Cloud AI Opt-In:</strong> If you explicitly enable Cloud AI Chat or Gemini Studio (Chat, Image, Video), only your prompt, current slider values, and a compressed preview (or uploaded reference) are sent directly to your selected provider (Google Gemini or OpenAI) using the configured API key.</li>
+    </ul>
+
+    <h2>3. First-Party Product Analytics</h2>
+    <p>Photorium records lightweight, first-party usage events (such as application boot, workspace navigation, import/export counts, and checkout completion) to monitor stability and performance. Analytics payloads exclude photo contents, EXIF personal data, and raw prompts. You may disable analytics at any time from the <strong>Account / Release</strong> dialog.</p>
+
+    <h2>4. Payment Processing (Whop)</h2>
+    <p>All subscription transactions and renewals are processed securely through <strong>Whop</strong> (<a href="https://whop.com/photorium-2/photorium-subscription/" target="_blank" rel="noopener noreferrer">whop.com/photorium-2/photorium-subscription</a>). Payment credentials (credit card numbers, Apple Pay, Google Pay) are collected securely by Whop under strict PCI-DSS compliance and are never transmitted to or stored on Photorium servers. We verify and retain only your Whop Membership ID (<code>mem_...</code>), plan tier, renewal timestamp, and entitlement status. For details on how Whop processes buyer data, please visit Whop&apos;s Privacy Policy at <a href="https://whop.com/privacy" target="_blank" rel="noopener noreferrer">https://whop.com/privacy</a>.</p>
+
+    <h2>5. Data Retention &amp; Contact</h2>
+    <p>You can delete photos, clear collections, sign out, or remove your local <code>library/</code> directory at any time. For privacy inquiries or deletion requests, contact <a href="mailto:photorium.app.help@gmail.com">photorium.app.help@gmail.com</a>.</p>
+    <p class="meta" style="margin-top:14px">&copy; 2026 Photorium (photorium.app.help@gmail.com). All rights reserved.</p>
+
+    <div class="nav">
+      <a href="/">&larr; Return to Photorium</a>
+      <a href="/pricing">Pricing &amp; Plans</a>
+      <a href="/refund">Refund Policy</a>
+      <a href="/terms">Terms of Service</a>
+    </div>
+  </main>
+</body>
+</html>

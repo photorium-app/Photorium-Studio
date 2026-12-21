@@ -1,0 +1,3130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>(function(){try{var g=typeof globalThis!=='undefined'?globalThis:window;if(!g.CSS)g.CSS={};if(typeof g.CSS.escape!=='function'){g.CSS.escape=function(v){if(arguments.length===0)throw new TypeError('1 argument required');var s=String(v),l=s.length,i=-1,c,r='',f=s.charCodeAt(0);if(l===1&&f===0x002D)return'\\'+s;while(++i<l){c=s.charCodeAt(i);if(c===0x0000){r+='\uFFFD';continue}if((c>=0x0001&&c<=0x001F)||c===0x007F||(i===0&&c>=0x0030&&c<=0x0039)||(i===1&&c>=0x0030&&c<=0x0039&&f===0x002D)){r+='\\'+c.toString(16)+' ';continue}if(c>=0x0080||c===0x002D||c===0x005F||(c>=0x0030&&c<=0x0039)||(c>=0x0041&&c<=0x005A)||(c>=0x0061&&c<=0x007A)){r+=s.charAt(i);continue}r+='\\'+s.charAt(i)}return r}}if(typeof g.CSS.supports!=='function'){g.CSS.supports=function(){return true}}}catch(_){}})();</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Photorium — Precision RAW Darkroom, Subject AI &amp; Batch Color Studio</title>
+  <meta name="description" content="14-bit RAW development, subject-aware AI masking, 1–4 editor style variations, per-image batch grading, and offline-ready speed across Windows, macOS, Linux, Android, and Web." />
+  <meta property="og:title" content="Photorium — Precision RAW Darkroom &amp; Subject AI" />
+  <meta property="og:description" content="See what makes Photorium better with live photo proof: built-in offline subject AI, per-image batch grading, 14-bit local-first RAW, and instant Guest Web Studio." />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070c;
+      --bg-elevated: #090d16;
+      --surface: #0e131e;
+      --surface-2: #141b29;
+      --surface-3: #1b2436;
+      --hairline: rgba(255, 255, 255, 0.09);
+      --hairline-strong: rgba(255, 255, 255, 0.18);
+      --ink: #f6f7fb;
+      --ink-muted: #a4b0c2;
+      --ink-dim: #707d92;
+      --accent: #3dd6ff;
+      --violet: #8b5cf6;
+      --accent-soft: rgba(61, 214, 255, 0.13);
+      --accent-ink: #03131b;
+      --gold: #f5b942;
+      --mint: #34d399;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    img { display: block; max-width: 100%; }
+    code { font-family: var(--font-mono); font-size: 0.9em; color: var(--ink); }
+
+    .wrap {
+      width: min(1240px, calc(100% - 44px));
+      margin-inline: auto;
+    }
+
+    /* Scroll Progress Indicator */
+    .scroll-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .scroll-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      background: linear-gradient(90deg, var(--accent), var(--violet));
+      will-change: transform;
+    }
+
+    /* Sticky Header — 3 clean zones, authentic Photorium app logo */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 74px;
+      background: rgba(5, 7, 12, 0.76);
+      backdrop-filter: blur(22px) saturate(1.35);
+      -webkit-backdrop-filter: blur(22px) saturate(1.35);
+      border-bottom: 1px solid var(--hairline);
+      transition: background-color 0.35s var(--ease-out-expo), border-color 0.35s var(--ease-out-expo);
+    }
+
+    .topbar.is-scrolled {
+      background: rgba(5, 7, 12, 0.93);
+      border-bottom-color: var(--hairline-strong);
+    }
+
+    .topbar-inner {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(61, 214, 255, 0.25);
+      transition: transform 0.5s var(--ease-out-expo), box-shadow 0.4s ease;
+    }
+
+    .brand:hover .brand-logo {
+      transform: scale(1.06) rotate(-6deg);
+      box-shadow: 0 6px 22px rgba(139, 92, 246, 0.36);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .nav a {
+      position: relative;
+      padding: 6px 0;
+      white-space: nowrap;
+      transition: color 0.25s var(--ease-out-expo);
+    }
+
+    .nav a::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1.5px;
+      background: linear-gradient(90deg, var(--accent), var(--violet));
+      transform: scaleX(0);
+      transform-origin: center;
+      transition: transform 0.32s var(--ease-out-expo);
+    }
+
+    .nav a:hover { color: var(--ink); }
+    .nav a:hover::after { transform: scaleX(1); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 18px;
+      border-radius: 9px;
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: transform 0.32s var(--ease-out-expo), background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.32s var(--ease-out-expo);
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-ghost {
+      border: 1px solid var(--hairline-strong);
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .btn-ghost:hover {
+      border-color: rgba(61, 214, 255, 0.45);
+      background: rgba(61, 214, 255, 0.07);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4ae0ff 0%, #24c3e8 60%, #4b9cf9 100%);
+      color: var(--accent-ink);
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(61, 214, 255, 0.22);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #74e8ff 0%, #3dd6ff 60%, #63adfc 100%);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 34px rgba(61, 214, 255, 0.35);
+    }
+
+    .btn-lg {
+      min-height: 48px;
+      padding: 0 24px;
+      font-size: 14.5px;
+      border-radius: 10px;
+    }
+
+    /* Typography helpers */
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+
+    .section {
+      position: relative;
+      padding: 104px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .section--tint {
+      background: radial-gradient(80% 70% at 50% 0%, rgba(19, 28, 48, 0.55), rgba(5, 7, 12, 0.4) 75%);
+    }
+
+    .section-head {
+      max-width: 780px;
+      margin-bottom: 52px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(29px, 3.8vw, 46px);
+      font-weight: 800;
+      letter-spacing: -0.032em;
+      line-height: 1.09;
+      text-wrap: balance;
+    }
+
+    .section-head p {
+      margin-top: 15px;
+      font-size: 16.5px;
+      color: var(--ink-muted);
+      line-height: 1.66;
+    }
+
+    /* Spotlight Hover Surface */
+    .spotlight {
+      position: relative;
+      --mx: 50%;
+      --my: 50%;
+    }
+
+    .spotlight::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(540px circle at var(--mx) var(--my), rgba(61, 214, 255, 0.095), transparent 52%);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+
+    .spotlight:hover::before { opacity: 1; }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      padding: 72px 0 96px;
+      border-bottom: 1px solid var(--hairline);
+      background:
+        radial-gradient(60% 62% at 76% 14%, rgba(61, 214, 255, 0.13), transparent 62%),
+        radial-gradient(45% 48% at 88% 72%, rgba(139, 92, 246, 0.09), transparent 60%),
+        radial-gradient(40% 40% at 12% 82%, rgba(245, 185, 66, 0.045), transparent 60%);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+      gap: 54px;
+      align-items: center;
+    }
+
+    .hero-copy-col > * {
+      opacity: 0;
+      transform: translateY(18px);
+      animation: heroRise 0.85s var(--ease-out-expo) forwards;
+    }
+
+    .hero-copy-col > *:nth-child(1) { animation-delay: 0.05s; }
+    .hero-copy-col > *:nth-child(2) { animation-delay: 0.13s; }
+    .hero-copy-col > *:nth-child(3) { animation-delay: 0.21s; }
+    .hero-copy-col > *:nth-child(4) { animation-delay: 0.29s; }
+    .hero-copy-col > *:nth-child(5) { animation-delay: 0.37s; }
+
+    @keyframes heroRise {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    h1 {
+      font-size: clamp(38px, 4.9vw, 62px);
+      font-weight: 800;
+      line-height: 1.04;
+      letter-spacing: -0.036em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .hero-copy {
+      margin-top: 22px;
+      font-size: 17px;
+      line-height: 1.66;
+      color: var(--ink-muted);
+      max-width: 53ch;
+    }
+
+    .hero-actions {
+      margin-top: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .spec-strip {
+      margin-top: 32px;
+      padding-top: 22px;
+      border-top: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .spec-item strong {
+      display: block;
+      font-size: 14.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .spec-item span {
+      display: block;
+      margin-top: 3px;
+      font-size: 12.5px;
+      color: var(--ink-dim);
+      line-height: 1.45;
+    }
+
+    /* Interactive Hero Before/After Stage */
+    .stage-frame {
+      background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 18px;
+      padding: 13px;
+      box-shadow: 0 44px 115px rgba(0, 0, 0, 0.72), 0 0 60px rgba(61, 214, 255, 0.08);
+      transition: transform 0.6s var(--ease-out-expo), border-color 0.4s ease;
+    }
+
+    .stage-frame:hover {
+      border-color: rgba(61, 214, 255, 0.4);
+    }
+
+    .ba-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      border-radius: 11px;
+      overflow: hidden;
+      background: #0c0f15;
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    .ba-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .ba-layer--raw {
+      filter: saturate(0.4) contrast(0.74) brightness(0.84);
+    }
+
+    .ba-layer--graded {
+      clip-path: inset(0 0 0 54%);
+      filter: contrast(1.14) saturate(1.18) brightness(1.04);
+      transition: filter 0.45s var(--ease-out-expo);
+    }
+
+    .ba-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 54%;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.94);
+      transform: translateX(-1px);
+      pointer-events: none;
+      box-shadow: 0 0 18px rgba(61, 214, 255, 0.55);
+    }
+
+    .ba-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 999px;
+      background: rgba(5, 7, 12, 0.92);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      display: grid;
+      place-items: center;
+      color: var(--ink);
+      font-size: 13px;
+      font-family: var(--font-mono);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .ba-caption {
+      position: absolute;
+      bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(5, 7, 12, 0.84);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--hairline);
+      color: var(--ink);
+      pointer-events: none;
+    }
+
+    .ba-caption--l { left: 12px; }
+    .ba-caption--r { right: 12px; color: var(--accent); }
+
+    .ba-telemetry {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: rgba(5, 7, 12, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .ba-curve {
+      width: 56px;
+      height: 28px;
+      display: block;
+    }
+
+    .ba-telemetry-text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    .ba-telemetry-text strong {
+      display: block;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .stage-toolbar {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 2px 4px;
+    }
+
+    .tab-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border: 1px solid transparent;
+      transition: color 0.22s, border-color 0.22s, background-color 0.22s, transform 0.22s var(--ease-out-expo);
+    }
+
+    .seg-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.04); }
+
+    .seg-btn.is-active {
+      color: var(--ink);
+      background: var(--surface-3);
+      border-color: rgba(61, 214, 255, 0.48);
+    }
+
+    .mono-hint {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-dim);
+    }
+
+    /* WHAT MAKES US BETTER + OUR ADVANTAGE PROVEN WITH REAL PHOTOS */
+    .adv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+      margin-bottom: 40px;
+    }
+
+    .adv-card {
+      padding: 24px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+      border: 1px solid var(--hairline-strong);
+      display: grid;
+      gap: 18px;
+      transition: border-color 0.35s var(--ease-out-expo), transform 0.38s var(--ease-out-expo), box-shadow 0.38s var(--ease-out-expo);
+    }
+
+    .adv-card:hover {
+      border-color: rgba(61, 214, 255, 0.45);
+      transform: translateY(-4px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .proof-box {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--hairline-strong);
+      background: #080b12;
+      aspect-ratio: 16 / 10;
+    }
+
+    .proof-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: filter 0.55s var(--ease-out-expo), transform 0.65s var(--ease-out-expo);
+    }
+
+    .adv-card:hover .proof-img { transform: scale(1.02); }
+
+    .proof-hud {
+      position: absolute;
+      inset: auto 10px 10px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(5, 7, 12, 0.84);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--hairline);
+      flex-wrap: wrap;
+    }
+
+    .proof-caption {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    .proof-caption strong { color: var(--accent); font-weight: 600; }
+
+    .proof-toggle {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline);
+    }
+
+    .proof-btn {
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    .proof-btn.is-active {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .adv-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .adv-index {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    .adv-versus {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .adv-card h3 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .adv-split {
+      display: grid;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .adv-block strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .adv-block--better strong { color: var(--ink); }
+    .adv-block--gain strong { color: var(--mint); }
+
+    .adv-block p {
+      font-size: 14px;
+      color: var(--ink-muted);
+      line-height: 1.58;
+    }
+
+    /* Interactive Competitive Comparison Matrix */
+    .compare-shell {
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+    }
+
+    .compare-bar {
+      padding: 18px 24px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .compare-bar-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .compare-table {
+      display: grid;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1.1fr 1.1fr;
+      gap: 18px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--hairline);
+      align-items: start;
+      transition: background-color 0.24s ease;
+    }
+
+    .compare-row:last-child { border-bottom: 0; }
+    .compare-row:not(.compare-row--head):hover { background: rgba(61, 214, 255, 0.03); }
+
+    .compare-row--head {
+      background: rgba(255, 255, 255, 0.02);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-dim);
+      padding-block: 14px;
+    }
+
+    .compare-feat {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .compare-other {
+      font-size: 13.5px;
+      color: var(--ink-dim);
+      line-height: 1.5;
+    }
+
+    .compare-ours {
+      font-size: 13.5px;
+      color: var(--ink);
+      font-weight: 500;
+      line-height: 1.5;
+    }
+
+    .compare-adv {
+      font-size: 13.5px;
+      color: var(--accent);
+      line-height: 1.5;
+    }
+
+    /* Signature Differentiators (5 real interactive showcases) */
+    .diff-stack {
+      display: grid;
+      gap: 28px;
+    }
+
+    .diff-card {
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.16fr);
+      gap: 36px;
+      align-items: center;
+      padding: 34px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      transition: border-color 0.35s var(--ease-out-expo), transform 0.38s var(--ease-out-expo);
+    }
+
+    .diff-card:hover { border-color: var(--hairline-strong); }
+
+    .diff-card--flip {
+      grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.94fr);
+    }
+
+    .diff-card--flip .diff-media { order: -1; }
+
+    .diff-num {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+
+    .diff-copy h3 {
+      font-size: clamp(22px, 2.5vw, 29px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.17;
+    }
+
+    .diff-copy p {
+      margin-top: 12px;
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+
+    .diff-advantage {
+      margin-top: 16px;
+      padding: 13px 15px;
+      border-radius: 10px;
+      background: rgba(61, 214, 255, 0.06);
+      border: 1px solid rgba(61, 214, 255, 0.24);
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.55;
+    }
+
+    .diff-advantage strong {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .diff-controls {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .ctrl-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-dim);
+    }
+
+    .diff-media {
+      background: #0a0d15;
+      border: 1px solid var(--hairline-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 26px 64px rgba(0, 0, 0, 0.5);
+    }
+
+    .media-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      overflow: hidden;
+      background: #0a0d15;
+    }
+
+    .media-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: filter 0.52s var(--ease-out-expo), transform 0.65s var(--ease-out-expo);
+    }
+
+    .diff-media:hover .media-frame img { transform: scale(1.018); }
+
+    .media-hud {
+      padding: 14px 16px;
+      border-top: 1px solid var(--hairline);
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+
+    .media-hud strong {
+      display: block;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .media-hud span {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Mask Overlay Visuals — aligned cleanly to Kingfisher subject (center-right) & iris */
+    .mask-overlay {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.45s var(--ease-out-expo);
+      pointer-events: none;
+    }
+
+    .mask-overlay.is-visible { opacity: 1; }
+
+    .mask-overlay--subject {
+      background: radial-gradient(ellipse 30% 42% at 58% 43%, rgba(61, 214, 255, 0) 28%, rgba(61, 214, 255, 0.3) 48%, rgba(5, 7, 12, 0.68) 78%);
+    }
+
+    .mask-overlay--eyes {
+      background:
+        radial-gradient(circle at 54.5% 29.5%, rgba(245, 185, 66, 0.56) 0%, rgba(245, 185, 66, 0.18) 5%, rgba(245, 185, 66, 0) 11%),
+        radial-gradient(ellipse 26% 34% at 59% 43%, rgba(61, 214, 255, 0.2) 0%, rgba(5, 7, 12, 0.44) 68%);
+    }
+
+    .mask-overlay--bg {
+      background: radial-gradient(ellipse 32% 45% at 57% 46%, rgba(5, 7, 12, 0.62) 26%, rgba(139, 92, 246, 0.28) 54%, rgba(61, 214, 255, 0.18) 100%);
+    }
+
+    /* 4-up Visual Variation Contact Grid */
+    .var-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 14px 14px;
+      background: var(--surface-2);
+      border-top: 1px solid var(--hairline);
+    }
+
+    .var-mini {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      text-align: left;
+      transition: border-color 0.24s ease, transform 0.24s var(--ease-out-expo);
+    }
+
+    .var-mini.is-active {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .var-mini img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+
+    .var-mini span {
+      display: block;
+      padding: 5px 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .var-mini.is-active span { color: var(--accent); }
+
+    /* Animated Batch Inspection Strip */
+    .batch-stage {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .batch-thumbs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .batch-thumb {
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      text-align: left;
+      transition: border-color 0.32s var(--ease-out-expo), transform 0.32s var(--ease-out-expo), box-shadow 0.32s var(--ease-out-expo);
+    }
+
+    .batch-thumb.is-active {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px rgba(61, 214, 255, 0.18);
+    }
+
+    .batch-thumb img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+
+    .batch-thumb-meta {
+      padding: 8px 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+    }
+
+    .batch-thumb.is-active .batch-thumb-meta { color: var(--accent); }
+
+    .batch-readout {
+      padding: 16px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .batch-cell span {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      margin-bottom: 4px;
+    }
+
+    .batch-cell strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    /* Multi-Engine AI Control Matrix */
+    .engine-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr);
+      gap: 32px;
+      padding: 34px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      align-items: start;
+    }
+
+    .engine-tabs {
+      display: grid;
+      gap: 10px;
+    }
+
+    .engine-btn {
+      text-align: left;
+      padding: 16px 18px;
+      border-radius: 11px;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.015);
+      transition: border-color 0.3s var(--ease-out-expo), background-color 0.3s var(--ease-out-expo), transform 0.3s var(--ease-out-expo);
+    }
+
+    .engine-btn:hover { border-color: var(--hairline-strong); }
+
+    .engine-btn.is-active {
+      background: var(--surface-2);
+      border-color: rgba(61, 214, 255, 0.55);
+      transform: translateX(5px);
+    }
+
+    .engine-btn strong {
+      display: block;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .engine-btn span {
+      display: block;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .engine-detail {
+      padding: 26px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+    }
+
+    .engine-detail h3 {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .engine-detail p {
+      margin-top: 8px;
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    .engine-matrix {
+      margin-top: 20px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .matrix-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      font-size: 13.5px;
+    }
+
+    .matrix-row span:last-child {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* RAW + Cross-Device Continuity Grid */
+    .raw-box {
+      padding: 22px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .raw-formats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .raw-ext {
+      padding: 11px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .raw-ext span {
+      display: block;
+      font-size: 10px;
+      color: var(--ink-dim);
+      margin-top: 2px;
+    }
+
+    .sync-devices {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .sync-node {
+      padding: 14px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+    }
+
+    .sync-node strong {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .sync-node span {
+      display: block;
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Real-World Photo-Backed Workflows */
+    .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .wf-card {
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.32s var(--ease-out-expo), transform 0.38s var(--ease-out-expo), box-shadow 0.38s var(--ease-out-expo);
+    }
+
+    .wf-card:hover {
+      border-color: rgba(61, 214, 255, 0.44);
+      transform: translateY(-4px);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+    }
+
+    .wf-media {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      background: #090d16;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .wf-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.65s var(--ease-out-expo);
+    }
+
+    .wf-card:hover .wf-media img { transform: scale(1.03); }
+
+    .wf-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 40%, rgba(5, 7, 12, 0.85) 100%);
+      display: flex;
+      align-items: flex-end;
+      padding: 14px 18px;
+    }
+
+    .wf-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    .wf-body {
+      padding: 24px 26px 28px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .wf-card h3 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .wf-card p {
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      line-height: 1.62;
+    }
+
+    /* Entry Section (Guest Web App vs Sign In — Separated from Pricing) */
+    .entry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .entry-panel {
+      padding: 36px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .entry-panel--guest {
+      background: linear-gradient(155deg, rgba(61, 214, 255, 0.1), var(--surface) 60%);
+      border-color: rgba(61, 214, 255, 0.45);
+    }
+
+    .entry-panel h3 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .entry-panel p {
+      margin-top: 10px;
+      font-size: 15px;
+      color: var(--ink-muted);
+      line-height: 1.6;
+    }
+
+    .diff-points {
+      list-style: none;
+      margin-top: 18px;
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+    }
+
+    .diff-points li {
+      padding-left: 18px;
+      position: relative;
+    }
+
+    .diff-points li::before {
+      content: "—";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-family: var(--font-mono);
+    }
+
+    /* Unified Desktop & Mobile Downloads */
+    .downloads-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr 1fr 1fr;
+      gap: 16px;
+    }
+
+    .dl-card {
+      padding: 26px;
+      border-radius: 15px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: border-color 0.3s ease, transform 0.35s var(--ease-out-expo);
+    }
+
+    .dl-card:hover { border-color: var(--hairline-strong); transform: translateY(-2px); }
+
+    .dl-card--win {
+      border-color: rgba(61, 214, 255, 0.45);
+      background: linear-gradient(165deg, rgba(61, 214, 255, 0.08), var(--surface-2) 65%);
+    }
+
+    .dl-card h3 { font-size: 18px; font-weight: 700; }
+    .dl-card p { font-size: 13.5px; color: var(--ink-muted); line-height: 1.58; margin-top: 8px; }
+
+    .dl-rec {
+      margin-top: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      line-height: 1.45;
+    }
+
+    .dl-sublinks {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Plans & Licensing (Dedicated lower section) */
+    .plans-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .plan-card {
+      padding: 32px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+    }
+
+    .plan-card--annual {
+      border-color: rgba(61, 214, 255, 0.5);
+      background: var(--surface-2);
+    }
+
+    .pricing-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .price-num {
+      margin-top: 10px;
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-num span {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+
+    .price-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    .rate-note {
+      margin-top: 24px;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      max-width: 78ch;
+      line-height: 1.6;
+    }
+
+    /* Smooth Grid Accordion FAQ */
+    .faq-list {
+      display: grid;
+      gap: 12px;
+      max-width: 940px;
+    }
+
+    .faq-item {
+      border-radius: 13px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      overflow: hidden;
+      transition: border-color 0.25s ease;
+    }
+
+    .faq-item.is-open { border-color: var(--hairline-strong); }
+
+    .faq-q {
+      width: 100%;
+      padding: 20px 24px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .faq-q span:last-child {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      color: var(--ink-muted);
+      transition: transform 0.35s var(--ease-out-expo), color 0.25s ease;
+    }
+
+    .faq-item.is-open .faq-q span:last-child { transform: rotate(45deg); color: var(--accent); }
+
+    .faq-a-wrap {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.42s var(--ease-out-expo);
+    }
+
+    .faq-item.is-open .faq-a-wrap { grid-template-rows: 1fr; }
+
+    .faq-a { overflow: hidden; }
+
+    .faq-a p {
+      padding: 0 24px 20px;
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      line-height: 1.65;
+    }
+
+    /* Clean Structured Footer */
+    footer {
+      padding: 60px 0 48px;
+      background: #040609;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: 32px;
+      padding-bottom: 36px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .footer-brand p {
+      margin-top: 12px;
+      font-size: 13.5px;
+      color: var(--ink-dim);
+      max-width: 34ch;
+      line-height: 1.6;
+    }
+
+    .footer-col h4 {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--ink-muted);
+      margin-bottom: 12px;
+    }
+
+    .footer-col ul {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--ink-dim);
+    }
+
+    .footer-col a { transition: color 0.2s ease; }
+    .footer-col a:hover { color: var(--ink); }
+
+    .footer-bottom {
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--ink-dim);
+    }
+
+    /* Smooth Staggered Scroll Reveals */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.72s var(--ease-out-expo), transform 0.72s var(--ease-out-expo);
+      transition-delay: var(--d, 0ms);
+    }
+
+    .reveal.is-in {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .hero-copy-col > *, .reveal { opacity: 1; transform: none; animation: none; transition: none; }
+      .diff-card, .adv-card, .wf-card, .btn, .engine-btn, .media-frame img, .proof-img, .mask-overlay, .faq-a-wrap { transition: none; }
+      .scroll-rail { display: none; }
+    }
+
+    @media (max-width: 1024px) {
+      .hero-grid, .diff-card, .diff-card--flip, .engine-panel, .plans-wrap, .adv-grid {
+        grid-template-columns: 1fr;
+      }
+      .diff-card--flip .diff-media { order: 0; }
+      .compare-row { grid-template-columns: 1fr 1fr; }
+      .compare-row--head { display: none; }
+      .downloads-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav { display: none; }
+    }
+
+    @media (max-width: 680px) {
+      .wrap { width: calc(100% - 28px); }
+      .hero { padding: 42px 0 56px; }
+      .section { padding: 68px 0; }
+      .spec-strip, .workflow-grid, .entry-grid, .pricing-pair, .downloads-grid, .batch-readout, .sync-devices, .compare-row {
+        grid-template-columns: 1fr;
+      }
+      .batch-thumbs, .raw-formats, .var-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .footer-grid { grid-template-columns: 1fr; }
+      .diff-card, .adv-card, .entry-panel, .plan-card, .engine-panel { padding: 22px; }
+      .top-actions .btn-ghost { display: none; }
+      .ba-telemetry { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="scroll-rail" aria-hidden="true"><div class="scroll-fill" id="scroll-fill"></div></div>
+
+  <header class="topbar" id="topbar">
+    <div class="wrap topbar-inner">
+      <a href="/" class="brand">
+        <img src="/logo.svg" alt="Photorium logo" class="brand-logo" width="30" height="30" />
+        <span>Photorium</span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="#why-better">Why Photorium</a>
+        <a href="#features">Features</a>
+        <a href="#engines">AI Engines</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#plans">Plans</a>
+      </nav>
+
+      <div class="top-actions">
+        <a href="#downloads" class="btn btn-ghost">Download App</a>
+        <a href="/app?guest=1" class="btn btn-primary">Open Web App</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy-col">
+          <div class="eyebrow">Photorium Studio · Desktop, Web &amp; Mobile Darkroom</div>
+          <h1>A faster, smarter darkroom built around real craft.</h1>
+          <p class="hero-copy">
+            Most editors force you to choose between rigid cloud subscriptions or flat one-click presets. Photorium delivers 14-bit RAW development, offline-ready subject and eye masking, per-image batch grading, and full AI engine freedom in one studio.
+          </p>
+          <div class="hero-actions">
+            <a href="#downloads" class="btn btn-primary btn-lg">Download App</a>
+            <a href="/app?guest=1" class="btn btn-ghost btn-lg">Open Web App</a>
+            <a href="#why-better" class="btn btn-ghost btn-lg">See Photo Proof</a>
+          </div>
+          <div class="spec-strip">
+            <div class="spec-item">
+              <strong>Real Technique AI</strong>
+              <span>Analyzes subject, eyes &amp; lighting—never flat filters</span>
+            </div>
+            <div class="spec-item">
+              <strong>Offline Out of the Box</strong>
+              <span>Built-in AI runs natively with zero forced downloads</span>
+            </div>
+            <div class="spec-item">
+              <strong>Instant Guest Access</strong>
+              <span>Edit 14-bit photos in-browser before signing in</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-frame reveal is-in">
+          <div class="ba-box" id="hero-ba" role="slider" aria-label="Before and after RAW comparison" aria-valuemin="0" aria-valuemax="100" aria-valuenow="54" tabindex="0">
+            <img id="hero-img-raw" class="ba-layer ba-layer--raw" referrerpolicy="no-referrer" src="/assets/showcase/alpine-alpenglow.jpg" alt="Original ungraded 14-bit alpine mountain RAW exposure" />
+            <img id="hero-img-graded" class="ba-layer ba-layer--graded" referrerpolicy="no-referrer" src="/assets/showcase/alpine-alpenglow.jpg" alt="Color-graded golden alpenglow landscape developed in Photorium" />
+            <div class="ba-handle" id="hero-handle"><div class="ba-knob">&#8596;</div></div>
+            <div class="ba-telemetry">
+              <svg class="ba-curve" viewBox="0 0 60 32" fill="none" aria-hidden="true">
+                <path d="M2 30 C16 28, 22 14, 34 10 C45 6, 52 3, 58 2" stroke="#3dd6ff" stroke-width="2" stroke-linecap="round" />
+                <path d="M2 30 L58 2" stroke="rgba(255,255,255,0.18)" stroke-width="1" stroke-dasharray="2 2" />
+              </svg>
+              <div class="ba-telemetry-text">
+                <strong id="hero-tel-title">Linear 14-Bit Curve</strong>
+                <span id="hero-tel-sub">DR 14.2 EV · Highlights Recovered</span>
+              </div>
+            </div>
+            <span class="ba-caption ba-caption--l">RAW Original</span>
+            <span class="ba-caption ba-caption--r">Photorium Grade</span>
+          </div>
+          <div class="stage-toolbar">
+            <div class="tab-row" role="tablist" aria-label="Sample RAW comparisons">
+              <button type="button" class="seg-btn is-active" data-sample-src="/assets/showcase/alpine-alpenglow.jpg" data-sample-grade="contrast(1.13) saturate(1.16) brightness(1.04)" data-tel-title="Linear 14-Bit Curve" data-tel-sub="DR 14.2 EV · Highlights Recovered">Alpine Sunset</button>
+              <button type="button" class="seg-btn" data-sample-src="/assets/showcase/wildlife-kingfisher.jpg" data-sample-grade="contrast(1.12) saturate(1.14) brightness(1.04)" data-tel-title="Eye & Feather Mask" data-tel-sub="Iris +24 Clarity · Creamy Bokeh">Kingfisher Telephoto</button>
+              <button type="button" class="seg-btn" data-sample-src="/assets/showcase/editorial-portrait.jpg" data-sample-grade="contrast(1.09) saturate(1.07) brightness(1.03)" data-tel-title="Window Skin Roll-Off" data-tel-sub="Skin Protected · Soft Highlights">Window Portrait</button>
+              <button type="button" class="seg-btn" data-sample-src="/assets/showcase/event-twilight.jpg" data-sample-grade="contrast(1.15) saturate(1.14) brightness(1.06)" data-tel-title="Mixed-Light Balance" data-tel-sub="Tungsten +12 · Twilight Shadow Lift">Twilight Reception</button>
+            </div>
+            <span class="mono-hint">Drag divider to compare</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- What Makes Us Better + Our Advantage Proven With Real Photos -->
+    <section class="section section--tint" id="why-better">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">The Photorium Difference · Visual Proof</div>
+          <h2>What makes us better—and our advantage shown on real photos.</h2>
+          <p>Switch any proof photograph below between a generic editor and Photorium to inspect real skin roll-off, mixed tungsten recovery, feather-sharp eye isolation, and 14-bit alpine skies.</p>
+        </div>
+
+        <div class="adv-grid">
+          <!-- Card 1 + Photo Proof -->
+          <article class="adv-card spotlight reveal" style="--d:0ms">
+            <div class="proof-box" data-proof="0">
+              <img class="proof-img" id="proof-img-0" referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Photo proof comparing harsh generic preset against Photorium natural window portrait grading" style="filter: contrast(1.08) saturate(1.06) brightness(1.04);" />
+              <div class="proof-hud">
+                <div class="proof-caption" id="proof-cap-0"><strong>Photorium Proof:</strong> Natural skin + crisp eye clarity</div>
+                <div class="proof-toggle">
+                  <button type="button" class="proof-btn" data-proof-idx="0" data-mode="other">Other Editors</button>
+                  <button type="button" class="proof-btn is-active" data-proof-idx="0" data-mode="ours">Photorium</button>
+                </div>
+              </div>
+            </div>
+            <div class="adv-top">
+              <span class="adv-index">01. Subject &amp; Technique AI</span>
+              <span class="adv-versus">vs. Flat Presets</span>
+            </div>
+            <h3>Studies lighting craft and eyes—never blind LUTs.</h3>
+            <div class="adv-split">
+              <div class="adv-block adv-block--better">
+                <strong>What makes us better</strong>
+                <p>Photorium isolates the portrait subject, eyes, and background before grading, matching real editor technique across 1–4 selectable variations instead of slamming uniform sliders onto faces.</p>
+              </div>
+              <div class="adv-block adv-block--gain">
+                <strong>Our advantage</strong>
+                <p>Warm, natural skin tones and tack-sharp eyes immediately—without muddy shadows or orange-clipped highlights.</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 2 + Photo Proof -->
+          <article class="adv-card spotlight reveal" style="--d:80ms">
+            <div class="proof-box" data-proof="1">
+              <img class="proof-img" id="proof-img-1" referrerpolicy="no-referrer" src="/assets/showcase/event-twilight.jpg" alt="Photo proof comparing copy-paste batch sync against Photorium per-image mixed tungsten recovery" style="filter: contrast(1.14) saturate(1.14) brightness(1.06);" />
+              <div class="proof-hud">
+                <div class="proof-caption" id="proof-cap-1"><strong>Photorium Proof:</strong> Balanced skin + glowing string lights</div>
+                <div class="proof-toggle">
+                  <button type="button" class="proof-btn" data-proof-idx="1" data-mode="other">Copy-Paste Batch</button>
+                  <button type="button" class="proof-btn is-active" data-proof-idx="1" data-mode="ours">Photorium</button>
+                </div>
+              </div>
+            </div>
+            <div class="adv-top">
+              <span class="adv-index">02. Per-Image Batch Engine</span>
+              <span class="adv-versus">vs. Blind Sync</span>
+            </div>
+            <h3>Every single frame in a batch is evaluated on its own.</h3>
+            <div class="adv-split">
+              <div class="adv-block adv-block--better">
+                <strong>What makes us better</strong>
+                <p>Typical batch sync pastes photo #1’s daylight curve onto dim indoor or twilight frames. Photorium reads every frame individually and computes tailored subject exposure per photo.</p>
+              </div>
+              <div class="adv-block adv-block--gain">
+                <strong>Our advantage</strong>
+                <p>Mixed-lighting wedding and event shoots stay evenly balanced from frame 1 to frame 400—saving hours of manual rescues.</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 3 + Photo Proof -->
+          <article class="adv-card spotlight reveal" style="--d:140ms">
+            <div class="proof-box" data-proof="2">
+              <img class="proof-img" id="proof-img-2" referrerpolicy="no-referrer" src="/assets/showcase/wildlife-kingfisher.jpg" alt="Photo proof of built-in offline AI eye catchlight and feather detail separation" style="filter: contrast(1.14) saturate(1.16) brightness(1.04);" />
+              <div class="proof-hud">
+                <div class="proof-caption" id="proof-cap-2"><strong>Photorium Proof:</strong> Built-in Offline Eye + Feather Clarity</div>
+                <div class="proof-toggle">
+                  <button type="button" class="proof-btn" data-proof-idx="2" data-mode="other">Unassisted RAW</button>
+                  <button type="button" class="proof-btn is-active" data-proof-idx="2" data-mode="ours">Photorium Offline AI</button>
+                </div>
+              </div>
+            </div>
+            <div class="adv-top">
+              <span class="adv-index">03. Built-in Offline AI &amp; Choice</span>
+              <span class="adv-versus">vs. Cloud Lock-In</span>
+            </div>
+            <h3>Works offline out of the box—or switch to Gemini, ChatGPT, or Local Models.</h3>
+            <div class="adv-split">
+              <div class="adv-block adv-block--better">
+                <strong>What makes us better</strong>
+                <p>No 5 GB mandatory downloads and no dead tools without Wi-Fi. Photorium ships a native offline scene engine while giving every AI tool a selector for Local Models, Gemini, or ChatGPT.</p>
+              </div>
+              <div class="adv-block adv-block--gain">
+                <strong>Our advantage</strong>
+                <p>Crisp wildlife and eye separation on remote shoots with zero mandatory API bills—plus cloud reasoning whenever you want it.</p>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 4 + Photo Proof -->
+          <article class="adv-card spotlight reveal" style="--d:200ms">
+            <div class="proof-box" data-proof="3">
+              <img class="proof-img" id="proof-img-3" referrerpolicy="no-referrer" src="/assets/showcase/alpine-alpenglow.jpg" alt="Photo proof of 14-bit linear alpenglow highlight recovery over alpine lake" style="filter: contrast(1.12) saturate(1.15) brightness(1.04);" />
+              <div class="proof-hud">
+                <div class="proof-caption" id="proof-cap-3"><strong>Photorium Proof:</strong> 14-Bit Linear Alpenglow Roll-Off</div>
+                <div class="proof-toggle">
+                  <button type="button" class="proof-btn" data-proof-idx="3" data-mode="other">8-Bit Clipped Sky</button>
+                  <button type="button" class="proof-btn is-active" data-proof-idx="3" data-mode="ours">Photorium 14-Bit</button>
+                </div>
+              </div>
+            </div>
+            <div class="adv-top">
+              <span class="adv-index">04. True 14-Bit RAW &amp; Fair Access</span>
+              <span class="adv-versus">vs. Catalog Lock-In</span>
+            </div>
+            <h3>Local-first RAW ownership with zero upfront gatekeeping.</h3>
+            <div class="adv-split">
+              <div class="adv-block adv-block--better">
+                <strong>What makes us better</strong>
+                <p>Linear float32 RAW processing preserves alpine reflections and twilight pastels without banding, originals stay on disk, Guest Mode opens immediately, and subscribers keep Grandfather 50% protection.</p>
+              </div>
+              <div class="adv-block adv-block--gain">
+                <strong>Our advantage</strong>
+                <p>Clean 16-bit archival masters, zero forced cloud storage hostage, and transparent $10/mo or $100/yr Pro pricing.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Interactive Side-by-Side Comparison Matrix -->
+        <div class="compare-shell reveal">
+          <div class="compare-bar">
+            <div class="compare-bar-title">Side-by-Side Comparison: How Photorium Compares</div>
+            <div class="tab-row" id="cmp-tabs" role="tablist" aria-label="Comparison category">
+              <button type="button" class="seg-btn is-active" data-cmp="ai">AI &amp; Masking</button>
+              <button type="button" class="seg-btn" data-cmp="batch">Batch &amp; Performance</button>
+              <button type="button" class="seg-btn" data-cmp="raw">RAW, Privacy &amp; Access</button>
+            </div>
+          </div>
+
+          <div class="compare-table" id="cmp-table">
+            <div class="compare-row compare-row--head">
+              <div>Capability</div>
+              <div>Typical Editors &amp; AI Apps</div>
+              <div>Photorium Studio</div>
+              <div>Our Direct Advantage</div>
+            </div>
+            <div class="compare-row">
+              <div class="compare-feat">Editor Style Grading</div>
+              <div class="compare-other">Flat global presets that ignore scene lighting</div>
+              <div class="compare-ours">Subject, lighting &amp; technique matching with 1–4 variations</div>
+              <div class="compare-adv">Consistent studio looks adapted to each shot</div>
+            </div>
+            <div class="compare-row">
+              <div class="compare-feat">Subject &amp; Eye Masking</div>
+              <div class="compare-other">Manual brush painting or cloud-only masking</div>
+              <div class="compare-ours">Automatic subject, eye &amp; background isolation offline</div>
+              <div class="compare-adv">Sharp eyes and protected skin with zero brushing</div>
+            </div>
+            <div class="compare-row">
+              <div class="compare-feat">AI Provider Control</div>
+              <div class="compare-other">Locked to one hidden cloud model or giant 5 GB pack</div>
+              <div class="compare-ours">Built-in Offline + Local Model + Gemini + ChatGPT</div>
+              <div class="compare-adv">Works offline anywhere, upgrades to cloud on demand</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Signature Differentiators Interactive Showcase -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Signature Capabilities</div>
+          <h2>Five visual engines—inspect each result live on this page.</h2>
+          <p>See directly through real photographs how Photorium grades up to 4 variations, isolates eyes and subjects, balances batches frame by frame, and syncs across desktop and mobile.</p>
+        </div>
+
+        <div class="diff-stack">
+          <!-- 01. Editor Style & Technique Matching -->
+          <article class="diff-card spotlight reveal">
+            <div class="diff-copy">
+              <div class="diff-num">01. Editor Style &amp; 1–4 Variations</div>
+              <h3>Match signature lighting craft—pick from up to 4 variations.</h3>
+              <p>Select a Famous Editor or Online Creator and their genre (Wildlife, Portrait, Landscape, Street). Photorium evaluates your frame’s focal subject and highlight balance, then renders 1 to 4 distinct variations to compare side by side.</p>
+              <div class="diff-advantage">
+                <strong>Our advantage</strong>
+                You never get stuck with a single heavy-handed preset—dial in the exact balance between clean editorial clarity and cinematic depth in one click.
+              </div>
+              <div class="diff-controls">
+                <div class="ctrl-label">Select any variation below to compare skin, highlights &amp; mood</div>
+                <div class="tab-row" id="var-tabs">
+                  <button type="button" class="seg-btn is-active" data-var="0">Var 1 · Balanced</button>
+                  <button type="button" class="seg-btn" data-var="1">Var 2 · High-Key</button>
+                  <button type="button" class="seg-btn" data-var="2">Var 3 · Filmic</button>
+                  <button type="button" class="seg-btn" data-var="3">Var 4 · Split-Tone</button>
+                </div>
+              </div>
+            </div>
+            <div class="diff-media">
+              <div class="media-frame">
+                <img id="var-img" referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Interactive window portrait variation preview" style="filter: contrast(1.06) saturate(1.05) brightness(1.02);" />
+              </div>
+              <div class="var-strip" id="var-strip">
+                <button type="button" class="var-mini is-active" data-var="0">
+                  <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Balanced Editorial variation" style="filter: contrast(1.06) saturate(1.05) brightness(1.02);" />
+                  <span>01 · Balanced</span>
+                </button>
+                <button type="button" class="var-mini" data-var="1">
+                  <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Crisp High-Key variation" style="filter: contrast(1.12) saturate(0.95) brightness(1.08);" />
+                  <span>02 · High-Key</span>
+                </button>
+                <button type="button" class="var-mini" data-var="2">
+                  <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Filmic Shadow variation" style="filter: contrast(1.18) saturate(0.88) brightness(0.96) sepia(0.08);" />
+                  <span>03 · Filmic</span>
+                </button>
+                <button type="button" class="var-mini" data-var="3">
+                  <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Golden Split-Tone variation" style="filter: contrast(1.15) saturate(1.22) brightness(1.01) hue-rotate(-4deg);" />
+                  <span>04 · Split-Tone</span>
+                </button>
+              </div>
+              <div class="media-hud">
+                <div>
+                  <strong id="var-title">Variation 1 — Balanced Editorial Skin &amp; Roll-Off</strong>
+                  <span id="var-params">Contrast +8 · Midtones +4 · Skin Warmth +6 · Gentle Halation</span>
+                </div>
+                <a href="/app?guest=1" class="btn btn-ghost">Try in Studio &rarr;</a>
+              </div>
+            </div>
+          </article>
+
+          <!-- 02. Subject-Aware AI Masking & Scene Intelligence -->
+          <article class="diff-card diff-card--flip spotlight reveal">
+            <div class="diff-copy">
+              <div class="diff-num">02. Subject-Aware AI Masking</div>
+              <h3>Isolates eyes, wildlife, people, and skies automatically.</h3>
+              <p>Built straight into Photorium without manual model downloads: the scene analyzer separates key subjects from backgrounds so micro-contrast, exposure, and color grading target only the right plane.</p>
+              <div class="diff-advantage">
+                <strong>Our advantage</strong>
+                Bring out delicate kingfisher feather iridescence and iris catchlights while keeping river reflections smooth and cohesive—completely offline.
+              </div>
+              <div class="diff-controls">
+                <div class="ctrl-label">Inspect the live AI mask zones on the kingfisher</div>
+                <div class="tab-row" id="mask-tabs">
+                  <button type="button" class="seg-btn is-active" data-mask="none">Graded Result</button>
+                  <button type="button" class="seg-btn" data-mask="subject">Subject Mask</button>
+                  <button type="button" class="seg-btn" data-mask="eyes">Eye &amp; Feather Zone</button>
+                  <button type="button" class="seg-btn" data-mask="bg">Background Depth</button>
+                </div>
+              </div>
+            </div>
+            <div class="diff-media">
+              <div class="media-frame">
+                <img referrerpolicy="no-referrer" src="/assets/showcase/wildlife-kingfisher.jpg" alt="Wildlife kingfisher subject mask and eye detail isolation" />
+                <div class="mask-overlay mask-overlay--subject" data-mask-layer="subject"></div>
+                <div class="mask-overlay mask-overlay--eyes" data-mask-layer="eyes"></div>
+                <div class="mask-overlay mask-overlay--bg" data-mask-layer="bg"></div>
+              </div>
+              <div class="media-hud">
+                <div>
+                  <strong id="mask-hud-title">Final Subject-Balanced Output</strong>
+                  <span id="mask-hud-sub">Subject +14 Clarity · Eye Detail +22 Micro-Contrast · Background -12 Saturation</span>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 03. High-Speed Per-Image Batch Engine -->
+          <article class="diff-card spotlight reveal">
+            <div class="diff-copy">
+              <div class="diff-num">03. Per-Image AI Batch Engine</div>
+              <h3>Grades hundreds of frames individually, never copy-pasted.</h3>
+              <p>Apply your chosen Editor Style to an entire shoot. Photorium evaluates each frame separately—detecting portraits, wildlife, twilight receptions, or mountain scenes—to compute custom masks and balanced exposure per image.</p>
+              <div class="diff-advantage">
+                <strong>Our advantage</strong>
+                Finish full wedding, wildlife, or editorial shoots in minutes with consistent color character and zero blown-out or underexposed surprises.
+              </div>
+              <div class="diff-controls">
+                <div class="ctrl-label">Live Batch Inspection Sequence (click any frame to inspect)</div>
+                <div class="tab-row">
+                  <button type="button" class="seg-btn is-active" id="batch-autoplay-btn">Auto Inspection: On</button>
+                  <a href="/app?guest=1" class="seg-btn" style="border-color:var(--hairline-strong);color:var(--ink)">Open Batch Workspace &rarr;</a>
+                </div>
+              </div>
+            </div>
+            <div class="diff-media">
+              <div class="batch-stage">
+                <div class="batch-thumbs" id="batch-thumbs">
+                  <button type="button" class="batch-thumb is-active" data-batch="0">
+                    <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Batch frame 1 window portrait" />
+                    <div class="batch-thumb-meta">IMG_4012.CR3</div>
+                  </button>
+                  <button type="button" class="batch-thumb" data-batch="1">
+                    <img referrerpolicy="no-referrer" src="/assets/showcase/alpine-alpenglow.jpg" alt="Batch frame 2 alpine alpenglow" />
+                    <div class="batch-thumb-meta">IMG_4019.CR3</div>
+                  </button>
+                  <button type="button" class="batch-thumb" data-batch="2">
+                    <img referrerpolicy="no-referrer" src="/assets/showcase/event-twilight.jpg" alt="Batch frame 3 evening event" />
+                    <div class="batch-thumb-meta">IMG_4025.CR3</div>
+                  </button>
+                  <button type="button" class="batch-thumb" data-batch="3">
+                    <img referrerpolicy="no-referrer" src="/assets/showcase/wildlife-kingfisher.jpg" alt="Batch frame 4 kingfisher telephoto" />
+                    <div class="batch-thumb-meta">IMG_4031.CR3</div>
+                  </button>
+                </div>
+                <div class="batch-readout">
+                  <div class="batch-cell">
+                    <span>Detected Scene</span>
+                    <strong id="batch-scene">Window Portrait</strong>
+                  </div>
+                  <div class="batch-cell">
+                    <span>Targeted Masking</span>
+                    <strong id="batch-mask">Face + Eye Clarity</strong>
+                  </div>
+                  <div class="batch-cell">
+                    <span>Tailored Adjustment</span>
+                    <strong id="batch-adj">+0.25 EV · Warm Skin</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 04. True 14-Bit RAW & Cross-Device Account Sync -->
+          <article class="diff-card diff-card--flip spotlight reveal">
+            <div class="diff-copy">
+              <div class="diff-num">04. True 14-Bit RAW &amp; Cross-Device Sync</div>
+              <h3>Native camera RAW on disk. Seamless continuity everywhere.</h3>
+              <p>Develop Canon, Nikon, Sony, Fujifilm, and Adobe DNG RAW files on your own GPU with 72+ optical lens profiles and 16-bit TIFF archival export—and connect an account whenever you want cloud sync across desktop, web, and mobile.</p>
+              <div class="diff-advantage">
+                <strong>Our advantage</strong>
+                Zero cloud storage hostages: originals remain fast and private on local disk while edits travel with you across every screen.
+              </div>
+            </div>
+            <div class="diff-media">
+              <div class="media-frame">
+                <img referrerpolicy="no-referrer" src="/assets/showcase/studio-darkroom.jpg" alt="Photorium desktop calibrated display and mobile tablet darkroom continuity" />
+              </div>
+              <div class="raw-box">
+                <div class="raw-formats">
+                  <div class="raw-ext">.CR2 / .CR3<span>Canon RAW</span></div>
+                  <div class="raw-ext">.NEF / .NRW<span>Nikon RAW</span></div>
+                  <div class="raw-ext">.ARW<span>Sony Alpha</span></div>
+                  <div class="raw-ext">.RAF / .DNG<span>Fuji &amp; Adobe</span></div>
+                </div>
+                <div class="sync-devices">
+                  <div class="sync-node">
+                    <strong>Desktop Studio</strong>
+                    <span>Native SQLite + WebGPU + USB Tether</span>
+                  </div>
+                  <div class="sync-node">
+                    <strong>Web Workspace</strong>
+                    <span>Instant Guest Darkroom &amp; Account Sync</span>
+                  </div>
+                  <div class="sync-node">
+                    <strong>Mobile Darkroom</strong>
+                    <span>Android APK + Docked Touch Sliders</span>
+                  </div>
+                </div>
+              </div>
+              <div class="media-hud">
+                <div>
+                  <strong>16-Bit TIFF, JPEG, WebP &amp; Lossless PNG Exports</strong>
+                  <span>Preserves camera EXIF, lens metadata, and GPS coordinates intact.</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05. Multi-Engine AI Control Section -->
+    <section class="section section--tint" id="engines">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">05. Multi-Engine AI Control</div>
+          <h2>Every AI feature shows its engine—and lets you switch freely.</h2>
+          <p>Stay on Auto/Best Available, run natively on the Built-in Offline engine with zero setup, or override any tool to use your downloaded Local Models, Gemini, or ChatGPT.</p>
+        </div>
+
+        <div class="engine-panel reveal">
+          <div class="engine-tabs" role="tablist" aria-label="AI Engine Modes">
+            <button type="button" class="engine-btn is-active" data-engine="offline" role="tab" aria-selected="true">
+              <strong>Built-in Offline Engine</strong>
+              <span>Ready immediately out of the box—no API key or giant downloads.</span>
+            </button>
+            <button type="button" class="engine-btn" data-engine="local" role="tab" aria-selected="false">
+              <strong>Local Downloaded Models</strong>
+              <span>Private on-device vision inference from your configured model folder.</span>
+            </button>
+            <button type="button" class="engine-btn" data-engine="gemini" role="tab" aria-selected="false">
+              <strong>Gemini Cloud Provider</strong>
+              <span>High-context aesthetic matching and nuanced creative critique.</span>
+            </button>
+            <button type="button" class="engine-btn" data-engine="chatgpt" role="tab" aria-selected="false">
+              <strong>ChatGPT Cloud Provider</strong>
+              <span>Natural-language edit translation and batch coaching on demand.</span>
+            </button>
+          </div>
+
+          <div class="engine-detail">
+            <h3 id="eng-title">Built-in Offline Engine</h3>
+            <p id="eng-desc">Runs natively inside Photorium on any machine or browser with zero internet access. Ideal for fast subject/sky masking, editor recipe grading, and large offline shoots.</p>
+            <div class="engine-matrix" id="eng-matrix">
+              <div class="matrix-row"><span>Subject, Face &amp; Horizon Masking</span><span>Full Offline Support</span></div>
+              <div class="matrix-row"><span>Editor Style &amp; 1–4 Variation Grading</span><span>Full Offline Support</span></div>
+              <div class="matrix-row"><span>Per-Image Batch Exposure &amp; Color Fit</span><span>Full Offline Support</span></div>
+              <div class="matrix-row"><span>Deep Conversational Critique</span><span>Optional Cloud / Local Model</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-World Photography & Creator Workflows -->
+    <section class="section" id="workflows">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Real-World Workflows</div>
+          <h2>Designed for demanding shoots from card ingest to delivery.</h2>
+          <p>See how wildlife, portrait, event, and editorial photographers move faster inside a unified workspace.</p>
+        </div>
+
+        <div class="workflow-grid">
+          <article class="wf-card spotlight reveal" style="--d:0ms">
+            <div class="wf-media">
+              <img referrerpolicy="no-referrer" src="/assets/showcase/wildlife-kingfisher.jpg" alt="Telephoto kingfisher wildlife eye and feather enhancement workflow" />
+              <div class="wf-scrim">
+                <div class="wf-meta">Wildlife &amp; Telephoto Detail</div>
+              </div>
+            </div>
+            <div class="wf-body">
+              <h3>Tack-sharp iris catchlights and plumage without halos.</h3>
+              <p>Photorium isolates wildlife eyes and feather edges automatically, strengthening crisp detail on the perch and plumage while smoothly calming misty river backgrounds in a single pass.</p>
+            </div>
+          </article>
+
+          <article class="wf-card spotlight reveal" style="--d:70ms">
+            <div class="wf-media">
+              <img referrerpolicy="no-referrer" src="/assets/showcase/event-twilight.jpg" alt="Evening courtyard reception under mixed tungsten string lights and twilight sky" />
+              <div class="wf-scrim">
+                <div class="wf-meta">Mixed-Lighting Event &amp; Wedding Batching</div>
+              </div>
+            </div>
+            <div class="wf-body">
+              <h3>Keep 400 twilight and tungsten frames balanced automatically.</h3>
+              <p>Select one Editor Style across an entire event shoot. Each shot is metered independently so warm string lights glow without turning guests’ skin orange.</p>
+            </div>
+          </article>
+
+          <article class="wf-card spotlight reveal" style="--d:140ms">
+            <div class="wf-media">
+              <img referrerpolicy="no-referrer" src="/assets/showcase/editorial-portrait.jpg" alt="Studio editorial portrait beside architectural window light" />
+              <div class="wf-scrim">
+                <div class="wf-meta">Editorial Portrait &amp; Skin Craft</div>
+              </div>
+            </div>
+            <div class="wf-body">
+              <h3>Compare 1 to 4 creative finishes before committing.</h3>
+              <p>Generate multiple tonal variations matched to natural window contrast, preview clean skin roll-off side by side, and refine every curve non-destructively.</p>
+            </div>
+          </article>
+
+          <article class="wf-card spotlight reveal" style="--d:210ms">
+            <div class="wf-media">
+              <img referrerpolicy="no-referrer" src="/assets/showcase/studio-darkroom.jpg" alt="Calibrated darkroom monitor with mirrorless camera and synced tablet" />
+              <div class="wf-scrim">
+                <div class="wf-meta">Desktop to Tablet &amp; Mobile Continuity</div>
+              </div>
+            </div>
+            <div class="wf-body">
+              <h3>Develop heavy RAW at the desk, deliver client picks anywhere.</h3>
+              <p>Edit with local SQLite and WebGPU speed on Windows, macOS, or Linux, then sign in on Web or Android to inspect projects, presets, and exports on the move.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clean Studio Entry (Guest Mode vs Account — Separated from Pricing) -->
+    <section class="section section--tint" id="entry">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Try It Live Right Now</div>
+          <h2>Open the Web App as a guest—no sign-up needed.</h2>
+          <p>Most photo apps put a login form between you and the canvas. Open Photorium directly in your browser and judge the darkroom for yourself.</p>
+        </div>
+
+        <div class="entry-grid reveal">
+          <div class="entry-panel entry-panel--guest spotlight">
+            <div>
+              <h3>Open Web App in Guest Mode</h3>
+              <p>Launch Library and Develop right inside your browser with bundled RAW-grade frames or your own local photos stored safely on this device.</p>
+              <ul class="diff-points">
+                <li>Core tonal curves, presets, CPL anti-reflection &amp; optical filters unlocked</li>
+                <li>Zero email, social login, or credit card required upfront</li>
+                <li>Connect an account later anytime without losing local work</li>
+              </ul>
+            </div>
+            <div>
+              <a href="/app?guest=1" class="btn btn-primary btn-lg">Open Web App &rarr;</a>
+            </div>
+          </div>
+
+          <div class="entry-panel spotlight">
+            <div>
+              <h3>Sign In or Activate Membership</h3>
+              <p>Sign in with Google, Apple, Facebook, or Email to enable your 7-day full studio trial, cross-device catalog sync, or an active Whop plan.</p>
+              <ul class="diff-points">
+                <li>Cloud catalog sync across desktop, web, and mobile builds</li>
+                <li>7-day studio trial with zero lock-in</li>
+                <li>Instant Whop Membership ID or VIP Lifetime lookup</li>
+              </ul>
+            </div>
+            <div class="tab-row">
+              <a href="/app?auth=signin" class="btn btn-ghost btn-lg">Sign In</a>
+              <a href="/app?auth=signup" class="btn btn-ghost btn-lg">Create Account</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Native Downloads (Windows 64-bit, Windows 32-bit, macOS, Linux, Android) -->
+    <section class="section" id="downloads">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Native Desktop &amp; Mobile Apps</div>
+          <h2>Download Photorium for your system.</h2>
+          <p>Run natively with local disk speed, SQLite catalog indexing, and direct camera tethering.</p>
+        </div>
+
+        <div class="downloads-grid reveal">
+          <div class="dl-card dl-card--win spotlight" data-dl-os="windows">
+            <div>
+              <h3>Windows 64-bit (x64)</h3>
+              <p>Recommended native Windows desktop installer with zero terminal flashes.</p>
+              <p id="landing-win-x64-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
+            </div>
+            <div class="dl-sublinks">
+              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x64.exe" target="_blank" rel="noopener noreferrer" id="landing-win-x64-dl" class="btn btn-primary btn-lg">Download Win 64-bit (.exe)</a>
+            </div>
+          </div>
+
+          <div class="dl-card dl-card--win spotlight" data-dl-os="windows">
+            <div>
+              <h3>Windows 32-bit (x86 / ia32)</h3>
+              <p>Standalone installer for 32-bit Windows systems with full offline studio parity.</p>
+              <p id="landing-win-x86-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
+            </div>
+            <div class="dl-sublinks">
+              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x86.exe" target="_blank" rel="noopener noreferrer" id="landing-win-x86-dl" class="btn btn-ghost">Download Win 32-bit (.exe)</a>
+            </div>
+          </div>
+
+          <div class="dl-card spotlight" data-dl-os="macos">
+            <div>
+              <h3>macOS</h3>
+              <p>Universal Apple Silicon (M1–M4) &amp; Intel <code>.dmg</code> application package.</p>
+              <p id="landing-mac-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
+            </div>
+            <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-mac-universal.dmg" target="_blank" rel="noopener noreferrer" id="landing-mac-dl" class="btn btn-ghost">Download macOS DMG</a>
+          </div>
+
+          <div class="dl-card spotlight" data-dl-os="linux">
+            <div>
+              <h3>Linux</h3>
+              <p>Portable AppImage and Debian / Ubuntu <code>.deb</code> native builds.</p>
+              <p id="landing-linux-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
+            </div>
+            <div class="dl-sublinks">
+              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.AppImage" target="_blank" rel="noopener noreferrer" id="landing-linux-appimage-dl" class="btn btn-ghost">Download AppImage</a>
+              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.deb" target="_blank" rel="noopener noreferrer" id="landing-linux-deb-dl" class="btn btn-ghost">Download .deb</a>
+            </div>
+          </div>
+
+          <div class="dl-card spotlight" data-dl-os="android">
+            <div>
+              <h3>Android</h3>
+              <p>Signed APK (Android 7.0–15+, v1+v2 signed) tailored for mobile darkroom editing and touch sliders.</p>
+              <p id="landing-android-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)">Signed binary package ready for direct download.</p>
+            </div>
+            <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk" target="_blank" rel="noopener noreferrer" id="landing-android-dl" class="btn btn-ghost">Download APK</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Plans & How Getting Started Works -->
+    <section class="section section--tint" id="plans">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Transparent Plans</div>
+          <h2>Start free. Upgrade only when Photorium earns its place.</h2>
+          <p>Explore the Web App in Guest Mode, test everything for 7 days on sign-up, or subscribe cleanly through Whop with permanent rate protection.</p>
+        </div>
+
+        <div class="plans-wrap reveal">
+          <div class="plan-card spotlight">
+            <div>
+              <div class="eyebrow" style="margin-bottom:4px">Guest &amp; 7-Day Trial</div>
+              <div class="price-num">$0 <span>to start</span></div>
+              <ul class="price-list">
+                <li>Immediate Guest Mode inside the Web App with zero sign-up</li>
+                <li>7-day full studio trial when creating a free account</li>
+                <li>Upgrade with Whop anytime—or request complimentary VIP Lifetime review</li>
+              </ul>
+            </div>
+            <div class="tab-row">
+              <a href="/app?guest=1" class="btn btn-ghost">Open Guest Mode</a>
+              <a href="/app?auth=signin" class="btn btn-ghost">Ask for VIP</a>
+            </div>
+          </div>
+
+          <div class="pricing-pair">
+            <div class="plan-card spotlight">
+              <div>
+                <div class="eyebrow" style="margin-bottom:4px">Monthly Pro</div>
+                <div class="price-num">$10 <span>/ month</span></div>
+                <ul class="price-list">
+                  <li>Full WebGPU &amp; 14-bit RAW darkroom</li>
+                  <li>AI Editor Styles, 1–4 Variations &amp; Batch AI</li>
+                  <li>16-bit TIFF export &amp; cross-device sync</li>
+                </ul>
+              </div>
+              <a href="https://whop.com/photorium-2/photorium-subscription/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-lg">Choose Monthly</a>
+            </div>
+
+            <div class="plan-card plan-card--annual spotlight">
+              <div>
+                <div class="eyebrow" style="margin-bottom:4px;color:var(--accent)">Annual Pro · Save $20/yr</div>
+                <div class="price-num">$100 <span>/ year</span></div>
+                <ul class="price-list">
+                  <li>Everything in Monthly ($8.33/mo effective)</li>
+                  <li>Priority camera profiles &amp; client delivery galleries</li>
+                  <li>14-day refund guarantee &amp; cancel anytime</li>
+                </ul>
+              </div>
+              <a href="https://whop.com/photorium-2/photorium-subscription/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-lg">Choose Annual</a>
+            </div>
+          </div>
+        </div>
+
+        <p class="rate-note reveal">
+          <strong>Grandfather 50% Rate Protection:</strong> Active subscribers automatically receive a permanent 50% discount on any future price adjustments. Already subscribed? Sign in inside the Web App with your Whop Membership ID or view the <a href="/pricing" style="color:var(--accent);text-decoration:underline">full plan breakdown &rarr;</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- Practical FAQ -->
+    <section class="section" id="faq" style="border-bottom:0">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Questions &amp; Answers</div>
+          <h2>Everything you might want to check before starting.</h2>
+        </div>
+
+        <div class="faq-list reveal">
+          <div class="faq-item is-open">
+            <button type="button" class="faq-q" aria-expanded="true">
+              <span>What actually makes Photorium better than standard photo editors?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a-wrap"><div class="faq-a">
+              <p>Standard editors either apply rigid copy-paste presets across every photo or require hours of manual masking. Photorium analyzes each frame’s subject, eyes, lighting, and scene—whether on a single photo or across a 300-photo batch—while letting you run completely offline out of the box or switch any tool to Local Models, Gemini, or ChatGPT.</p>
+            </div></div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Does Photorium’s AI work offline without downloading huge external models?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a-wrap"><div class="faq-a">
+              <p>Yes. Photorium ships with a Built-in Offline AI Engine that handles subject/eye isolation, editor style grading, 1–4 variation generation, and per-image batch fitting directly on your device—with optional selectors for downloaded Local Models, Gemini, or ChatGPT whenever you want cloud reasoning.</p>
+            </div></div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>How does the unified Windows download handle 64-bit and 32-bit PCs?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a-wrap"><div class="faq-a">
+              <p>The single Windows download gives access to both 64-bit and 32-bit builds inside one package so you never pick the wrong link. We automatically inspect your browser/device architecture and display a clear recommendation on which build inside the package fits your PC best.</p>
+            </div></div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Can I try Photorium in the browser before installing or creating an account?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a-wrap"><div class="faq-a">
+              <p>Yes. Click <strong>Open Web App</strong> in the top bar to launch Guest Mode immediately. You can inspect sample RAW-grade frames or open your own images straight from disk with zero sign-up required upfront.</p>
+            </div></div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Are my original RAW files modified or locked inside a proprietary catalog?</span>
+              <span>+</span>
+            </button>
+            <div class="faq-a-wrap"><div class="faq-a">
+              <p>Never. All edits are non-destructive adjustments stored alongside your local library index, and original RAW files stay untouched on disk. Export cleanly to 16-bit TIFF, JPEG, WebP, or lossless PNG with EXIF and GPS intact.</p>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Troubleshooting & Common Issues -->
+    <section class="section" id="troubleshooting" style="border-bottom:0">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Troubleshooting &amp; Help</div>
+          <h2>Error codes, causes, and step-by-step fixes.</h2>
+          <p style="margin-top:10px;color:var(--ink-muted);max-width:700px">Every error notification inside Photorium links directly to its exact guide below. Search by error code or symptom to see whether it is a file/device issue, network issue, or an app issue.</p>
+          <input type="search" id="ts-search" placeholder="Search error code (e.g. ERR_IMPORT_PARTIAL, ERR_DISK_FULL) or keyword..." aria-label="Filter troubleshooting entries" style="margin-top:16px;width:100%;max-width:520px;padding:10px 14px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--ink);font-size:14px">
+        </div>
+
+        <style>
+          .ts-list{display:grid;gap:12px;max-width:980px}
+          .ts-card{border-radius:13px;background:var(--surface);border:1px solid var(--hairline);padding:18px 22px;scroll-margin-top:96px;transition:border-color .25s,box-shadow .25s}
+          .ts-card.is-target,.ts-card:target{border-color:var(--accent,#3dd6ff);box-shadow:0 0 0 2px rgba(61,214,255,.28)}
+          .ts-card[hidden]{display:none}
+          .ts-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+          .ts-title{font-size:16px;font-weight:700;margin:0}
+          .ts-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+          .ts-code{font:600 11.5px/1.2 var(--font-mono,ui-monospace,Consolas,monospace);padding:3px 8px;border-radius:6px;background:rgba(255,95,109,.15);border:1px solid rgba(255,95,109,.35);color:#ff9aa3}
+          .ts-origin{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--ink-muted)}
+          .ts-grid{display:grid;gap:6px;font-size:14px;line-height:1.55;color:var(--ink-muted)}
+          .ts-grid strong{color:var(--ink)}
+          .ts-steps{margin:6px 0 0 18px;padding:0}
+          .ts-steps li{margin:4px 0}
+        </style>
+
+        <div class="ts-list" id="ts-list">
+          <article class="ts-card" id="troubleshoot-ERR_IMPORT_PARTIAL" data-search="partial import skipped failed 149 300 batch duplicate retry">
+            <div class="ts-head"><h3 class="ts-title">Partial Batch Import (Some Photos Failed or Skipped)</h3><div class="ts-badges"><span class="ts-code">ERR_IMPORT_PARTIAL</span><span class="ts-origin">Mixed / File or Catalog</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A large import (e.g. 300+ photos) finishes with fewer newly imported photos than selected, plus one or more failed files listed in the summary.</p>
+              <p><strong>Likely Cause:</strong> Exact duplicates already in your Library are safely skipped, while individual corrupted, locked, or unsupported files fail without blocking the rest of the batch.</p>
+              <ol class="ts-steps"><li>Click <strong>Details / Retry</strong> in the import bar to open the Import Summary drawer.</li><li>Check the separate <strong>Imported</strong>, <strong>Skipped (duplicates)</strong>, and <strong>Failed</strong> counts.</li><li>Filter the failed list, click <strong>Retry Failed</strong> for transient errors, or inspect each file's error code link.</li><li>Verify filters are cleared by clicking <strong>Show all</strong> in the Library sidebar.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_IMPORT_DECODE_FAILED" data-search="corrupted decode failed unreadable image jpeg png raw truncated empty 0 bytes">
+            <div class="ts-head"><h3 class="ts-title">Photo Could Not Be Decoded (Corrupted / Truncated File)</h3><div class="ts-badges"><span class="ts-code">ERR_IMPORT_DECODE_FAILED</span><span class="ts-origin">File issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> One or more files fail during import with a decode, empty-file, or corrupt-header message.</p>
+              <p><strong>Likely Cause:</strong> The image file is 0 bytes, incomplete from a bad SD card transfer, or has a damaged JPEG/TIFF stream.</p>
+              <ol class="ts-steps"><li>Try opening the same file in your OS Photos/Preview app to confirm whether the file itself is readable.</li><li>Re-copy the photo from your camera card or backup drive if possible.</li><li>Remove the damaged copy from your selection and click <strong>Retry Failed</strong>.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UNSUPPORTED_RAW" data-search="unsupported raw codec format cr3 nef arw dng raf orf heic heif avif">
+            <div class="ts-head"><h3 class="ts-title">Unsupported RAW Format or Missing Codec</h3><div class="ts-badges"><span class="ts-code">ERR_UNSUPPORTED_RAW</span><span class="ts-origin">Format / Codec issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Camera RAW or HEIC/AVIF files fail with an unsupported-format error or cannot extract an embedded preview.</p>
+              <p><strong>Likely Cause:</strong> A very new compressed RAW variant or proprietary camera codec lacks a standard embedded preview stream.</p>
+              <ol class="ts-steps"><li>Update Photorium to the latest release to get updated RAW decoder support.</li><li>Convert the affected RAW files to lossless <strong>DNG</strong> (Adobe DNG Converter) or 16-bit TIFF and re-import.</li><li>For HEIC/HEIF on Windows/Linux, verify OS media extensions are installed or export JPEG/PNG from your phone.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_FILE_PERMISSION" data-search="permission denied eacces eperm read-only locked file folder access">
+            <div class="ts-head"><h3 class="ts-title">Permission Denied or Locked File</h3><div class="ts-badges"><span class="ts-code">ERR_FILE_PERMISSION</span><span class="ts-origin">OS permission issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Import, rename, or delete fails with <code>EACCES</code>, <code>EPERM</code>, or permission-denied errors.</p>
+              <p><strong>Likely Cause:</strong> The file or folder is read-only, open in another app (e.g. Lightroom/Explorer preview), or blocked by OS privacy permissions (especially macOS Full Disk Access / Controlled Folder Access on Windows).</p>
+              <ol class="ts-steps"><li>Close any other apps holding the file open and check that the file is not marked Read-Only.</li><li>On Windows, check <em>Windows Security &rarr; Controlled folder access</em> and allow Photorium.</li><li>On macOS, grant Photorium access under <em>System Settings &rarr; Privacy &amp; Security &rarr; Files and Folders</em>.</li><li>On Linux/Android, verify storage permissions or copy files to your user Pictures directory.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_FILE_NOT_FOUND" data-search="file not found enoent disconnected drive missing photo external ssd usb">
+            <div class="ts-head"><h3 class="ts-title">File Not Found or Disconnected Drive</h3><div class="ts-badges"><span class="ts-code">ERR_FILE_NOT_FOUND</span><span class="ts-origin">File / Drive issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Opening, inspecting, deleting, or importing a photo reports that the source file is missing.</p>
+              <p><strong>Likely Cause:</strong> An external SD card/SSD was unplugged, or the file was moved/renamed outside Photorium.</p>
+              <ol class="ts-steps"><li>Reconnect the external drive or SD card and confirm the same drive letter/mount path is visible.</li><li>If the photo was accidentally moved or removed from Library only, locate it on disk and re-import it.</li><li>Use <strong>Copy Path</strong> or <strong>View Info / EXIF</strong> inside the right-click menu to verify the expected path.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DISK_FULL" data-search="disk full enospc no space left low ram vram storage out of space">
+            <div class="ts-head"><h3 class="ts-title">Disk Full, Low RAM, or Low VRAM</h3><div class="ts-badges"><span class="ts-code">ERR_DISK_FULL</span><span class="ts-origin">Device storage issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Import, export, or AI model downloads stop with <code>ENOSPC</code> / out-of-space errors, or large batches slow down sharply.</p>
+              <p><strong>Likely Cause:</strong> Your system drive or Library drive has insufficient free space for originals, thumbnails, temporary chunks, or downloaded weights.</p>
+              <ol class="ts-steps"><li>Free up at least 2–5 GB on both your OS temp drive and your Photorium Library drive.</li><li>For 32-bit Windows or low-RAM devices, lower <strong>Working size</strong> to <code>1400 px</code> in the Library sidebar.</li><li>Empty your OS Recycle Bin / Trash and remove unused local AI model packs you no longer need.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DB_LOCKED" data-search="sqlite busy database locked catalog sync conflict">
+            <div class="ts-head"><h3 class="ts-title">Catalog Database Temporarily Locked</h3><div class="ts-badges"><span class="ts-code">ERR_DB_LOCKED</span><span class="ts-origin">Catalog / Lock issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Saving edits, importing, or deleting briefly fails with <code>SQLITE_BUSY</code> or database-locked messages.</p>
+              <p><strong>Likely Cause:</strong> Two operations accessed the SQLite catalog simultaneously, or a cloud-sync tool (OneDrive/Dropbox/Google Drive) locked <code>library.db</code> while syncing.</p>
+              <ol class="ts-steps"><li>Wait a few seconds and click <strong>Retry Failed</strong> (Photorium automatically retries transient locks).</li><li>Close duplicate Photorium windows/instances sharing the same Library folder.</li><li>Avoid placing your active <code>library.db</code> folder inside real-time cloud-sync folders while editing large batches.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_MODEL_DOWNLOAD_BLOCKED" data-search="model download blocked hugging face xet cdn host firewall proxy lama mobilesam">
+            <div class="ts-head"><h3 class="ts-title">Local AI Model Download Failed or Blocked</h3><div class="ts-badges"><span class="ts-code">ERR_MODEL_DOWNLOAD_BLOCKED</span><span class="ts-origin">Network / Security issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Downloading MobileSAM, LaMa ONNX, or other local weights fails with a blocked host, redirect, TLS, or timeout error.</p>
+              <p><strong>Likely Cause:</strong> A corporate proxy/firewall blocked Hugging Face CDN/Xet redirects (<code>*.hf.co</code> / <code>*.cdn.hf.co</code>), or your connection dropped mid-download.</p>
+              <ol class="ts-steps"><li>Update to <strong>v1.86.6+</strong>, which supports verified HTTPS redirects across Hugging Face Xet/CDN mirrors with resumable downloads.</li><li>Click <strong>Copy Error</strong> on the failed model row to inspect the exact host/error, then allowlist <code>huggingface.co</code> and <code>*.hf.co</code> if on a managed network.</li><li>Switch temporarily to <strong>Built-in Offline AI</strong> (always ready, zero download required) or retry once back online.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_MODEL_CHECKSUM_FAILED" data-search="checksum sha256 integrity corrupted model weights">
+            <div class="ts-head"><h3 class="ts-title">AI Model SHA-256 Verification Failed</h3><div class="ts-badges"><span class="ts-code">ERR_MODEL_CHECKSUM_FAILED</span><span class="ts-origin">Download integrity issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A downloaded AI model finishes transferring but is rejected for failing SHA-256 verification.</p>
+              <p><strong>Likely Cause:</strong> The download was truncated, modified by a captive portal/proxy, or corrupted during transfer. Photorium discards unverified weights automatically for your safety.</p>
+              <ol class="ts-steps"><li>Check that you are not behind a Wi-Fi captive portal or HTTPS-intercepting proxy.</li><li>Verify sufficient free disk space (at least 2&times; the model size).</li><li>Click <strong>Retry</strong> to re-download the clean file from scratch.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UPDATE_UNREACHABLE" data-search="github releases update check unreachable timeout tls proxy refresh status">
+            <div class="ts-head"><h3 class="ts-title">GitHub Releases Update Check Unreachable</h3><div class="ts-badges"><span class="ts-code">ERR_UPDATE_UNREACHABLE</span><span class="ts-origin">Network issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Software Updates cannot reach GitHub Releases and asks you to retry.</p>
+              <p><strong>Likely Cause:</strong> Temporary GitHub outage, DNS/TLS proxy interception, or firewall rules blocking <code>api.github.com</code> and fallback mirrors.</p>
+              <ol class="ts-steps"><li>Click <strong>Refresh Status</strong> (bypasses stale cache and tries GitHub API, redirect probe, raw GitHub, and jsDelivr mirrors).</li><li>Confirm your system clock/date is accurate (wrong clocks break HTTPS/TLS verification).</li><li>All Photorium editing features remain usable offline; download the latest installer directly from this Landing Page anytime.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UPDATE_RATE_LIMIT" data-search="rate limit 403 github api update">
+            <div class="ts-head"><h3 class="ts-title">Update Check Rate-Limited (HTTP 403)</h3><div class="ts-badges"><span class="ts-code">ERR_UPDATE_RATE_LIMIT</span><span class="ts-origin">Remote API limit</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Software Updates reports HTTP 403 / rate-limit exceeded from GitHub API.</p>
+              <p><strong>Likely Cause:</strong> Shared office/VPN IP addresses hit GitHub's anonymous hourly API quota.</p>
+              <ol class="ts-steps"><li>Wait a moment — Photorium automatically switches to non-rate-limited redirect probes and jsDelivr mirrors.</li><li>Click <strong>Refresh Status</strong> after a short wait or download updates manually from the <a href="#downloads" style="color:var(--accent);text-decoration:underline">Downloads section</a>.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_NETWORK_OFFLINE" data-search="offline internet disconnected network failed to fetch">
+            <div class="ts-head"><h3 class="ts-title">No Internet Connection (Offline Mode)</h3><div class="ts-badges"><span class="ts-code">ERR_NETWORK_OFFLINE</span><span class="ts-origin">Network issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Cloud AI, update checks, or model downloads report you are offline.</p>
+              <p><strong>Likely Cause:</strong> Wi-Fi/Ethernet is disconnected, Airplane mode is enabled, or a VPN blocked outbound requests.</p>
+              <ol class="ts-steps"><li>Continue editing freely using Photorium's <strong>Built-in Offline AI Engine</strong> and local darkroom tools.</li><li>Reconnect to the internet to run update checks, download local model packs, or use Gemini/ChatGPT cloud engines.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DELETE_FAILED" data-search="delete remove trash recycle bin accidental deletion missing photos">
+            <div class="ts-head"><h3 class="ts-title">Delete Failed or Accidental Deletion Recovery</h3><div class="ts-badges"><span class="ts-code">ERR_DELETE_FAILED</span><span class="ts-origin">File / Catalog issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Deleting a photo fails, or photos seem missing after deleting/filtering.</p>
+              <p><strong>Likely Cause:</strong> A file was locked by another program when moving to Trash/permanent delete — or active search/flag filters are hiding photos.</p>
+              <ol class="ts-steps"><li>If photos look missing, click <strong>Show all</strong> in the Library sidebar to reset all filters and search queries.</li><li>If you chose <strong>Remove from Library only</strong>, your original files remain untouched on disk and can be re-imported anytime.</li><li>If you chose <strong>Move to Recycle Bin / Trash</strong> (desktop), restore the files directly from your OS Trash/Recycle Bin and re-import.</li><li>If deletion failed with a lock error, close apps viewing the file and retry Delete.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_APP_INTERNAL" data-search="unexpected app error crash bug report internal support">
+            <div class="ts-head"><h3 class="ts-title">Unexpected App Error (Report to Support)</h3><div class="ts-badges"><span class="ts-code">ERR_APP_INTERNAL</span><span class="ts-origin">App issue (on our side)</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A toast notification displays <code>ERR_APP_INTERNAL</code> for an unexpected script or server failure.</p>
+              <p><strong>Likely Cause:</strong> An unhandled exception inside Photorium rather than a problem with your photos or device.</p>
+              <ol class="ts-steps"><li>Click <strong>Copy Error Details</strong> on the notification card so you have the exact code, version, and stack trace.</li><li>Reload the app/tab and verify you are running the latest version (<code>v1.86.6</code>).</li><li>Email the copied error details to <a href="mailto:photorium.app.help@gmail.com" style="color:var(--accent);text-decoration:underline">photorium.app.help@gmail.com</a> so we can fix it fast.</li></ol>
+            </div>
+          </article>
+        </div>
+
+        <script>
+          (function(){
+            const inp = document.getElementById('ts-search');
+            const cards = Array.from(document.querySelectorAll('.ts-card'));
+            if (inp) {
+              inp.addEventListener('input', () => {
+                const q = inp.value.trim().toLowerCase();
+                for (const c of cards) {
+                  const hay = (c.id + ' ' + (c.dataset.search || '') + ' ' + c.textContent).toLowerCase();
+                  c.hidden = Boolean(q && !hay.includes(q));
+                }
+              });
+            }
+            function highlightHash() {
+              const id = (location.hash || '').replace(/^#/, '');
+              if (!id || !id.startsWith('troubleshoot-')) return;
+              cards.forEach(c => c.classList.remove('is-target'));
+              const el = document.getElementById(id);
+              if (el) {
+                el.hidden = false;
+                el.classList.add('is-target');
+                setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+              }
+            }
+            highlightHash();
+            window.addEventListener('hashchange', highlightHash);
+          })();
+        </script>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="/" class="brand">
+            <img src="/logo.svg" alt="Photorium logo" class="brand-logo" width="26" height="26" />
+            <span>Photorium</span>
+          </a>
+          <p>Local-first 14-bit RAW darkroom, subject-aware AI masking, and per-image batch studio for desktop, web, and mobile.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Product</h4>
+          <ul>
+            <li><a href="#why-better">Why Photorium Is Better</a></li>
+            <li><a href="#features">Features &amp; Subject AI</a></li>
+            <li><a href="#engines">Offline, Local &amp; Cloud Engines</a></li>
+            <li><a href="#downloads">Download Desktop &amp; Mobile</a></li>
+            <li><a href="/app?guest=1">Open Web App</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Plans &amp; Legal</h4>
+          <ul>
+            <li><a href="#plans">Monthly &amp; Annual Plans</a></li>
+            <li><a href="/pricing">Full Plan Comparison</a></li>
+            <li><a href="/refund">14-Day Refund Policy</a></li>
+            <li><a href="/terms">Terms of Service</a></li>
+            <li><a href="/privacy">Privacy Policy</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Support</h4>
+          <ul>
+            <li><a href="#troubleshooting">Troubleshooting &amp; Error Codes</a></li>
+            <li><a href="mailto:photorium.app.help@gmail.com">photorium.app.help@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Photorium Studio. All rights reserved.</span>
+        <span>Built for photographers across Windows, macOS, Linux, Android &amp; Web.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      // Scroll Progress Bar & Sticky Topbar Polish
+      const fillEl = document.getElementById('scroll-fill');
+      const topbarEl = document.getElementById('topbar');
+      let scrollTicking = false;
+
+      function updateScrollVisuals() {
+        scrollTicking = false;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        if (fillEl && !prefersReduced) fillEl.style.transform = 'scaleX(' + p + ')';
+        if (topbarEl) topbarEl.classList.toggle('is-scrolled', window.scrollY > 24);
+      }
+
+      window.addEventListener('scroll', () => {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          window.requestAnimationFrame(updateScrollVisuals);
+        }
+      }, { passive: true });
+      updateScrollVisuals();
+
+      // Spotlight Pointer Tracking on Cards
+      if (!prefersReduced) {
+        document.querySelectorAll('.spotlight').forEach((card) => {
+          card.addEventListener('pointermove', (ev) => {
+            const rect = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (ev.clientX - rect.left) + 'px');
+            card.style.setProperty('--my', (ev.clientY - rect.top) + 'px');
+          });
+        });
+      }
+
+      // Smooth Scroll Reveal
+      const revs = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add('is-in');
+              io.unobserve(e.target);
+            }
+          });
+        }, { threshold: 0.1 });
+        revs.forEach((el) => io.observe(el));
+      } else {
+        revs.forEach((el) => el.classList.add('is-in'));
+      }
+
+      // 1. Hero Interactive Before / After Comparison Slider + Telemetry
+      const box = document.getElementById('hero-ba');
+      const graded = document.getElementById('hero-img-graded');
+      const raw = document.getElementById('hero-img-raw');
+      const handle = document.getElementById('hero-handle');
+      const telTitle = document.getElementById('hero-tel-title');
+      const telSub = document.getElementById('hero-tel-sub');
+      let pct = 54;
+      let dragging = false;
+      let userInteractedHero = false;
+
+      function applySplit(nextPct) {
+        pct = Math.max(4, Math.min(96, nextPct));
+        if (graded) graded.style.clipPath = 'inset(0 0 0 ' + pct + '%)';
+        if (handle) handle.style.left = pct + '%';
+        if (box) box.setAttribute('aria-valuenow', String(Math.round(pct)));
+      }
+
+      function setFromClientX(clientX) {
+        if (!box) return;
+        const r = box.getBoundingClientRect();
+        if (r.width <= 0) return;
+        applySplit(((clientX - r.left) / r.width) * 100);
+      }
+
+      if (box) {
+        box.addEventListener('pointerdown', (ev) => {
+          userInteractedHero = true;
+          dragging = true;
+          box.setPointerCapture?.(ev.pointerId);
+          setFromClientX(ev.clientX);
+        });
+        box.addEventListener('pointermove', (ev) => { if (dragging) setFromClientX(ev.clientX); });
+        box.addEventListener('pointerup', () => { dragging = false; });
+        box.addEventListener('pointercancel', () => { dragging = false; });
+        box.addEventListener('keydown', (ev) => {
+          userInteractedHero = true;
+          if (ev.key === 'ArrowLeft') applySplit(pct - 4);
+          else if (ev.key === 'ArrowRight') applySplit(pct + 4);
+        });
+
+        if (!prefersReduced) {
+          let t = 0;
+          const sweepStart = performance.now();
+          function gentleSweep(now) {
+            if (userInteractedHero || t > 1800) return;
+            t = now - sweepStart;
+            const wave = Math.sin((t / 1800) * Math.PI * 2) * 11;
+            applySplit(54 + wave);
+            requestAnimationFrame(gentleSweep);
+          }
+          setTimeout(() => { if (!userInteractedHero) requestAnimationFrame(gentleSweep); }, 650);
+        }
+      }
+
+      document.querySelectorAll('[data-sample-src]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-sample-src]').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          const src = btn.getAttribute('data-sample-src');
+          const grade = btn.getAttribute('data-sample-grade') || '';
+          const tt = btn.getAttribute('data-tel-title');
+          const ts = btn.getAttribute('data-tel-sub');
+          if (raw && src) raw.src = src;
+          if (graded && src) {
+            graded.src = src;
+            graded.style.filter = grade;
+          }
+          if (telTitle && tt) telTitle.textContent = tt;
+          if (telSub && ts) telSub.textContent = ts;
+        });
+      });
+
+      // 2. Live Photo Proof Toggles in #why-better Cards
+      const proofConfigs = [
+        {
+          otherFilter: 'contrast(1.34) saturate(1.42) brightness(0.95) sepia(0.18)',
+          otherCap: '<strong>Other Editors:</strong> Clipped warm highlights + muddy shadows',
+          oursFilter: 'contrast(1.08) saturate(1.06) brightness(1.04)',
+          oursCap: '<strong>Photorium Proof:</strong> Natural skin + crisp eye clarity'
+        },
+        {
+          otherFilter: 'contrast(0.86) saturate(1.35) brightness(0.76) sepia(0.24)',
+          otherCap: '<strong>Copy-Paste Batch:</strong> Underexposed orange cast on faces',
+          oursFilter: 'contrast(1.14) saturate(1.14) brightness(1.06)',
+          oursCap: '<strong>Photorium Proof:</strong> Balanced skin + glowing string lights'
+        },
+        {
+          otherFilter: 'contrast(0.76) saturate(0.55) brightness(0.84)',
+          otherCap: '<strong>Unassisted RAW:</strong> Flat muted plumage + hazy contrast',
+          oursFilter: 'contrast(1.14) saturate(1.16) brightness(1.04)',
+          oursCap: '<strong>Photorium Proof:</strong> Built-in Offline Eye + Feather Clarity'
+        },
+        {
+          otherFilter: 'contrast(1.38) saturate(0.85) brightness(1.16)',
+          otherCap: '<strong>8-Bit Clipped Sky:</strong> Blown sunset peaks + color banding',
+          oursFilter: 'contrast(1.12) saturate(1.15) brightness(1.04)',
+          oursCap: '<strong>Photorium Proof:</strong> 14-Bit Linear Alpenglow Roll-Off'
+        }
+      ];
+
+      document.querySelectorAll('[data-proof-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-proof-idx'));
+          const mode = btn.getAttribute('data-mode') || 'ours';
+          const cfg = proofConfigs[idx];
+          if (!cfg) return;
+          document.querySelectorAll('[data-proof-idx="' + idx + '"]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          const img = document.getElementById('proof-img-' + idx);
+          const cap = document.getElementById('proof-cap-' + idx);
+          if (img) img.style.filter = mode === 'other' ? cfg.otherFilter : cfg.oursFilter;
+          if (cap) cap.innerHTML = mode === 'other' ? cfg.otherCap : cfg.oursCap;
+        });
+      });
+
+      // 3. Competitive Comparison Switcher ("Our Direct Advantage")
+      const cmpData = {
+        ai: [
+          ['Editor Style Grading', 'Flat global presets that ignore scene lighting', 'Subject, lighting & technique matching with 1–4 variations', 'Consistent studio looks adapted to each shot'],
+          ['Subject & Eye Masking', 'Manual brush painting or cloud-only masking', 'Automatic subject, eye & background isolation offline', 'Sharp eyes and protected skin with zero brushing'],
+          ['AI Provider Control', 'Locked to one hidden cloud model or giant 5 GB pack', 'Built-in Offline + Local Model + Gemini + ChatGPT', 'Works offline anywhere, upgrades to cloud on demand']
+        ],
+        batch: [
+          ['Multi-Photo Batching', 'Blind copy-paste of frame #1 sliders across shoot', 'Every frame analyzed independently for subject & exposure', 'Mixed indoor/outdoor shoots stay balanced automatically'],
+          ['Responsiveness', 'Lag on large RAW layers or slow cloud queues', 'WebGPU + WebGL2 + local SQLite speed on disk', 'Smooth 60 fps slider feedback without waiting'],
+          ['Export Control', 'Lossy social compression or limited export formats', '16-bit TIFF, JPEG, WebP, lossless PNG with full EXIF/GPS', 'Print-ready archival masters with metadata intact']
+        ],
+        raw: [
+          ['First-Launch Access', 'Login wall or credit card prompt before seeing tools', 'Instant Guest Mode in Web App + visual Welcome Tour', 'Test core darkroom tools with your files immediately'],
+          ['File Ownership', 'Forced cloud library upload or proprietary catalog trap', '100% local-first originals with optional account sync', 'Full ownership on disk plus cross-device continuity'],
+          ['Windows & Pricing', 'Confusing 64/32 links & unpredictable price hikes', 'Unified Windows package + Grandfather 50% rate protection', 'Right build every time and long-term fair pricing']
+        ]
+      };
+      const cmpTable = document.getElementById('cmp-table');
+      document.querySelectorAll('#cmp-tabs [data-cmp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const k = btn.getAttribute('data-cmp') || 'ai';
+          document.querySelectorAll('#cmp-tabs [data-cmp]').forEach((b) => b.classList.toggle('is-active', b === btn));
+          if (!cmpTable || !cmpData[k]) return;
+          const head = '<div class="compare-row compare-row--head"><div>Capability</div><div>Typical Editors &amp; AI Apps</div><div>Photorium Studio</div><div>Our Direct Advantage</div></div>';
+          const rows = cmpData[k].map((r) =>
+            '<div class="compare-row"><div class="compare-feat">' + r[0] + '</div><div class="compare-other">' + r[1] + '</div><div class="compare-ours">' + r[2] + '</div><div class="compare-adv">' + r[3] + '</div></div>'
+          ).join('');
+          cmpTable.innerHTML = head + rows;
+        });
+      });
+
+      // 4. Editor Style 1-4 Variation Interactive Switcher (synced across tabs & mini strip)
+      const varPresets = [
+        {
+          filter: 'contrast(1.06) saturate(1.05) brightness(1.02)',
+          title: 'Variation 1 — Balanced Editorial Skin & Roll-Off',
+          params: 'Contrast +8 · Midtones +4 · Skin Warmth +6 · Gentle Halation'
+        },
+        {
+          filter: 'contrast(1.12) saturate(0.95) brightness(1.08)',
+          title: 'Variation 2 — Crisp High-Key Studio Clean',
+          params: 'Exposure +0.25 · Highlights -14 · Whites +12 · Neutral Cool Shadow'
+        },
+        {
+          filter: 'contrast(1.18) saturate(0.88) brightness(0.96) sepia(0.08)',
+          title: 'Variation 3 — Filmic Shadow & Soft Matte Black',
+          params: 'Black Point +10 · Tone Curve Matte · Subtle 35mm Grain · Desat -8'
+        },
+        {
+          filter: 'contrast(1.15) saturate(1.22) brightness(1.01) hue-rotate(-4deg)',
+          title: 'Variation 4 — Rich Golden Split-Tone & Subject Pop',
+          params: 'Subject Clarity +16 · Highlight Gold +14 · Shadow Teal +10'
+        }
+      ];
+      const varImg = document.getElementById('var-img');
+      const varTitle = document.getElementById('var-title');
+      const varParams = document.getElementById('var-params');
+      function selectVariation(varIdx) {
+        const p = varPresets[varIdx] || varPresets[0];
+        document.querySelectorAll('#var-tabs [data-var], #var-strip [data-var]').forEach((el) => {
+          el.classList.toggle('is-active', Number(el.getAttribute('data-var')) === varIdx);
+        });
+        if (varImg && p) varImg.style.filter = p.filter;
+        if (varTitle && p) varTitle.textContent = p.title;
+        if (varParams && p) varParams.textContent = p.params;
+      }
+      document.querySelectorAll('#var-tabs [data-var], #var-strip [data-var]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectVariation(Number(btn.getAttribute('data-var')) || 0);
+        });
+      });
+
+      // 5. Subject Mask & Focal Zone Inspector
+      const maskCopy = {
+        none: {
+          title: 'Final Subject-Balanced Output',
+          sub: 'Subject +14 Clarity · Eye Detail +22 Micro-Contrast · Background -12 Saturation'
+        },
+        subject: {
+          title: 'AI Subject Isolation Mask (Kingfisher / Portrait)',
+          sub: 'Protects plumage & primary subject edges while isolating the surrounding environment'
+        },
+        eyes: {
+          title: 'Automated Eye & Feather Detail Region',
+          sub: 'Targeted micro-contrast and iris catchlight brilliance without sharpening bokeh'
+        },
+        bg: {
+          title: 'Background Depth & Ambient Grading Zone',
+          sub: 'Subtle cool shadow balance and depth separation behind the focal plane'
+        }
+      };
+      const maskHudTitle = document.getElementById('mask-hud-title');
+      const maskHudSub = document.getElementById('mask-hud-sub');
+      document.querySelectorAll('#mask-tabs [data-mask]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-mask') || 'none';
+          document.querySelectorAll('#mask-tabs [data-mask]').forEach((b) => b.classList.remove('is-active'));
+          btn.classList.add('is-active');
+          document.querySelectorAll('[data-mask-layer]').forEach((layer) => {
+            layer.classList.toggle('is-visible', layer.getAttribute('data-mask-layer') === mode);
+          });
+          if (maskCopy[mode]) {
+            if (maskHudTitle) maskHudTitle.textContent = maskCopy[mode].title;
+            if (maskHudSub) maskHudSub.textContent = maskCopy[mode].sub;
+          }
+        });
+      });
+
+      // 6. Per-Image Batch Inspector
+      const batchFrames = [
+        { scene: 'Window Portrait', mask: 'Face + Eye Clarity', adj: '+0.25 EV · Warm Skin' },
+        { scene: 'Alpine Landscape', mask: 'Sky Highlight + Horizon', adj: 'Highlights -42 · Gold +14' },
+        { scene: 'Twilight Event', mask: 'Warm Lights + Face Recovery', adj: 'Tungsten -12 · Shadows +24' },
+        { scene: 'Wildlife Telephoto', mask: 'Bird Iris + Feather Mask', adj: 'Iris +24 · Bg -12 Sat' }
+      ];
+      let batchIdx = 0;
+      let batchAuto = true;
+      const batchScene = document.getElementById('batch-scene');
+      const batchMask = document.getElementById('batch-mask');
+      const batchAdj = document.getElementById('batch-adj');
+      const batchAutoBtn = document.getElementById('batch-autoplay-btn');
+
+      function selectBatch(idx) {
+        batchIdx = idx % batchFrames.length;
+        document.querySelectorAll('#batch-thumbs [data-batch]').forEach((t, i) => {
+          t.classList.toggle('is-active', i === batchIdx);
+        });
+        const f = batchFrames[batchIdx];
+        if (batchScene) batchScene.textContent = f.scene;
+        if (batchMask) batchMask.textContent = f.mask;
+        if (batchAdj) batchAdj.textContent = f.adj;
+      }
+
+      document.querySelectorAll('#batch-thumbs [data-batch]').forEach((t) => {
+        t.addEventListener('click', () => {
+          batchAuto = false;
+          if (batchAutoBtn) {
+            batchAutoBtn.textContent = 'Auto Inspection: Paused';
+            batchAutoBtn.classList.remove('is-active');
+          }
+          selectBatch(Number(t.getAttribute('data-batch')) || 0);
+        });
+      });
+
+      if (batchAutoBtn) {
+        batchAutoBtn.addEventListener('click', () => {
+          batchAuto = !batchAuto;
+          batchAutoBtn.textContent = batchAuto ? 'Auto Inspection: On' : 'Auto Inspection: Paused';
+          batchAutoBtn.classList.toggle('is-active', batchAuto);
+        });
+      }
+
+      if (!prefersReduced) {
+        setInterval(() => {
+          if (batchAuto) selectBatch((batchIdx + 1) % batchFrames.length);
+        }, 2800);
+      }
+
+      // 7. Multi-Engine AI Selector Interactive Matrix
+      const engineDetails = {
+        offline: {
+          title: 'Built-in Offline Engine',
+          desc: 'Runs natively inside Photorium on any machine or browser with zero internet access. Ideal for fast subject/sky masking, editor recipe grading, and large offline shoots.',
+          rows: [
+            ['Subject, Face & Horizon Masking', 'Full Offline Support'],
+            ['Editor Style & 1–4 Variation Grading', 'Full Offline Support'],
+            ['Per-Image Batch Exposure & Color Fit', 'Full Offline Support'],
+            ['Deep Conversational Critique', 'Optional Cloud / Local Model']
+          ]
+        },
+        local: {
+          title: 'Local Downloaded Models',
+          desc: 'Connect your configured local vision-language models directly inside Photorium AI Settings for completely private on-device semantic critique and prompt-driven adjustments.',
+          rows: [
+            ['Private On-Device Inference', '100% Local Disk & GPU'],
+            ['Semantic Scene & Mood Analysis', 'Full Local Support'],
+            ['Editor Technique Translation', 'Full Local Support'],
+            ['External Internet Requirement', 'None After Model Setup']
+          ]
+        },
+        gemini: {
+          title: 'Gemini Cloud Provider',
+          desc: 'Use Gemini for high-context artistic reasoning, multi-reference style breakdown, and nuanced lighting adjustments when an online cloud provider is desired.',
+          rows: [
+            ['Complex Style & Aesthetic Matching', 'Full Cloud Capability'],
+            ['1–4 Creative Variation Reasoning', 'Full Cloud Capability'],
+            ['Mixed-Lighting Batch Interpretation', 'Full Cloud Capability'],
+            ['Offline Fallback', 'Switches Smoothly to Built-In Engine']
+          ]
+        },
+        chatgpt: {
+          title: 'ChatGPT Cloud Provider',
+          desc: 'Switch any tool to ChatGPT in a single click to leverage your preferred reasoning style and natural-language photography coaching alongside live sliders.',
+          rows: [
+            ['Natural-Language Edit Recipes', 'Full Cloud Capability'],
+            ['Per-Image Batch Review & Notes', 'Full Cloud Capability'],
+            ['Interactive Learning Academy Coaching', 'Full Cloud Capability'],
+            ['Offline Fallback', 'Switches Smoothly to Built-In Engine']
+          ]
+        }
+      };
+      const engTitle = document.getElementById('eng-title');
+      const engDesc = document.getElementById('eng-desc');
+      const engMatrix = document.getElementById('eng-matrix');
+      document.querySelectorAll('[data-engine]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-engine') || 'offline';
+          document.querySelectorAll('[data-engine]').forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          const d = engineDetails[key];
+          if (!d) return;
+          if (engTitle) engTitle.textContent = d.title;
+          if (engDesc) engDesc.textContent = d.desc;
+          if (engMatrix) {
+            engMatrix.innerHTML = d.rows.map((r) => '<div class="matrix-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join('');
+          }
+        });
+      });
+
+      // 8. Smooth FAQ Grid Accordion
+      document.querySelectorAll('.faq-item .faq-q').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = btn.closest('.faq-item');
+          if (!item) return;
+          const open = item.classList.toggle('is-open');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      });
+
+      // 9. Multi-Platform Download Resolution + Windows Architecture Recommendation
+      const recEl = document.getElementById('landing-win-rec');
+      const winLink = document.getElementById('landing-win-dl');
+      const winStatus = document.getElementById('landing-win-status');
+      const macLink = document.getElementById('landing-mac-dl');
+      const macStatus = document.getElementById('landing-mac-status');
+      const linuxAppLink = document.getElementById('landing-linux-appimage-dl');
+      const linuxDebLink = document.getElementById('landing-linux-deb-dl');
+      const linuxStatus = document.getElementById('landing-linux-status');
+      const androidLink = document.getElementById('landing-android-dl');
+      const androidStatus = document.getElementById('landing-android-status');
+      const ua = navigator.userAgent || '';
+      const is32 = /Win32|WOW64|i686|x86(?!_64)/i.test(ua) && !/Win64|x64|amd64|arm64/i.test(ua);
+      if (recEl) {
+        recEl.textContent = is32
+          ? 'Recommended for your device: 32-bit build (included inside package)'
+          : 'Recommended for your device: 64-bit build (included inside package)';
+      }
+
+      const detectedOs = /android/i.test(ua)
+        ? 'android'
+        : (/iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+          ? 'ios'
+          : /Macintosh|Mac OS X/i.test(ua)
+            ? 'macos'
+            : /Linux|X11|CrOS/i.test(ua)
+              ? 'linux'
+              : 'windows';
+      document.querySelectorAll('.dl-card[data-dl-os]').forEach((card) => {
+        if (card.getAttribute('data-dl-os') === detectedOs) {
+          card.style.borderColor = 'rgba(61, 214, 255, 0.45)';
+        }
+      });
+
+      function fmtSize(bytes) {
+        const n = Number(bytes || 0);
+        if (!n) return '';
+        return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+      }
+
+      Promise.all([
+        fetch('/api/desktop/artifacts', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]).then(([data]) => {
+        if (!data || !Array.isArray(data.artifacts)) return;
+        const verTag = data.version ? 'v' + String(data.version).replace(/^v/i, '') : 'Latest';
+        const byId = Object.create(null);
+        data.artifacts.forEach((a) => { byId[String(a.id || '')] = a; });
+
+        const winX64Link = document.getElementById('landing-win-x64-dl');
+        const winX64Status = document.getElementById('landing-win-x64-status');
+        const winX64Art = byId['win-x64'];
+        if (winX64Link && winX64Art) {
+          winX64Link.href = winX64Art.releaseUrl || winX64Art.url;
+          winX64Link.setAttribute('download', winX64Art.filename || 'Photorium-Setup-win-x64.exe');
+          if (winX64Status) {
+            winX64Status.textContent = winX64Art.sizeBytes
+              ? verTag + ' · 64-bit installer ready (' + fmtSize(winX64Art.sizeBytes) + ')'
+              : verTag + ' · 64-bit installer ready';
+          }
+        }
+
+        const winX86Link = document.getElementById('landing-win-x86-dl');
+        const winX86Status = document.getElementById('landing-win-x86-status');
+        const winX86Art = byId['win-x86'];
+        if (winX86Link && winX86Art) {
+          winX86Link.href = winX86Art.releaseUrl || winX86Art.url;
+          winX86Link.setAttribute('download', winX86Art.filename || 'Photorium-Setup-win-x86.exe');
+          if (winX86Status) {
+            winX86Status.textContent = winX86Art.sizeBytes
+              ? verTag + ' · 32-bit installer ready (' + fmtSize(winX86Art.sizeBytes) + ')'
+              : verTag + ' · 32-bit installer ready';
+          }
+        }
+
+        const macLink = document.getElementById('landing-mac-dl');
+        const macStatus = document.getElementById('landing-mac-status');
+        const macArt = byId['mac-universal'];
+        if (macLink && macArt) {
+          macLink.href = macArt.releaseUrl || macArt.url;
+          macLink.setAttribute('download', macArt.filename || 'Photorium-mac-universal.dmg');
+          if (macStatus) {
+            macStatus.textContent = macArt.sizeBytes
+              ? verTag + ' · Universal .dmg ready (' + fmtSize(macArt.sizeBytes) + ')'
+              : verTag + ' · Universal .dmg ready';
+          }
+        }
+
+        const lnxApp = byId['linux-appimage'];
+        const lnxDeb = byId['linux-deb'];
+        if (linuxAppLink && lnxApp) {
+          linuxAppLink.href = lnxApp.releaseUrl || lnxApp.url;
+          linuxAppLink.setAttribute('download', lnxApp.filename || 'Photorium-linux-x64.AppImage');
+        }
+        if (linuxDebLink && lnxDeb) {
+          linuxDebLink.href = lnxDeb.releaseUrl || lnxDeb.url;
+          linuxDebLink.setAttribute('download', lnxDeb.filename || 'Photorium-linux-x64.deb');
+        }
+        if (linuxStatus && lnxApp) {
+          linuxStatus.textContent = lnxApp.sizeBytes
+            ? verTag + ' · Linux builds ready (' + fmtSize(lnxApp.sizeBytes) + ')'
+            : verTag + ' · Linux builds ready.';
+        }
+
+        const apkArt = byId['android-apk'];
+        if (androidLink && apkArt) {
+          androidLink.href = apkArt.source === 'local' ? apkArt.url : (apkArt.releaseUrl || apkArt.url);
+          if (apkArt.source === 'local') {
+            androidLink.removeAttribute('target');
+            androidLink.setAttribute('download', 'Photorium.apk');
+          } else {
+            androidLink.setAttribute('download', apkArt.releaseFilename || 'photorium.apk');
+          }
+          if (androidStatus) {
+            const szTxt = apkArt.sizeBytes ? fmtSize(apkArt.sizeBytes) + ' · ' : '';
+            androidStatus.textContent = verTag + ' · ' + szTxt + 'v1 + v2 signed APK · minSDK 24 (Android 7.0–15+) ready.';
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

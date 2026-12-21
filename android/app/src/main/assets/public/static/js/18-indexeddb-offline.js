@@ -1,0 +1,1362 @@
+/* ShutterGlass client part 18: IndexedDB Offline-First Persistence & Sync Queue */
+(() => {
+  if (window.__SG_IDB_INIT__) return;
+  window.__SG_IDB_INIT__ = true;
+
+  const DB_NAME = 'ShutterGlassOfflineDB';
+  const DB_VERSION = 1;
+  let dbInstance = null;
+
+  function openDB() {
+    if (dbInstance) return Promise.resolve(dbInstance);
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        dbInstance = req.result;
+        resolve(dbInstance);
+      };
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('photos')) {
+          db.createObjectStore('photos', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('edits')) {
+          db.createObjectStore('edits', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('blobs')) {
+          db.createObjectStore('blobs', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('syncQueue')) {
+          db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
+        }
+      };
+    });
+  }
+
+  const sgIDB = {
+    async savePhotos(photos) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('photos', 'readwrite');
+        const store = tx.objectStore('photos');
+        for (const p of photos) {
+          store.put(p);
+        }
+        return new Promise((res, rej) => {
+          tx.oncomplete = () => res(true);
+          tx.onerror = () => rej(tx.error);
+        });
+      } catch (err) {
+        console.warn('IDB savePhotos error:', err);
+      }
+    },
+    async loadPhotos() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('photos', 'readonly');
+        const store = tx.objectStore('photos');
+        const req = store.getAll();
+        return new Promise((res, rej) => {
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => rej(req.error);
+        });
+      } catch (err) {
+        console.warn('IDB loadPhotos error:', err);
+        return [];
+      }
+    },
+    async savePhotoEdit(id, editStr) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('edits', 'readwrite');
+        tx.objectStore('edits').put({ id, edit: editStr, updatedAt: Date.now() });
+        return new Promise((res) => { tx.oncomplete = () => res(true); });
+      } catch (err) {
+        console.warn('IDB savePhotoEdit error:', err);
+      }
+    },
+    async loadPhotoEdit(id) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('edits', 'readonly');
+        const req = tx.objectStore('edits').get(id);
+        return new Promise((res) => {
+          req.onsuccess = () => res(req.result ? req.result.edit : null);
+          req.onerror = () => res(null);
+        });
+      } catch (err) {
+        return null;
+      }
+    },
+    async enqueueSync(method, url, body) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('syncQueue', 'readwrite');
+        tx.objectStore('syncQueue').add({ method, url, body, time: Date.now() });
+        tx.oncomplete = () => {
+          if (typeof window.__refreshSyncIndicator === 'function') {
+            window.__refreshSyncIndicator();
+          }
+        };
+      } catch (err) {
+        console.warn('IDB enqueueSync error:', err);
+      }
+    },
+    async processSyncQueue() {
+      if (!navigator.onLine) return;
+      try {
+        const db = await openDB();
+        const tx = db.transaction('syncQueue', 'readwrite');
+        const store = tx.objectStore('syncQueue');
+        const req = store.getAll();
+        req.onsuccess = async () => {
+          const items = req.result || [];
+          for (const item of items) {
+            try {
+              const res = await fetch(item.url, {
+                method: item.method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(item.body)
+              });
+              if (res.ok) {
+                const delTx = db.transaction('syncQueue', 'readwrite');
+                delTx.objectStore('syncQueue').delete(item.id);
+                delTx.oncomplete = () => {
+                  if (typeof window.__refreshSyncIndicator === 'function') {
+                    window.__refreshSyncIndicator();
+                  }
+                };
+              }
+            } catch (_) {}
+          }
+        };
+      } catch (_) {}
+    },
+    async getPendingCount() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('syncQueue', 'readonly');
+        const req = tx.objectStore('syncQueue').count();
+        return new Promise((res) => {
+          req.onsuccess = () => res(req.result || 0);
+          req.onerror = () => res(0);
+        });
+      } catch (_) {
+        return 0;
+      }
+    },
+    async getPendingItems() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction('syncQueue', 'readonly');
+        const req = tx.objectStore('syncQueue').getAll();
+        return new Promise((res) => {
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => res([]);
+        });
+      } catch (_) {
+        return [];
+      }
+    },
+    async getStats() {
+      try {
+        const db = await openDB();
+        const [photos, edits, pending] = await Promise.all([
+          new Promise((res) => {
+            try {
+              const req = db.transaction('photos', 'readonly').objectStore('photos').count();
+              req.onsuccess = () => res(req.result || 0);
+              req.onerror = () => res(0);
+            } catch (_) { res(0); }
+          }),
+          new Promise((res) => {
+            try {
+              const req = db.transaction('edits', 'readonly').objectStore('edits').count();
+              req.onsuccess = () => res(req.result || 0);
+              req.onerror = () => res(0);
+            } catch (_) { res(0); }
+          }),
+          this.getPendingCount()
+        ]);
+        return { photos, edits, pending };
+      } catch (_) {
+        return { photos: 0, edits: 0, pending: 0 };
+      }
+    }
+  };
+  window.sgIDB = sgIDB;
+
+  // Offline banner indicator
+  const banner = document.createElement('div');
+  banner.id = 'sg-offline-banner';
+  banner.setAttribute('role', 'status');
+  banner.setAttribute('aria-live', 'polite');
+  banner.hidden = true;
+  banner.innerHTML = '<span class="sg-off-dot"></span><span>Offline Mode — Operating locally from IndexedDB persistence cache. Changes will sync when reconnected.</span>';
+  document.body.appendChild(banner);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #sg-offline-banner {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100002;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(217, 119, 6, 0.95);
+      border: 1px solid rgba(253, 230, 138, 0.4);
+      color: #fff;
+      font: 600 12px system-ui, sans-serif;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      backdrop-filter: blur(10px);
+      transition: opacity .25s ease;
+    }
+    #sg-offline-banner[hidden] { display: none !important; }
+    .sg-off-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fef08a;
+      box-shadow: 0 0 8px #fef08a;
+      animation: sgoffpulse 1.5s infinite;
+    }
+    @keyframes sgoffpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  `;
+  document.head.appendChild(style);
+
+  function updateOnlineStatus() {
+    const online = navigator.onLine;
+    banner.hidden = online;
+    if (!online) {
+      if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Offline Mode', 'offline');
+      sgIDB.processSyncQueue();
+    } else {
+      if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Synced', 'synced');
+      sgIDB.processSyncQueue();
+    }
+  }
+
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+  setTimeout(updateOnlineStatus, 1000);
+
+  // Hook into fetch / offline caching for robust offline resilience
+  const origFetch = window.fetch;
+  window.fetch = async function(input, init) {
+    const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+    const method = (init && init.method) || 'GET';
+    if (!navigator.onLine) {
+      if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Offline Mode', 'offline');
+      if (method === 'GET' && url.includes('/photos?')) {
+        const local = await sgIDB.loadPhotos();
+        return new Response(JSON.stringify(local), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (method === 'PATCH' && url.includes('/photos/')) {
+        const idMatch = url.match(/\/photos\/(\d+)/);
+        if (idMatch) {
+          const id = Number(idMatch[1]);
+          try {
+            const body = init && init.body ? JSON.parse(init.body) : {};
+            if (body.edit) await sgIDB.savePhotoEdit(id, body.edit);
+            await sgIDB.enqueueSync('PATCH', url, body);
+            if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Offline Mode', 'offline');
+            return new Response(JSON.stringify({ ok: true, offline: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          } catch (_) {}
+        }
+      }
+    } else {
+      if (method === 'PATCH' || method === 'POST' || method === 'PUT') {
+        if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Syncing...', 'syncing');
+      }
+    }
+    try {
+      const res = await origFetch(input, init);
+      if (res.ok) {
+        if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Synced', 'synced');
+      }
+      if (res.ok && method === 'GET' && url.includes('/photos')) {
+        const clone = res.clone();
+        clone.json().then(data => {
+          if (Array.isArray(data)) sgIDB.savePhotos(data);
+        }).catch(() => {});
+      }
+      return res;
+    } catch (err) {
+      if (!navigator.onLine && method === 'GET' && url.includes('/photos')) {
+        if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Offline Mode', 'offline');
+        const local = await sgIDB.loadPhotos();
+        return new Response(JSON.stringify(local), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Offline Mode', 'offline');
+      throw err;
+    }
+  };
+
+  // Subtle Sync Status Indicator in UI (#top)
+  const syncStatusEl = document.createElement('div');
+  syncStatusEl.id = 'sg-sync-status';
+  syncStatusEl.className = 'sg-sync-pill';
+  syncStatusEl.setAttribute('role', 'status');
+  syncStatusEl.setAttribute('aria-haspopup', 'true');
+  syncStatusEl.setAttribute('tabindex', '0');
+  syncStatusEl.innerHTML = '<span class="sg-sync-dot synced" id="sg-sync-dot"></span><span id="sg-sync-label">Synced</span>';
+  
+  function attachSyncStatus() {
+    const topBar = document.getElementById('top');
+    if (topBar && !document.getElementById('sg-sync-status')) {
+      topBar.appendChild(syncStatusEl);
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', attachSyncStatus);
+  } else {
+    attachSyncStatus();
+  }
+  setTimeout(attachSyncStatus, 500);
+
+  // Detailed Tooltip on Hover
+  const syncTooltipEl = document.createElement('div');
+  syncTooltipEl.id = 'sg-sync-tooltip';
+  syncTooltipEl.className = 'sg-sync-tooltip';
+  syncTooltipEl.setAttribute('role', 'tooltip');
+  document.body.appendChild(syncTooltipEl);
+
+  const syncStyle = document.createElement('style');
+  syncStyle.textContent = `
+    .sg-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #cbd5e1;
+      font: 600 11px system-ui, sans-serif;
+      white-space: nowrap;
+      margin-left: 4px;
+      margin-right: 4px;
+      cursor: pointer;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      transition: border-color 0.15s ease, background 0.15s ease;
+      outline: none;
+    }
+    .sg-sync-pill:hover,
+    .sg-sync-pill:focus-visible {
+      border-color: rgba(0, 229, 255, 0.6);
+      background: rgba(15, 28, 56, 0.9);
+    }
+    .sg-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sg-sync-dot.synced {
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+    }
+    .sg-sync-dot.syncing {
+      background: #38bdf8;
+      box-shadow: 0 0 6px #38bdf8;
+      animation: sgsyncpulse 1s infinite;
+    }
+    .sg-sync-dot.offline {
+      background: #fbbf24;
+      box-shadow: 0 0 6px #fbbf24;
+    }
+    @keyframes sgsyncpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    /* Detailed Hover Tooltip Styles */
+    .sg-sync-tooltip {
+      position: fixed;
+      z-index: 100020;
+      width: 300px;
+      max-width: calc(100vw - 20px);
+      background: rgba(10, 18, 36, 0.98);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #f1f5f9;
+      font: 500 11.5px/1.4 system-ui, -apple-system, sans-serif;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7), 0 0 20px rgba(0, 229, 255, 0.16);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .sg-sync-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .sg-st-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+    .sg-st-title {
+      font-weight: 700;
+      font-size: 12px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sg-st-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .sg-st-badge.synced {
+      background: rgba(74, 222, 128, 0.16);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+    .sg-st-badge.syncing {
+      background: rgba(56, 189, 248, 0.16);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .sg-st-badge.offline {
+      background: rgba(251, 191, 36, 0.16);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+    .sg-st-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 4px 0;
+      font-size: 11px;
+    }
+    .sg-st-lbl {
+      color: #94a3b8;
+    }
+    .sg-st-val {
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .sg-st-val.highlight-active {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .sg-st-val.highlight-synced {
+      color: #4ade80;
+    }
+    .sg-st-divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.06);
+      margin: 6px 0;
+    }
+    .sg-st-empty-queue {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: rgba(74, 222, 128, 0.08);
+      border: 1px solid rgba(74, 222, 128, 0.2);
+      border-radius: 6px;
+      color: #86efac;
+      font-size: 10.5px;
+      margin: 4px 0 6px;
+    }
+    .sg-st-queue-box {
+      margin: 5px 0 6px;
+    }
+    .sg-st-queue-title {
+      font-size: 10px;
+      color: #94a3b8;
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+    .sg-st-queue-list {
+      margin: 0;
+      padding: 4px 6px;
+      list-style: none;
+      background: rgba(0, 0, 0, 0.32);
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      max-height: 84px;
+      overflow-y: auto;
+      font-family: var(--mono, monospace);
+      font-size: 10px;
+    }
+    .sg-st-queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      color: #cbd5e1;
+      padding: 2px 0;
+    }
+    .sg-st-queue-item + .sg-st-queue-item {
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .sg-st-queue-method {
+      color: var(--accent, #00e5ff);
+      font-weight: 700;
+    }
+    .sg-st-queue-url {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+      min-width: 0;
+      color: #e2e8f0;
+    }
+    .sg-st-queue-time {
+      color: #64748b;
+      flex: none;
+      font-size: 9.5px;
+    }
+    .sg-st-queue-more {
+      color: #94a3b8;
+      font-size: 9.5px;
+      text-align: center;
+      padding-top: 2px;
+    }
+    .sg-st-ftr {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10px;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+  `;
+  document.head.appendChild(syncStyle);
+
+  let currentSyncText = 'Synced';
+  let currentSyncMode = 'synced';
+
+  async function renderTooltipDetails() {
+    const stats = await sgIDB.getStats();
+    const items = await sgIDB.getPendingItems();
+    const isOnline = navigator.onLine;
+    const mode = !isOnline ? 'offline' : (stats.pending > 0 ? 'syncing' : 'synced');
+    const badgeLabel = !isOnline ? 'Offline' : (stats.pending > 0 ? 'Syncing' : 'Synced');
+
+    let queueHtml = '';
+    if (items && items.length > 0) {
+      queueHtml = `
+        <div class="sg-st-queue-box">
+          <div class="sg-st-queue-title">Pending Upload Queue (${items.length}):</div>
+          <ul class="sg-st-queue-list">
+            ${items.slice(0, 5).map(it => {
+              const urlPath = (it.url || '').replace(/^.*\/api\//, '/api/');
+              const secAgo = Math.max(0, Math.round((Date.now() - (it.time || Date.now())) / 1000));
+              return `<li class="sg-st-queue-item"><span class="sg-st-queue-method">${it.method || 'POST'}</span> <span class="sg-st-queue-url">${urlPath}</span> <span class="sg-st-queue-time">${secAgo}s ago</span></li>`;
+            }).join('')}
+            ${items.length > 5 ? `<li class="sg-st-queue-more">+${items.length - 5} more queued for upload</li>` : ''}
+          </ul>
+        </div>
+      `;
+    } else {
+      queueHtml = `
+        <div class="sg-st-empty-queue">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>0 pending items queued for upload (All changes synced)</span>
+        </div>
+      `;
+    }
+
+    syncTooltipEl.innerHTML = `
+      <div class="sg-st-hdr">
+        <span class="sg-st-title">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          IndexedDB Synchronization
+        </span>
+        <span class="sg-st-badge ${mode}">${badgeLabel}</span>
+      </div>
+      <div class="sg-st-row">
+        <span class="sg-st-lbl">Pending for Upload:</span>
+        <span class="sg-st-val ${stats.pending > 0 ? 'highlight-active' : 'highlight-synced'}">
+          ${stats.pending} item${stats.pending === 1 ? '' : 's'} queued
+        </span>
+      </div>
+      ${queueHtml}
+      <div class="sg-st-divider"></div>
+      <div class="sg-st-row">
+        <span class="sg-st-lbl">Photos in IndexedDB:</span>
+        <span class="sg-st-val">${stats.photos} photo records</span>
+      </div>
+      <div class="sg-st-row">
+        <span class="sg-st-lbl">Stored Photo Edits:</span>
+        <span class="sg-st-val">${stats.edits} cached history edits</span>
+      </div>
+      <div class="sg-st-row">
+        <span class="sg-st-lbl">Local Database:</span>
+        <span class="sg-st-val">ShutterGlassOfflineDB</span>
+      </div>
+      <div class="sg-st-ftr">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>${stats.pending > 0 
+          ? (isOnline ? 'Uploading queued items to server database...' : 'Queued in IndexedDB. Will auto-sync when online.') 
+          : 'All edits and photo metadata are safe in IndexedDB.'}</span>
+      </div>
+    `;
+
+    syncStatusEl.setAttribute('title', `IndexedDB Status: ${stats.pending} pending items queued for upload · ${stats.photos} photos cached · State: ${badgeLabel}`);
+  }
+
+  function positionSyncTooltip() {
+    const rect = syncStatusEl.getBoundingClientRect();
+    const tooltipWidth = 300;
+    let left = rect.left + (rect.width / 2) - (tooltipWidth / 2);
+    if (left + tooltipWidth > window.innerWidth - 12) {
+      left = window.innerWidth - tooltipWidth - 12;
+    }
+    if (left < 12) left = 12;
+    syncTooltipEl.style.top = (rect.bottom + 8) + 'px';
+    syncTooltipEl.style.left = left + 'px';
+  }
+
+  let tooltipHideTimeout = null;
+  async function showSyncTooltip() {
+    clearTimeout(tooltipHideTimeout);
+    await renderTooltipDetails();
+    positionSyncTooltip();
+    syncTooltipEl.classList.add('visible');
+  }
+
+  function hideSyncTooltip() {
+    tooltipHideTimeout = setTimeout(() => {
+      syncTooltipEl.classList.remove('visible');
+    }, 150);
+  }
+
+  syncStatusEl.addEventListener('mouseenter', showSyncTooltip);
+  syncStatusEl.addEventListener('mouseleave', hideSyncTooltip);
+  syncStatusEl.addEventListener('focus', showSyncTooltip);
+  syncStatusEl.addEventListener('blur', hideSyncTooltip);
+  syncStatusEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (syncTooltipEl.classList.contains('visible')) {
+      syncTooltipEl.classList.remove('visible');
+    } else {
+      showSyncTooltip();
+    }
+  });
+
+  syncTooltipEl.addEventListener('mouseenter', () => clearTimeout(tooltipHideTimeout));
+  syncTooltipEl.addEventListener('mouseleave', hideSyncTooltip);
+  document.addEventListener('click', (e) => {
+    if (!syncStatusEl.contains(e.target) && !syncTooltipEl.contains(e.target)) {
+      syncTooltipEl.classList.remove('visible');
+    }
+  });
+
+  window.__refreshSyncIndicator = async function() {
+    const count = await sgIDB.getPendingCount();
+    const online = navigator.onLine;
+    if (!online) {
+      window.setSyncStatus(count > 0 ? `Offline (${count})` : 'Offline Mode', 'offline');
+    } else if (count > 0) {
+      window.setSyncStatus(`Syncing (${count})...`, 'syncing');
+    } else {
+      window.setSyncStatus('Synced', 'synced');
+    }
+    if (syncTooltipEl.classList.contains('visible')) {
+      await renderTooltipDetails();
+      positionSyncTooltip();
+    }
+  };
+
+  window.setSyncStatus = function(text, mode) {
+    currentSyncText = text;
+    currentSyncMode = mode || 'synced';
+    const label = document.getElementById('sg-sync-label');
+    const dot = document.getElementById('sg-sync-dot');
+    if (label) label.textContent = text;
+    if (dot) {
+      dot.className = 'sg-sync-dot ' + currentSyncMode;
+    }
+    attachSyncStatus();
+  };
+
+  setInterval(() => {
+    if (typeof window.__refreshSyncIndicator === 'function') {
+      window.__refreshSyncIndicator();
+    }
+  }, 10000);
+
+  // App Update Notification & Real Update mechanism for downloaded / standalone app
+  const updateBanner = document.createElement('div');
+  updateBanner.id = 'sg-update-notification';
+  updateBanner.setAttribute('role', 'status');
+  updateBanner.setAttribute('aria-live', 'polite');
+  updateBanner.hidden = true;
+  updateBanner.innerHTML = `
+    <div class="sg-upd-content">
+      <div class="sg-upd-icon">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </div>
+      <div class="sg-upd-body">
+        <div class="sg-upd-title" id="sg-upd-title-text">New Update Available</div>
+        <div class="sg-upd-desc" id="sg-upd-desc-text">A newer version of Photorium is ready. Refresh now to get the latest features.</div>
+        <div class="sg-upd-notes" id="sg-upd-notes" hidden></div>
+        <div class="sg-upd-prog-wrap" id="sg-upd-prog-wrap" hidden>
+          <div class="sg-upd-prog-track"><div class="sg-upd-prog-bar" id="sg-upd-prog-bar"></div></div>
+          <div class="sg-upd-prog-txt" id="sg-upd-prog-txt">Preparing differential download...</div>
+        </div>
+      </div>
+      <div class="sg-upd-actions">
+        <button type="button" id="sg-apply-update-btn">Update Now</button>
+        <button type="button" id="sg-dismiss-update-btn" title="Dismiss" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(updateBanner);
+
+  const updateStyle = document.createElement('style');
+  updateStyle.textContent = `
+    #sg-update-notification {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 100005;
+      max-width: min(450px, calc(100vw - 20px));
+      background: rgba(11, 20, 38, 0.96);
+      border: 1px solid rgba(0, 229, 255, 0.5);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: #f8fafc;
+      font: 500 12px system-ui, -apple-system, sans-serif;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(0, 229, 255, 0.18);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+      transition: transform .25s ease, opacity .25s ease;
+      animation: sgSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes sgSlideDown {
+      from { transform: translateY(-16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    #sg-update-notification[hidden] { display: none !important; }
+    .sg-upd-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sg-upd-icon {
+      flex: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: rgba(0, 229, 255, 0.14);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--accent, #00e5ff);
+    }
+    .sg-upd-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .sg-upd-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #ffffff;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+    }
+    .sg-upd-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.35;
+      margin-top: 1px;
+    }
+    .sg-upd-notes {
+      font-size: 10.5px;
+      color: #bae6fd;
+      line-height: 1.35;
+      margin-top: 4px;
+      background: rgba(14, 165, 233, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 6px;
+      padding: 4px 7px;
+      word-break: break-word;
+    }
+    .sg-upd-prog-wrap {
+      margin-top: 6px;
+    }
+    .sg-upd-prog-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: hidden;
+    }
+    .sg-upd-prog-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00e5ff, #38bdf8);
+      transition: width 0.2s ease;
+    }
+    .sg-upd-prog-txt {
+      font-size: 10px;
+      color: #cbd5e1;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sg-upd-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+    #sg-apply-update-btn {
+      background: var(--accent, #00e5ff);
+      color: var(--on-accent, #031525);
+      border: 1px solid var(--accent, #00e5ff);
+      border-radius: 7px;
+      padding: 6px 12px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    #sg-apply-update-btn:hover {
+      background: #38bdf8;
+    }
+    #sg-apply-update-btn:active {
+      transform: scale(0.97);
+    }
+    #sg-apply-update-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+    #sg-dismiss-update-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px;
+      border-radius: 4px;
+    }
+    #sg-dismiss-update-btn:hover {
+      color: #f1f5f9;
+    }
+    @media (max-width: 600px) {
+      #sg-update-notification {
+        top: 46px;
+        left: 8px;
+        right: 8px;
+        max-width: none;
+        padding: 8px 10px;
+      }
+    }
+  `;
+  document.head.appendChild(updateStyle);
+
+  function compareSemver(a, b) {
+    const pa = String(a || '').replace(/^v/i, '').split(/[-+]/)[0].split('.').map(n => parseInt(n, 10) || 0);
+    const pb = String(b || '').replace(/^v/i, '').split(/[-+]/)[0].split('.').map(n => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const av = pa[i] || 0;
+      const bv = pb[i] || 0;
+      if (av > bv) return 1;
+      if (av < bv) return -1;
+    }
+    return 0;
+  }
+
+  function formatBytesShort(bytes) {
+    const n = Number(bytes || 0);
+    if (!Number.isFinite(n) || n <= 0) return '0 B';
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  let readyToRestart = false;
+  let unsubUpdateProgress = null;
+
+  function setProgressUI(visible, pct, text) {
+    const wrap = document.getElementById('sg-upd-prog-wrap');
+    const bar = document.getElementById('sg-upd-prog-bar');
+    const txt = document.getElementById('sg-upd-prog-txt');
+    if (wrap) wrap.hidden = !visible;
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, Number(pct || 0)))}%`;
+    if (txt && text !== undefined) txt.textContent = text;
+  }
+
+  async function performAppUpdate() {
+    const btn = document.getElementById('sg-apply-update-btn');
+    const desc = document.getElementById('sg-upd-desc-text');
+    const notes = document.getElementById('sg-upd-notes');
+    const latestCheck = window.__SG_LAST_UPDATE_CHECK__ || null;
+    const isDesktop = Boolean(window.__PHOTORIUM_DESKTOP__);
+    const isAndroid = /Android/i.test(navigator.userAgent) || Boolean(window.Capacitor);
+
+    if (readyToRestart && isDesktop && typeof window.__PHOTORIUM_DESKTOP__.restartAndApplyUpdate === 'function') {
+      if (btn) {
+        btn.textContent = 'Restarting...';
+        btn.disabled = true;
+      }
+      await window.__PHOTORIUM_DESKTOP__.restartAndApplyUpdate();
+      return;
+    }
+
+    // 1. Desktop Electron differential delta update
+    if (isDesktop && latestCheck && latestCheck.deltaSupported && Array.isArray(latestCheck.changedFiles) && latestCheck.changedFiles.length && latestCheck.feedBaseUrl && typeof window.__PHOTORIUM_DESKTOP__.applyDeltaUpdate === 'function') {
+      if (btn) {
+        btn.textContent = 'Applying Delta...';
+        btn.disabled = true;
+      }
+      setProgressUI(true, 4, `Downloading ${latestCheck.changedFiles.length} changed files...`);
+      if (typeof unsubUpdateProgress === 'function') unsubUpdateProgress();
+      if (typeof window.__PHOTORIUM_DESKTOP__.onUpdateProgress === 'function') {
+        unsubUpdateProgress = window.__PHOTORIUM_DESKTOP__.onUpdateProgress((p) => {
+          if (!p) return;
+          const label = p.currentFile ? `${p.index || 0}/${p.total || 0}: ${p.currentFile}` : 'Updating...';
+          setProgressUI(true, p.percent || 0, label);
+        });
+      }
+      try {
+        const res = await window.__PHOTORIUM_DESKTOP__.applyDeltaUpdate({
+          targetVersion: latestCheck.latestVersion,
+          changedFiles: latestCheck.changedFiles,
+          feedBaseUrl: latestCheck.feedBaseUrl,
+        });
+        if (typeof unsubUpdateProgress === 'function') {
+          unsubUpdateProgress();
+          unsubUpdateProgress = null;
+        }
+        if (res && res.ok) {
+          readyToRestart = Boolean(res.requiresRestart);
+          setProgressUI(true, 100, `Verified ${res.changedCount} changed files (${formatBytesShort(res.deltaBytes)}).`);
+          if (desc) desc.textContent = `Delta v${res.appliedVersion} staged cleanly without touching your library or database.`;
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = res.requiresRestart ? 'Restart & Apply' : 'Done';
+          }
+          window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'staged', result: res } }));
+          return;
+        }
+        if (notes) {
+          notes.hidden = false;
+          notes.textContent = (res && res.error) ? `Delta fallback: ${res.error}` : 'Opening installer download...';
+        }
+      } catch (_) {}
+      if (btn) btn.disabled = false;
+    }
+
+    // 2. Desktop fallback to GitHub releases / full installer when delta isn't available
+    if (isDesktop && typeof window.__PHOTORIUM_DESKTOP__.openExternal === 'function') {
+      const targetUrl = (latestCheck && latestCheck.releaseUrl) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest';
+      window.__PHOTORIUM_DESKTOP__.openExternal(targetUrl);
+      updateBanner.hidden = true;
+      return;
+    }
+
+    // 3. Android / Capacitor: differential asset sync when web-only delta applies, else direct APK update
+    if (isAndroid) {
+      const hasWebOnlyDelta = Boolean(
+        latestCheck &&
+        latestCheck.deltaSupported &&
+        Array.isArray(latestCheck.changedFiles) &&
+        latestCheck.changedFiles.length &&
+        !latestCheck.requiresNativeRebuild &&
+        !window.Capacitor?.isNativePlatform?.()
+      );
+      if (!hasWebOnlyDelta) {
+        const apkUrl = (latestCheck && latestCheck.apkDownloadUrl) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk';
+        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.2'})...`;
+        if (window.Capacitor && typeof window.Capacitor.openExternal === 'function') {
+          window.Capacitor.openExternal(apkUrl);
+        } else {
+          window.location.href = apkUrl;
+        }
+        updateBanner.hidden = true;
+        return;
+      }
+    }
+
+    // 4. Local/portable Node Express backend differential delta update (when feedBaseUrl exists)
+    if (latestCheck && latestCheck.deltaSupported && Array.isArray(latestCheck.changedFiles) && latestCheck.changedFiles.length && latestCheck.feedBaseUrl) {
+      if (btn) {
+        btn.textContent = 'Applying Delta...';
+        btn.disabled = true;
+      }
+      setProgressUI(true, 25, `Applying ${latestCheck.changedFiles.length} changed files...`);
+      try {
+        const res = await fetch('/api/updates/apply-delta', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetVersion: latestCheck.latestVersion,
+            changedFiles: latestCheck.changedFiles,
+            feedUrl: latestCheck.feedBaseUrl,
+          }),
+        }).then(r => r.json());
+        if (res && res.ok) {
+          setProgressUI(true, 100, `Applied ${res.changedCount} changed files (${formatBytesShort(res.deltaBytes)}). Reloading...`);
+          if (window.__LATEST_DETECTED_VERSION__) {
+            sessionStorage.setItem('sg_active_version', window.__LATEST_DETECTED_VERSION__);
+            localStorage.setItem('sg_app_version', window.__LATEST_DETECTED_VERSION__);
+          }
+          setTimeout(() => window.location.reload(), 650);
+          return;
+        }
+      } catch (_) {}
+    }
+
+    // 5. Web/PWA targeted shell cache refresh (preserves IndexedDB & user data)
+    if (btn) {
+      btn.textContent = 'Updating...';
+      btn.disabled = true;
+    }
+    setProgressUI(true, 60, 'Refreshing updated app shell assets...');
+    const deltaUrls = ['/'];
+    if (latestCheck && Array.isArray(latestCheck.changedFiles)) {
+      for (const f of latestCheck.changedFiles) {
+        const rel = String(typeof f === 'string' ? f : f?.path || '');
+        if (!rel) continue;
+        if (rel.startsWith('public/')) deltaUrls.push('/' + rel.slice('public/'.length));
+        else if (rel.startsWith('dist/')) deltaUrls.push('/' + rel.slice('dist/'.length));
+      }
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        for (const reg of registrations) {
+          try {
+            if (reg.active) reg.active.postMessage({ type: 'CLEAR_DELTA_CACHE', urls: Array.from(new Set(deltaUrls)) });
+            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            await reg.update().catch(() => {});
+          } catch (_) {}
+        }
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(k => k.startsWith('photorium-shell-')).map(k => caches.delete(k)));
+      }
+    } catch (_) {}
+    if (window.__LATEST_DETECTED_VERSION__) {
+      sessionStorage.setItem('sg_active_version', window.__LATEST_DETECTED_VERSION__);
+      localStorage.setItem('sg_app_version', window.__LATEST_DETECTED_VERSION__);
+    }
+    window.location.reload();
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target && e.target.id === 'sg-apply-update-btn') {
+      performAppUpdate();
+    }
+    if (e.target && e.target.id === 'sg-dismiss-update-btn') {
+      updateBanner.hidden = true;
+    }
+  });
+
+  // Track currently active version loaded in this session
+  let activeAppVersion = sessionStorage.getItem('sg_active_version') || localStorage.getItem('sg_app_version') || '';
+
+  async function queryRemoteVersion() {
+    try {
+      const res = await fetch('/api/updates/check?_t=' + Date.now(), {
+        cache: 'no-cache',
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.latestVersion) return data;
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch('https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases/latest?_t=' + Date.now(), {
+        cache: 'no-cache',
+        headers: { 'Cache-Control': 'no-cache', 'Accept': 'application/vnd.github+json' }
+      });
+      if (res.ok) {
+        const gh = await res.json();
+        const tag = (gh.tag_name || '').replace(/^v/i, '');
+        if (tag) return { latestVersion: String(tag), releaseNotes: gh.body || '', releaseUrl: gh.html_url || '' };
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch('/manifest.webmanifest?_t=' + Date.now(), {
+        cache: 'no-cache',
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (res.ok) {
+        const mf = await res.json();
+        if (mf && mf.version) return { latestVersion: String(mf.version) };
+      }
+    } catch (_) {}
+
+    try {
+      const res = await fetch('/api/version?_t=' + Date.now(), {
+        cache: 'no-cache',
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.version) return { latestVersion: String(data.version) };
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  async function checkForUpdates(isManual = false, feedUrl = '') {
+    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
+    if (!navigator.onLine && !feedUrl) {
+      const offRes = { ok: false, offline: true, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
+      window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: offRes } }));
+      return offRes;
+    }
+    try {
+      let checkData = null;
+      if (window.__PHOTORIUM_DESKTOP__ && typeof window.__PHOTORIUM_DESKTOP__.checkForUpdates === 'function') {
+        const desktopRes = await window.__PHOTORIUM_DESKTOP__.checkForUpdates(feedUrl ? { feedUrl } : {});
+        if (desktopRes && (desktopRes.success || desktopRes.ok) && desktopRes.latestVersion) {
+          checkData = desktopRes;
+        }
+      }
+      if (!checkData) {
+        checkData = await queryRemoteVersion();
+      }
+      if (!checkData || !checkData.latestVersion) {
+        const errRes = { ok: false, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
+        if (isManual) window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: errRes } }));
+        return errRes;
+      }
+
+      const effectiveCur = String(checkData.currentVersion || curVer).replace(/^v/i, '');
+      const latestVer = String(checkData.latestVersion).replace(/^v/i, '');
+      const isNewer = Boolean(checkData.hasUpdate) || compareSemver(latestVer, effectiveCur) > 0;
+      const mergedCheck = { ...checkData, currentVersion: effectiveCur, latestVersion: latestVer, hasUpdate: isNewer };
+      window.__SG_LAST_UPDATE_CHECK__ = mergedCheck;
+      window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: isNewer ? 'available' : 'current', check: mergedCheck } }));
+
+      if (!activeAppVersion) {
+        activeAppVersion = effectiveCur;
+        sessionStorage.setItem('sg_active_version', effectiveCur);
+        localStorage.setItem('sg_app_version', effectiveCur);
+      }
+
+      if (isNewer && latestVer !== activeAppVersion) {
+        window.__LATEST_DETECTED_VERSION__ = latestVer;
+        const desc = document.getElementById('sg-upd-desc-text');
+        const notes = document.getElementById('sg-upd-notes');
+        const btn = document.getElementById('sg-apply-update-btn');
+        const isDesktop = Boolean(window.__PHOTORIUM_DESKTOP__);
+        const isAndroid = /Android/i.test(navigator.userAgent) || Boolean(window.Capacitor);
+        const platformName = isDesktop ? 'Desktop App' : isAndroid ? 'Android APK' : 'Web App';
+        const hasDelta = Boolean(mergedCheck.deltaSupported && Array.isArray(mergedCheck.changedFiles) && mergedCheck.changedFiles.length && mergedCheck.feedBaseUrl);
+
+        if (desc) {
+          desc.textContent = `A newer version of Photorium ${platformName} (v${latestVer}) is available!`;
+        }
+        if (notes) {
+          if (hasDelta) {
+            notes.hidden = false;
+            notes.textContent = `Differential update: ${mergedCheck.changedFiles.length} changed files (${formatBytesShort(mergedCheck.deltaBytes)} vs ${formatBytesShort(mergedCheck.fullBytes)} full · ${mergedCheck.savingsPct}% saved)`;
+          } else if (mergedCheck.releaseNotes) {
+            notes.hidden = false;
+            notes.textContent = String(mergedCheck.releaseNotes).slice(0, 140);
+          } else {
+            notes.hidden = true;
+          }
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = readyToRestart
+            ? 'Restart & Apply'
+            : hasDelta
+              ? 'Update Now'
+              : isDesktop
+                ? 'Download Installer'
+                : isAndroid
+                  ? 'Download APK'
+                  : 'Refresh Now';
+        }
+        setProgressUI(false, 0, '');
+        updateBanner.hidden = false;
+      } else if (isManual) {
+        const desc = document.getElementById('sg-upd-desc-text');
+        const notes = document.getElementById('sg-upd-notes');
+        if (notes) notes.hidden = true;
+        setProgressUI(false, 0, '');
+        if (desc) {
+          const old = desc.textContent;
+          desc.textContent = `Photorium is currently up to date (v${effectiveCur}).`;
+          updateBanner.hidden = false;
+          setTimeout(() => { updateBanner.hidden = true; desc.textContent = old; }, 3500);
+        }
+      }
+      return mergedCheck;
+    } catch (_) {
+      return { ok: false, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
+    }
+  }
+
+  // Inject Check for update & Update now UI across Topbar, Diagnostics (#cfgPaneDiag), and Help (#sk)
+  function syncGlobalUpdateSurfaces(detail) {
+    const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
+    const hasUpd = Boolean(c && c.hasUpdate);
+    const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length);
+
+    const topBtn = document.getElementById('sg-top-upd-btn');
+    if (topBtn) {
+      topBtn.textContent = hasUpd ? `Update v${c.latestVersion}` : `v${curVer}`;
+      topBtn.title = hasUpd
+        ? `Update v${c.latestVersion} available — click to review or apply`
+        : `Photorium v${curVer} · Check for update`;
+      topBtn.classList.toggle('on', hasUpd);
+    }
+
+    const diagStatus = document.getElementById('sg-diag-upd-status');
+    const diagApply = document.getElementById('sg-diag-apply-upd');
+    if (diagStatus) {
+      if (hasUpd) {
+        const kb = Math.max(1, Math.round(Number(c.deltaBytes || 0) / 1024));
+        diagStatus.textContent = hasDelta
+          ? `v${c.latestVersion} available (${c.changedFiles.length} changed files · ${kb} KB differential delta, ${c.savingsPct || 0}% saved).`
+          : `v${c.latestVersion} available (currently v${curVer}).`;
+      } else {
+        diagStatus.textContent = `Current version: v${curVer} · Differential SHA-256 sync ready.`;
+      }
+    }
+    if (diagApply) {
+      diagApply.hidden = !hasUpd;
+      diagApply.textContent = readyToRestart ? 'Restart & Apply' : (hasDelta ? 'Update now' : 'Update now');
+    }
+
+    const skStatus = document.getElementById('sg-sk-upd-status');
+    const skApply = document.getElementById('sg-sk-apply-upd');
+    if (skStatus) {
+      skStatus.textContent = hasUpd ? `Update v${c.latestVersion} available` : `Photorium v${curVer} (up to date)`;
+    }
+    if (skApply) skApply.hidden = !hasUpd;
+  }
+
+  function injectUpdateSurfaces() {
+    const hb = document.getElementById('hb');
+    const topEl = document.getElementById('top');
+    if (topEl && !document.getElementById('sg-top-upd-btn')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'sg-top-upd-btn';
+      b.setAttribute('aria-label', 'Check for update');
+      b.title = 'Check for update';
+      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
+      b.onclick = async () => {
+        b.disabled = true;
+        b.textContent = 'Checking…';
+        try {
+          await checkForUpdates(true);
+        } finally {
+          b.disabled = false;
+          syncGlobalUpdateSurfaces();
+        }
+      };
+      if (hb && hb.parentNode === topEl) topEl.insertBefore(b, hb);
+      else topEl.appendChild(b);
+    }
+
+    const diagPane = document.getElementById('cfgPaneDiag');
+    if (diagPane && !document.getElementById('sg-diag-update-card')) {
+      const card = document.createElement('div');
+      card.id = 'sg-diag-update-card';
+      card.className = 'cfg-card';
+      card.style.marginTop = '12px';
+      card.innerHTML = `
+        <b class="hd" style="margin-top:0">Software Updates &amp; Differential Sync</b>
+        <p id="sg-diag-upd-status" class="muted" role="status" style="margin:4px 0 8px">Checking version status...</p>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" id="sg-diag-check-upd">Check for update</button>
+          <button type="button" id="sg-diag-apply-upd" hidden>Update now</button>
+        </div>
+      `;
+      diagPane.appendChild(card);
+      card.querySelector('#sg-diag-check-upd')?.addEventListener('click', async () => {
+        await checkForUpdates(true);
+        syncGlobalUpdateSurfaces();
+      });
+      card.querySelector('#sg-diag-apply-upd')?.addEventListener('click', () => performAppUpdate());
+    }
+
+    const skDlg = document.getElementById('sk');
+    if (skDlg && !document.getElementById('sg-sk-update-bar')) {
+      const bar = document.createElement('div');
+      bar.id = 'sg-sk-update-bar';
+      bar.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);font-size:12px;';
+      bar.innerHTML = `
+        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.2</span>
+        <button type="button" id="sg-sk-check-upd">Check for update</button>
+        <button type="button" id="sg-sk-apply-upd" hidden>Update now</button>
+      `;
+      skDlg.appendChild(bar);
+      bar.querySelector('#sg-sk-check-upd')?.addEventListener('click', async () => {
+        await checkForUpdates(true);
+        syncGlobalUpdateSurfaces();
+      });
+      bar.querySelector('#sg-sk-apply-upd')?.addEventListener('click', () => performAppUpdate());
+    }
+    syncGlobalUpdateSurfaces();
+  }
+
+  window.addEventListener('sg:update-status-changed', (ev) => syncGlobalUpdateSurfaces(ev?.detail));
+  window.checkForAppUpdates = (feedUrl = '') => checkForUpdates(true, feedUrl);
+  window.applyAppDeltaUpdate = () => performAppUpdate();
+  window.sgUpdater = {
+    check: (feedUrl = '') => checkForUpdates(true, feedUrl),
+    checkQuiet: (feedUrl = '') => checkForUpdates(false, feedUrl),
+    apply: () => performAppUpdate(),
+    getStatus: () => window.__SG_LAST_UPDATE_CHECK__ || null,
+    setProgress: setProgressUI,
+  };
+  window.simulateUpdateAvailable = (testVer = '1.86.3') => {
+    window.__LATEST_DETECTED_VERSION__ = testVer;
+    window.__SG_LAST_UPDATE_CHECK__ = {
+      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.2'),
+      latestVersion: testVer,
+      hasUpdate: true,
+      deltaSupported: false,
+      changedFiles: [],
+    };
+    const desc = document.getElementById('sg-upd-desc-text');
+    if (desc) {
+      desc.textContent = `A newer version of Photorium (v${testVer}) is ready. Refresh now to get the latest features.`;
+    }
+    updateBanner.hidden = false;
+    syncGlobalUpdateSurfaces({ check: window.__SG_LAST_UPDATE_CHECK__ });
+  };
+
+  injectUpdateSurfaces();
+  setTimeout(() => checkForUpdates(false), 800);
+  setInterval(() => checkForUpdates(false), 30 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdates(false);
+  });
+  window.addEventListener('focus', () => checkForUpdates(false));
+  window.addEventListener('online', () => checkForUpdates(false));
+})();

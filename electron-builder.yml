@@ -1,0 +1,109 @@
+appId: app.photorium.studio
+productName: Photorium
+copyright: Copyright © 2026 Photorium Studio (photorium.app.help@gmail.com)
+npmRebuild: false
+publish:
+  provider: github
+  owner: Kirollos000
+  repo: ShutterGlass-Studio
+directories:
+  output: dist-native
+asar: true
+asarUnpack:
+  - "**/*.node"
+  - "**/*.wasm"
+  - "**/*.dylib"
+  - "**/*.dll"
+  - "**/*.so*"
+files:
+  - "electron/**/*"
+  - "dist/**/*"
+  - "dist-server/**/*"
+  - "public/static/**/*"
+  - "public/assets/**/*"
+  - "public/legal/**/*"
+  - "public/store/**/*"
+  - "public/pricing.html"
+  - "public/icon-*.png"
+  - "public/apple-touch-icon.png"
+  - "public/logo.svg"
+  - "public/sw.js"
+  - "public/manifest.webmanifest"
+  - "package.json"
+  - "VERSION"
+  - "releases.json"
+  - "firebase-applet-config.json"
+  - "firestore.rules"
+  - "node_modules/better-sqlite3/**/*"
+  - "node_modules/bindings/**/*"
+  - "node_modules/file-uri-template/**/*"
+  - "node_modules/node-addon-api/**/*"
+  - "node_modules/node-sqlite3-wasm/**/*"
+  - "node_modules/sharp/**/*"
+  - "node_modules/@img/**/*"
+  - "node_modules/detect-libc/**/*"
+  - "node_modules/semver/**/*"
+  - "!node_modules/.bin/**/*"
+  - "!node_modules/.cache/**/*"
+  - "!node_modules/.vite/**/*"
+  - "!node_modules/@esbuild/**/*"
+  - "!node_modules/esbuild/**/*"
+  - "!node_modules/@rolldown/**/*"
+  - "!node_modules/rolldown/**/*"
+  - "!node_modules/vite/**/*"
+  - "!node_modules/@vitejs/**/*"
+  - "!node_modules/@tailwindcss/**/*"
+  - "!node_modules/tsx/**/*"
+  - "!node_modules/typescript/**/*"
+  - "!public/download/**/*"
+  - "!library/**/*"
+  - "!android/**/*"
+  - "!src-tauri/**/*"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+        - ia32
+  icon: src-tauri/icons/icon.ico
+  artifactName: Photorium-Setup-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Photorium Studio
+  artifactName: Photorium-Setup-win-${arch}.${ext}
+mac:
+  category: public.app-category.photography
+  icon: public/icon-512.png
+  hardenedRuntime: false
+  mergeASARs: true
+  x64ArchFiles: "**/node_modules/**/*"
+  singleArchFiles: "**/node_modules/**/*"
+  target:
+    - target: dmg
+      arch:
+        - universal
+  artifactName: Photorium-mac-${arch}.${ext}
+dmg:
+  artifactName: Photorium-mac-${arch}.${ext}
+linux:
+  category: Graphics
+  maintainer: Photorium Studio <photorium.app.help@gmail.com>
+  vendor: Photorium Studio
+  icon: public/icon-512.png
+  synopsis: Non-destructive GPU RAW & AI Photo Studio
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  artifactName: Photorium-linux-${arch}.${ext}
+appImage:
+  artifactName: Photorium-linux-x64.AppImage
+deb:
+  artifactName: Photorium-linux-x64.deb

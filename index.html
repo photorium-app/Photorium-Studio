@@ -1,0 +1,3151 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Photorium</title><script>(function(){try{var g=typeof globalThis!=='undefined'?globalThis:(typeof window!=='undefined'?window:self);var esc=function(v){if(arguments.length===0)throw new TypeError('1 argument required');var s=String(v),l=s.length,i=-1,c,r='',f=s.charCodeAt(0);if(l===1&&f===0x002D)return'\\'+s;while(++i<l){c=s.charCodeAt(i);if(c===0x0000){r+='\uFFFD';continue}if((c>=0x0001&&c<=0x001F)||c===0x007F||(i===0&&c>=0x0030&&c<=0x0039)||(i===1&&c>=0x0030&&c<=0x0039&&f===0x002D)){r+='\\'+c.toString(16)+' ';continue}if(c>=0x0080||c===0x002D||c===0x005F||(c>=0x0030&&c<=0x0039)||(c>=0x0041&&c<=0x005A)||(c>=0x0061&&c<=0x007A)){r+=s.charAt(i);continue}r+='\\'+s.charAt(i)}return r};var cObj=(g&&typeof g.CSS==='object'&&g.CSS)?g.CSS:{};if(typeof cObj.escape!=='function')cObj.escape=esc;if(typeof cObj.supports!=='function')cObj.supports=function(){return true};if(g)g.CSS=cObj;if(g&&typeof g.sgCssEscape!=='function')g.sgCssEscape=cObj.escape;if(typeof window!=='undefined'){if(!window.CSS)window.CSS=cObj;window.sgEscapeCssSelector=function(val){var api=window.CSS||(g&&g.CSS);return(api&&typeof api.escape==='function')?api.escape(val):esc(val)}}}catch(_){}})();</script><link rel=icon type="image/png" sizes="192x192" href="/icon-192.png"><link rel=icon type="image/png" sizes="512x512" href="/icon-512.png"><link rel=icon type="image/svg+xml" href="/logo.svg"><link rel=apple-touch-icon href="/apple-touch-icon.png"><meta name=description content="Pro non-destructive WebGL2 & WebGPU RAW photo studio with 14-bit sensor demosaicing, advanced batch image processing, 3D LUT film emulation, and live WebUSB camera tethering."><meta property=og:type content="website"><meta property=og:site_name content="Photorium"><meta property=og:title content="Photorium"><meta property=og:description content="Pro non-destructive WebGL2 & WebGPU RAW photo studio with 14-bit sensor demosaicing, advanced batch image processing, 3D LUT film emulation, and live WebUSB camera tethering."><meta property=og:image content="/store/store-banner.png"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Photorium"><meta name="twitter:description" content="Pro non-destructive WebGL2 & WebGPU RAW photo studio with 14-bit sensor demosaicing, advanced batch image processing, 3D LUT film emulation, and live WebUSB camera tethering."><meta name="twitter:image" content="/store/store-banner.png"><meta name="theme-color" content="#060b18"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Photorium"><link rel="manifest" href="/manifest.webmanifest"><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Photorium","applicationCategory":"PhotographyApplication","operatingSystem":"All","softwareVersion":"1.86.6","description":"Professional non-destructive WebGL2 and WebGPU RAW photo editor and catalog with 14-bit sensor demosaicing, 3D LUT color grading, and WebUSB camera tethering.","offers":{"@type":"AggregateOffer","lowPrice":"10.00","highPrice":"100.00","priceCurrency":"USD"}}</script>
+<link rel="stylesheet" href="/static/css/tokens.css">
+<link rel="stylesheet" href="/static/css/layout.css">
+<link rel="stylesheet" href="/static/css/components.css">
+<link rel="stylesheet" href="/static/css/themes.css">
+<link rel="stylesheet" href="/static/css/02-lrc-pro.css">
+<link rel="stylesheet" href="/static/css/03-info-guides.css">
+<link rel="stylesheet" href="/static/css/04-publish-ready.css">
+<link rel="stylesheet" href="/static/css/05-exif-viewer.css">
+<link rel="stylesheet" href="/static/css/06-gemini-studio.css">
+<link rel="stylesheet" href="/static/css/07-lens-overlay.css">
+<link rel="stylesheet" href="/static/css/05-lrc2026.css">
+<link rel="stylesheet" href="/static/css/08-learning-academy.css">
+<link rel="stylesheet" href="/static/css/09-mobile-tablet.css">
+<link rel="stylesheet" href="/static/css/09-cloud-sync.css">
+<link rel="stylesheet" href="/static/css/11-lrc-2026-ultra.css">
+<link rel="stylesheet" href="/static/css/12-quantum-studio.css">
+<link rel="stylesheet" href="/static/css/13-studio-suite-pro.css">
+<link rel="stylesheet" href="/static/css/14-release-onboarding.css">
+<link rel="stylesheet" href="/static/css/15-photorium-upgrades.css">
+<link rel="stylesheet" href="/static/css/16-gpu-acceleration.css">
+<link rel="stylesheet" href="/static/css/17-ai-style-studio.css">
+<link rel="stylesheet" href="/static/css/18-lens-filters-eraser.css">
+<link rel="stylesheet" href="/static/css/19-smart-select-sorter.css">
+<link rel="stylesheet" href="/static/css/20-runtime-native.css">
+<link rel="stylesheet" href="/static/css/21-ui-simplification.css">
+
+<body data-m=lib><div id=gmp-quota-banner class=gmp-quota-banner role=alert hidden><span>The temporary Maps demo key reached its usage limit. Switch to Offline Vector Map or create your own API key in the Google Cloud Console: <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">Setup Guide</a></span><button type=button id=gmp-quota-close aria-label="Dismiss alert">Dismiss</button></div><div id=intro role="img" aria-label="Photorium is starting"><svg class=lg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+<defs><linearGradient id="ibg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1a40"/><stop offset="1" stop-color="#040815"/></linearGradient>
+<linearGradient id="ing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3dd6ff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+<radialGradient id="igl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3dd6ff" stop-opacity=".55"/><stop offset="1" stop-color="#3dd6ff" stop-opacity="0"/></radialGradient>
+<filter id="iff" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+<rect width="512" height="512" rx="112" fill="url(#ibg)"/><rect x="3" y="3" width="506" height="506" rx="109" fill="none" stroke="#3dd6ff" stroke-opacity=".35" stroke-width="3"/>
+<circle cx="256" cy="256" r="150" fill="url(#igl)"/>
+<g class=ap fill="none" stroke="url(#ing)" stroke-linecap="round">
+<g filter="url(#iff)" opacity=".7"><circle cx="256" cy="256" r="178" stroke-width="20"/><g stroke-width="10"><line x1="256.0" y1="190.0" x2="404.3" y2="177.1"/><line x1="313.2" y1="223.0" x2="398.5" y2="345.0"/><line x1="313.2" y1="289.0" x2="250.1" y2="423.9"/><line x1="256.0" y1="322.0" x2="107.7" y2="334.9"/><line x1="198.8" y1="289.0" x2="113.5" y2="167.0"/><line x1="198.8" y1="223.0" x2="261.9" y2="88.1"/></g></g>
+<circle cx="256" cy="256" r="178" stroke-width="16"/><g stroke-width="9"><line x1="256.0" y1="190.0" x2="404.3" y2="177.1"/><line x1="313.2" y1="223.0" x2="398.5" y2="345.0"/><line x1="313.2" y1="289.0" x2="250.1" y2="423.9"/><line x1="256.0" y1="322.0" x2="107.7" y2="334.9"/><line x1="198.8" y1="289.0" x2="113.5" y2="167.0"/><line x1="198.8" y1="223.0" x2="261.9" y2="88.1"/></g><polygon points="256.0,190.0 313.2,223.0 313.2,289.0 256.0,322.0 198.8,289.0 198.8,223.0" stroke-width="6" stroke-linejoin="round" opacity=".9"/></g>
+<path d="M118 176 A168 168 0 0 1 214 104" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="12" fill="#e9fbff"/></svg><div class=nm>PHOTORIUM</div><div class=tg>Photo &amp; RAW Studio</div><div class=slogan>Made by a real photographer and a real developer.</div><div class=bar><i></i></div><div class=sk>&copy; 2026 Photorium (photorium.app.help@gmail.com). All rights reserved.</div></div>
+<header id=top><span class=brand>PHOTORIUM</span>
+<!--LIB--><nav><button class="tab on" id=tL>Library</button><button class=tab id=tD>Develop</button></nav><!--/LIB-->
+<span class=grow></span><button id=cmtog class="devonly on" title="Open or close the AI Chat window (Ctrl+K)">AI Chat</button><button id=hb aria-label="? · Keyboard shortcuts" title="Keyboard shortcuts (?)" data-testid="help-shortcuts-btn">?</button><!--DEMO--><span id=rt class=muted></span>
+<span class=devonly><span id=colb class=muted hidden></span> <button id=pt title="Hide or show all panels (Shift+H)">Panels</button> <button id=un>Undo</button> <button id=re>Redo</button> <label class=inline><input type=checkbox id=bf> Before</label> <button id=sv title="Before / After split (Y)">Split</button> <button id=clb title="Show clipped highlights (red) and shadows (blue). Key: J">Clipping</button> <button id=zf title="Fit the whole photo in the window">Fit</button> <button id=zfl title="Fill the whole screen with the photo, edge to edge. Drag to move it.">Fill</button> <button id=zbt title="Zoom to 100%: one pixel of the working copy per screen pixel (Z)">100%</button> <button id=z2 title="Zoom to 200%">200%</button> <button id=z4 title="Zoom to 400%">400%</button> <button id=zr title="Real pixels: loads the photo at its full size and shows every pixel at 100%">1:1 pixels</button> <span id=zl class=muted title="Current zoom. Mouse wheel zooms, drag to move around."></span> <button id=e>Export JPEG</button><!--LIB--> <button id=ef>Export full size</button><!--/LIB--></span><!--LIB--><details id=xd class=xmenu><summary>Export options</summary><div class=xpanel>
+<div class=xbtns><button id=bx title="Export the photos selected in the Library">Export selected</button> <button id=bxa title="Export every photo currently shown in the library">Export all</button></div>
+<div class=row><span class=nm>JPEG quality</span><output id=xqo></output><input type=range id=xq aria-label="JPEG quality" min=60 max=100 step=1 value=95></div>
+<label>Size and quality preset <select id=xpp><option value=custom>Custom</option><option value=full>Full size, quality 95</option><option value=web>Web gallery, 2048 px</option><option value=social>Social media, 1350 px</option><option value=email>Email, 1200 px</option><option value=print>Print, full size, quality 100</option><option value=igpost>Instagram post 4:5, 1080x1350</option><option value=igsq>Instagram square 1:1, 1080x1080</option><option value=story>Instagram story / Reels 9:16, 1080x1920</option><option value=tiktok>TikTok 9:16, 1080x1920</option><option value=yt>YouTube thumbnail 16:9, 1920x1080</option><option value=fb>Facebook, 2048 px</option></select></label>
+<label>File name<input type=text class=in id=xnt placeholder="{name}-edited"></label><p class=muted>Use {name}, {date}, {n} (batch number) and {rating}.</p>
+<label>Long edge in px (0 = full size)<input type=number class=in id=xr min=0 max=20000 step=100 value=0></label>
+<label>Quality vs speed <select id=xspd><option value=fast>Fast (quick resize / RAW half-size)</option><option value=balanced selected>Balanced (exact resize + FP16)</option><option value=max>Max (full decode + FP32)</option></select></label>
+<b class=hd>Metadata</b>
+<select id=xm><option value=all>All metadata</option><option value=noloc>All except location</option><option value=copyright>Copyright only</option><option value=none>None</option></select>
+<label>Creator<input type=text class=in id=xa></label>
+<label>Copyright<input type=text class=in id=xc placeholder="(c) 2026 Your name"></label>
+<label><input type=checkbox id=xk> Include library keywords</label>
+<p class=muted>Creator, copyright and keywords are written in every mode except None.</p>
+<b class=hd>Watermark</b>
+<label><input type=checkbox id=xw> Add a watermark to exports</label>
+<select id=xt><option value=text>Text</option><option value=image>Image</option></select>
+<label id=xtl>Text<input type=text class=in id=xs></label>
+<div id=xil><label>PNG or image file<input type=file id=xi accept="image/*"></label><button id=xid>Remove image</button> <span class=muted id=xin></span></div>
+<div class=row><span class=nm>Size (% of width)</span><output id=xzo></output><input type=range id=xz aria-label="Watermark size percentage of width" min=3 max=80 step=1 value=20></div>
+<div class=row><span class=nm>Opacity</span><output id=xoo></output><input type=range id=xo aria-label="Watermark opacity" min=5 max=100 step=1 value=60></div>
+<div class=row><span class=nm>Margin</span><output id=xgo></output><input type=range id=xg aria-label="Watermark margin" min=0 max=15 step=.5 value=3></div>
+<select id=xp><option value=tl>Top left</option><option value=tc>Top center</option><option value=tr>Top right</option><option value=ml>Middle left</option><option value=mc>Center</option><option value=mr>Middle right</option><option value=bl>Bottom left</option><option value=bc>Bottom center</option><option value=br>Bottom right</option></select>
+<label><input type=checkbox id=xh> Soft shadow on text</label>
+<canvas id=xv width=280 height=190 title="Click to refresh the preview"></canvas>
+<p class=muted>Applies to Export full size, Export selected and Export all. The quick Export JPEG button is unchanged.</p></div></details><!--/LIB--></header>
+<section id=v><canvas id=c></canvas><div id=gd hidden></div><canvas id=mov hidden></canvas><div id=dv hidden><span class=dl>Before</span><span class=dr>After</span><i></i><b id=dvb></b></div></section>
+<!--LIB--><div id=th></div><!--/LIB-->
+<div id=left-rail class=devonly>
+<aside id=lp class="glass"><div class=gh><b>Layers <span id=lpn class=muted></span></b><span class=grow></span><button id=lpa title="Add an adjustment layer">+ Adjust</button><button id=lpf title="Add a colour fill layer">+ Fill</button><button id=lpc class=ic title="Collapse or expand" aria-label="Collapse or expand the layers panel"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button></div><div class=gb><div id=lyl></div><div id=lyc></div></div></aside>
+<div id=cmd><div class=cm-head><span class=cm-title>AI Chat</span><span class=cm-badge id=cmb>Keyword</span><select id=cmscope aria-label="Chat scope" style="margin:0"><option value=open>Open photo</option><option value=selected>Selected</option></select><span class=grow></span><button id=cmclose title="Close AI Chat window" aria-label="Close AI Chat">&times;</button></div><div class=cm-head style="margin-bottom:6px"><button id=cmmt title="Show or hide Match photo controls">Match</button><button id=cmt title="Show or hide AI Chat history">History</button><button id=cmundo disabled title="Undo last AI edit">Undo</button><button id=cmbefore title="Toggle before/after preview">Before</button><button id=cmcfg title="AI Model &amp; Privacy Settings">AI Settings</button></div><div id=cm-eng-bar></div><div class=cm-notice id=cmnotice hidden>Notice: Cloud AI sends a compressed 480px preview + sliders to your chosen provider. Originals stay private.</div><div class=cm-head style="margin-bottom:6px"><select id=cmGenAction aria-label="AI action" style="flex:1;min-width:0"><option value=auto>Chat &amp; Sliders</option><option value=remove_object>Gen: Remove Object</option><option value=replace_background>Gen: Replace Background</option><option value=change_sky>Gen: Change Sky</option><option value=relight>Gen: Relight Scene</option><option value=extend_canvas>Gen: Extend Canvas</option></select><input type=number id=cmGenSeed class=in min=0 step=1 placeholder="Seed" style="width:74px;flex:0 0 auto"></div><div class=cr><input type=text class=in id=cmi placeholder='Ask AI: "warm sunset mood, lift shadows, replace sky"' aria-label="Describe the edit or generative change you want" maxlength=300><button id=cmv title="Speak the edit command" hidden>Mic</button><button id=cmg>Apply</button></div><div style="display:flex;gap:6px;margin-top:6px"><button id=cms title="Apply the average of your own past edits" hidden>My style</button><button id=cmx style="flex:1" title="Pick a reference photo and transfer its look: tone curve, shadow, midtone and highlight tints, saturation">Match photo...</button><input type=file id=cmfl accept="image/*" tabindex=-1 aria-hidden=true style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></div><p class=cm id=cmm>Keyword rules run locally on this computer; switch to Ollama/LM Studio, Gemini, or ChatGPT in AI Settings. Ctrl+Z undoes.</p><div id=genprog class=cm-acts hidden><progress id=genbar value=0 max=100 style="flex:1;margin:0"></progress><span id=geneta class=muted style="font-size:11px"></span><button id=genstop>Stop</button></div><div id=gendisc class=cm-acts hidden><span id=gendiscmsg class=muted style="font-size:11px"></span><button id=gendiscbtn>Discard generated copy</button></div><div id=cmhist class=cm-hist hidden></div></div>
+</div>
+<div id=sb role=toolbar aria-label="Suggested next tools"><span class=sbl>Next</span><span id=sbl class=xbtns style="flex:none"></span></div>
+<aside id=p>
+<!--LIB--><div class=libonly><b class=hd>Import</b>
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px">
+<label style="margin:0;flex:1;min-width:110px">Photos <input type=file id=f multiple accept="image/*,.cr2,.cr3,.nef,.arw,.dng,.raf,.orf,.rw2,.pef,.srw"></label>
+<button type=button id=fdir-btn title="Import an entire folder recursively (supports 300+ RAW &amp; JPEG photos)">Import Folder</button>
+<input type=file id=fdir webkitdirectory directory multiple hidden>
+</div>
+<label>On import, apply preset <select id=ip></select></label><label>On import, add keywords<input type=text class=in id=ik placeholder="wedding, 2026"></label>
+<label>Working size <select id=sz><option value=1400>1400 px (Mobile fast)</option><option value=2400 selected>2400 px (fast)</option><option value=3600>3600 px (large, needs a strong GPU)</option><option value=6000>6000 px (original size of most cameras, needs a lot of GPU memory)</option></select></label>
+<b class=hd>Find</b><input type=search id=fq placeholder="Filename or keyword" style="width:100%;background:var(--control);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);padding:4px">
+<b class=hd>Collections</b><select id=fc></select><div><button id=nc>New collection</button> <button id=dcl>Delete collection</button></div>
+<label>Add selected photo to <select id=ac></select></label><div><button id=rmc>Remove from this collection</button></div>
+<label>Keywords (comma separated)<input type=text id=kw style="width:100%;background:var(--control);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);padding:4px"></label>
+<label><input type=checkbox id=adv> Go to the next photo after rating, picking or rejecting</label>
+<b class=hd>Batch (selected photos)</b><p class=muted id=bn></p>
+<div class=sg-batch-lrc>
+  <label>Lightroom Classic &amp; Color Preset <select id=bp></select></label>
+  <div class=sg-batch-lrc-acts>
+    <button type=button id=ba title="Apply the selected preset above to all selected photos simultaneously">Apply preset</button>
+    <button type=button id=blrc-quick class=sg-lrc-quick title="Quick-apply your saved Lightroom Classic color preset to all selected photos simultaneously">&#9889; Apply Saved LrC Preset</button>
+    <button type=button id=blrc-add title="Save active photo's look or import Lightroom Classic .xmp / .lrtemplate / .cube presets">+ Add Preset</button>
+  </div>
+  <p class=muted id=blrc-hint></p>
+  <div id=blrc-add-box class=sg-lrc-addbox hidden>
+    <div class=sg-lrc-addrow><input type=text id=blrc-name class=in placeholder="Preset name (e.g. Warm Kodak Portra)" aria-label="New preset name"><button type=button id=blrc-save-cur title="Save photo's color grading &amp; Lightroom Classic look as a reusable preset">Save Look</button></div>
+    <div class=sg-lrc-addacts><button type=button id=blrc-imp-btn title="Import Lightroom Classic .xmp, .lrtemplate, or .cube color preset files">Import .xmp / .lrtemplate / .cube</button><button type=button id=blrc-del hidden title="Delete the selected custom preset">Delete</button><button type=button id=blrc-close>Done</button></div>
+    <input type=file id=blrc-file accept=".xmp,.lrtemplate,.cube" multiple hidden>
+  </div>
+</div>
+<div><button id=bcp>Copy settings</button> <button id=bv>Paste to selected</button></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button type=button id=bs>Select all shown</button><button type=button id=bdesel title="Clear selection (Esc)">Deselect</button><button type=button id=bshowall title="Reset all search, rating, flag, and chip filters">Show all</button></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button type=button id=bvc>Create virtual copy</button><button type=button id=bdel title="Delete selected photos (Delete / Backspace)" disabled style="border-color:rgba(255,95,109,.45);color:#ff9aa3">Delete</button></div>
+<details open id=baid><summary><span>AI batch edit</span><span class="sg-eng-badge" id=bai-eng-badge data-eng=builtin style="margin-left:auto" title="Built-in Engine works offline out-of-the-box; Restore/Colorize/Upscale AI use optional local models; Vision Smart Cull uses Gemini API">Built-in (Offline · Ready)</span></summary>
+<label>What should it do? <select id=baimode><option value=auto>Auto edit each photo (Built-in)</option><option value=enhance>AI Enhance each photo (Built-in)</option><option value=style>AI Style Studio · Editor &amp; Subject AI (Built-in)</option><option value=mystyle>Scene-Aware &quot;My Style&quot; (Built-in)</option><option value=3phase>3-Phase AI Batch (Edit, Examine &amp; Refine)</option><option value=cull>AI Smart Cull · Focus, Eyes &amp; Framing (Cloud / Local)</option><option value=match>Match photos to a reference photo (Built-in)</option><option value=restore>Restore old photos · makes copies (Local OpenCV)</option><option value=color>Colorize with AI · makes copies (Local Model Download)</option><option value=up>Upscale · makes copies (Built-in or ONNX Model)</option></select></label>
+<div id=bai-eng-bar></div>
+<div id=baio-auto><label><input type=checkbox id=baitone checked> Tone: exposure, contrast, whites, blacks</label><label><input type=checkbox id=baicol checked> Color: white balance, vibrance</label><label><input type=checkbox id=bainz checked> Auto denoise (luminance &amp; color NR)</label><label><input type=checkbox id=baish checked> Sharpening</label><label><input type=checkbox id=baikeep checked> Keep sliders I already changed</label><label><input type=checkbox id=baiset checked> Keep photos from the same shoot consistent</label><label>Strength <input type=range id=baist min=0 max=100 value=80 aria-label="AI batch strength"></label></div>
+<div id=baio-enhance hidden><label>Finishing touches <select id=baien><option value=.6>Natural</option><option value=1 selected>Balanced</option><option value=1.4>Strong</option></select></label><label><input type=checkbox id=baifin checked> Dehaze, clarity and texture</label></div>
+<div id=baio-style hidden>
+  <p class=muted style="margin:2px 0 6px;font-size:11.5px">Per-photo AI detects subject, lighting &amp; scene individually (cached parallel workers for fast 300-photo batches). Built-in Offline Engine — no model download needed.</p>
+  <label>Creator / Editor Style <select id=baistyleid></select></label>
+  <label>Select Edit Style / Genre <select id=baistylestyle><option value=auto>Auto-Detect Photo Genre (Per-Photo)</option><option value=portrait>Portrait</option><option value=landscape>Landscape</option><option value=wildlife>Wildlife</option><option value=street>Street &amp; Night</option><option value=wedding>Wedding</option><option value=moody>Moody Editorial</option><option value=commercial>Commercial / Studio</option><option value=cinematic>Cinematic</option></select></label>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px"><button type=button id=baistyleadd title="Learn any custom creator or editor by name, link, or video clip">+ Add Your...</button><button type=button id=baistylebrowse title="Open AI Style Studio to inspect aesthetic fit, generate 1-4 variations & Community Style DNA">Browse Studio &amp; Variations</button></div>
+  <div class=row><span class=nm>Intensity</span><output id=baistylestro>80%</output><input type=range id=baistylestr min=0 max=100 value=80 aria-label="AI Style intensity"></div>
+  <label><input type=checkbox id=baistylesubject checked> Subject / Detail AI Masking</label>
+  <label><input type=checkbox id=baistylebokeh checked> Auto portrait depth separation (mask person &amp; subtle background blur)</label>
+  <label><input type=checkbox id=baistylebg checked> Background / Environment AI Grading</label>
+  <label><input type=checkbox id=baistyletone checked> Color &amp; Tone Grade</label>
+  <label><input type=checkbox id=baistylecrop> Crop / Framing Suggestion</label>
+  <label><input type=checkbox id=baistyleauto checked> Auto AI tone calibration first</label>
+  <label><input type=checkbox id=baistyleset checked> Keep photos from the same shoot consistent</label>
+  <label><input type=checkbox id=baistyleguard checked> Skin &amp; highlight safety guard</label>
+</div>
+<div id=baio-mystyle hidden>
+  <p class=muted id=baimystylestat>Detects each photo's scene (Portrait, Landscape, Night, Architecture) and applies your learned personal style.</p>
+  <div class=row><span class=nm>Strength</span><output id=baimystylestro>85%</output><input type=range id=baimystylestr min=0 max=100 value=85 aria-label="My Style strength"></div>
+  <label><input type=checkbox id=baimystyleauto checked> Auto AI tone calibration base first</label>
+  <label><input type=checkbox id=baimystyleset checked> Keep photos from the same shoot consistent</label>
+  <div><button type=button id=baimystylestudio>Manage Learned Scenes</button></div>
+</div>
+<div id=baio-3phase hidden><label>Phase 1 edit <select id=bai3base><option value=enhance>AI Enhance (or Match Reference if set)</option><option value=auto>Auto AI edit</option></select></label><label>Max refine rounds <select id=bai3rounds><option value=1>1 round</option><option value=2>2 rounds</option><option value=3 selected>3 rounds</option></select></label><label><input type=checkbox id=bai3skin checked> Protect skin tones</label><label><input type=checkbox id=bai3nz checked> Auto denoise during 3-Phase refine</label><label><input type=checkbox id=bai3guard checked> Don't over-edit guard</label><label><input type=checkbox id=bai3vis> Optional vision-model critique (off by default; labeled AI Opinion)</label><div><button id=bai3revbtn hidden>Open 3-Phase Review Grid</button></div></div>
+<div id=baio-match hidden><p class=muted id=bair>No reference photo chosen yet.</p><div><button id=bairb>Use the selected photo as the reference</button></div><label><input type=checkbox id=baimex checked> Match exposure</label><label><input type=checkbox id=baimwb checked> Match white balance</label><label><input type=checkbox id=baimco checked> Match contrast</label></div>
+<div id=baio-restore hidden><label><input type=checkbox id=bairn> Make neutral gray (black and white or sepia scans)</label><label><input type=checkbox id=bairl checked> Restore faded contrast and color</label><label>Remove dust and scratches <input type=range id=bairr min=0 max=100 value=60 aria-label="Batch remove dust and scratches"></label><label>Reduce grain <input type=range id=bairg min=0 max=100 value=30 aria-label="Batch reduce grain"></label><label>Sharpen <input type=range id=bairs min=0 max=100 value=25 aria-label="Batch restore sharpen"></label></div>
+<div id=baio-color hidden><label>Color strength <input type=range id=baics min=0 max=150 value=100 aria-label="Batch colorize strength"></label><div id=baidlcolor style="margin-top:6px"></div></div>
+<div id=baio-up hidden><label>Method <select id=baium><option value=ai selected>AI Detailer (Magnific-style)</option><option value=standard>Standard (Bicubic)</option></select></label><label>AI engine <select id=baiux></select></label><label>Scale <select id=baius><option value=2>2x</option><option value=3>3x</option><option value=4>4x</option></select></label><label>Optimize for <select id=baiuo><option value=standard>Standard</option><option value=portrait>Portraits (Soft skin)</option><option value=art>Art &amp; Illustrations</option><option value=architecture>Architecture &amp; Detail</option><option value=film>Film &amp; Natural Grain</option></select></label><div class=row><span class=nm>Creativity</span><output id=baiuco>45</output><input type=range id=baiuc min=0 max=100 value=45 aria-label="Batch upscale creativity"></div><div class=row><span class=nm>HDR detail</span><output id=baiuho>30</output><input type=range id=baiuh min=0 max=100 value=30 aria-label="Batch upscale HDR detail"></div><div class=row><span class=nm>Resemblance</span><output id=baiuro>70</output><input type=range id=baiur min=0 max=100 value=70 aria-label="Batch upscale resemblance"></div><label>Detail prompt <input type=text class=in id=baiup placeholder="crisp pores, fine texture..."></label><div id=baidlup style="margin-top:6px"></div></div>
+<div id=baio-cull hidden>
+  <label>Target scope <select id=baicullscope><option value=library selected>Entire library shown</option><option value=selected>Selected photos only</option></select></label>
+  <label>Inspection engine <select id=baiculleng><option value=auto selected>Auto / Best Available Vision or Telemetry</option><option value=builtin>Built-in Offline Telemetry (Sharpness &amp; Exposure)</option><option value=gemini>Gemini Vision AI (Focus, Eyes &amp; Composition)</option><option value=openai>ChatGPT / OpenAI Vision (Focus, Eyes &amp; Composition)</option><option value=local>Local Vision Model / Telemetry</option></select></label>
+  <label><input type=checkbox id=baicullblur checked> Reject out-of-focus / motion-blurred shots</label>
+  <label><input type=checkbox id=baiculleyes checked> Reject closed-eye / blinking portraits</label>
+  <label><input type=checkbox id=baicullcomp checked> Reject improper composition / clipped framing</label>
+  <label>Pick top heroes <select id=baiculltop><option value=15>Top 15% + 4&#9733;+ shots</option><option value=25 selected>Top 25% + 4&#9733;+ shots (Recommended)</option><option value=35>Top 35% + 4&#9733;+ shots</option></select></label>
+  <div><button type=button id=baicullrepbtn hidden>Open Smart Cull Report</button></div>
+</div>
+<div><button id=baigo>Run on selected photos</button> <button id=baistop hidden>Stop</button> <button id=baiun disabled>Undo last batch edit</button> <button id=baicfg type=button title="Open AI &amp; Cloud Model Settings">AI Settings</button></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button id=baidn type=button title="Measure noise &amp; EXIF ISO across selected photos and apply calibrated luminance + chroma noise reduction">Auto denoise selected</button> <button id=baichk hidden title="Select the photos the safety check or auto denoise flagged to double-check">Select photos to double-check</button></div>
+<progress id=baip value=0 max=1 hidden></progress>
+<p class=muted id=bait></p>
+<details open id=dupd style="margin-top:10px;padding:10px 0 2px;border-top:1px solid var(--border);border-bottom:0"><summary><span>AI Duplicate Finder &amp; Best-Shot Picker</span><span class="sg-eng-badge" id=dup-eng-badge data-eng=builtin style="margin-left:auto">Built-in (Offline · Ready)</span></summary>
+<div id=dup-eng-bar></div>
+<p class=muted>Measures perceptual similarity (dHash + color layout), sharpness, exposure balance, noise, and resolution across your library, picks the sharpest best shot in each group, and flags duplicates.</p>
+<label>Similarity sensitivity <select id=dupsens><option value=0.92>Strict (exact &amp; near-identical)</option><option value=0.86 selected>Balanced (duplicates &amp; bursts)</option><option value=0.78>Broad (similar compositions)</option></select></label>
+<div><button id=duprun>Find duplicates &amp; pick best</button></div>
+<p class=muted id=dupt>Click above to scan library photos for duplicates and recommend the best shot.</p></details>
+</details>
+<b class=hd>Filter</b><select id=fr><option value=0>All ratings</option><option value=1>1+ stars</option><option value=2>2+</option><option value=3>3+</option><option value=4>4+</option><option value=5>5 stars</option></select><select id=ff><option value="">Any flag</option><option value=picked>Picked</option><option value=rejected>Rejected</option></select>
+<b class=hd>Sort and find</b><select id=so aria-label="Sort"><option value=id>Import order</option><option value=taken>Capture time</option><option value=name>File name</option><option value=rating>Rating</option><option value=sharp>Sharpest first</option><option value=iso>ISO</option></select><select id=fx2 aria-label="Cull filter"><option value="">All photos</option><option value=soft>Soft focus</option><option value=bursts>Bursts</option><option value=top>Best of each burst</option></select><select id=fcam aria-label="Camera"><option value="">All cameras</option></select>
+<p class=muted id=info>Select a photo to see its capture details.</p>
+<b class=hd>Library health</b><div><button id=bkp>Back up now</button> <button id=chk>Check library</button> <button id=rsc title="Reads capture data and focus scores for photos imported by an older version">Scan photos</button></div><p class=muted id=bkn></p>
+<p class=muted>Press ? for all keyboard shortcuts. Double-click a photo to edit it.</p></div><!--/LIB-->
+<div class=devonly><canvas id=hg width=280 height=84></canvas><p class=muted id=hn></p><div id=s></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0"><button type=button id=irotl title="Rotate 90° left">&#x21BA; 90° L</button><button type=button id=irotr title="Rotate 90° right">&#x21BB; 90° R</button><label class=inline style="display:inline-flex;align-items:center;gap:4px;margin:0"><input type=checkbox id=ifl> Flip H</label><label class=inline style="display:inline-flex;align-items:center;gap:4px;margin:0"><input type=checkbox id=ifv> Flip V</label></div>
+<details open><summary>Tone curve</summary><canvas id=cv width=256 height=256></canvas></details>
+<!--LIB--><details open><summary>Snapshots</summary><div><button id=sna>Add snapshot</button></div><div id=snl></div></details><!--/LIB-->
+<!--LIB--><details open><summary>Presets</summary><div><select id=dp></select></div><div><button id=pa>Apply</button> <button id=ps>Save current as preset</button> <button id=pd>Delete</button></div></details><!--/LIB-->
+<details open><summary>Crop and framing</summary><div><label>Aspect ratio <select id=cas><option value=free>Free (use handles or sliders)</option><option value=orig>Original, no crop</option><option value="1:1">1:1 square</option><option value="4:5">4:5 portrait (Instagram)</option><option value="5:4">5:4</option><option value="3:2">3:2</option><option value="2:3">2:3 portrait</option><option value="16:9">16:9 wide</option><option value="9:16">9:16 story</option><option value="4:3">4:3</option><option value="3:4">3:4 portrait</option></select></label></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><button id=crr type=button>Reset crop</button><button id=crauto type=button title="Automatically straighten horizon and balance vertical/horizontal perspective">Auto Geometry</button><label class=inline style="display:inline-flex;align-items:center;gap:4px;margin:0"><input type=checkbox id=gdc> Thirds grid</label></div></details>
+<details open id=rzd><summary><span>Restore and colorize old photos</span><span class="sg-eng-badge" id=rz-eng-badge data-eng=local style="margin-left:auto" title="Uses Local OpenCV + optional downloadable DeOldify model weights in library/models">Local AI · Optional Model</span></summary>
+<div id=rz-eng-bar></div>
+<p class=muted>Makes a new photo and leaves the original untouched. Photo Restore uses OpenCV; AI Colorize uses an optional downloadable model saved in <code>library/models</code>.</p>
+<label class=inline><input type=checkbox id=rzn> Make neutral gray (black and white or sepia scans)</label>
+<label class=inline><input type=checkbox id=rzl checked> Restore faded contrast and color</label>
+<label>Remove dust and scratches <input type=range id=rzr min=0 max=100 value=60 aria-label="Remove dust and scratches"></label>
+<label>Reduce grain <input type=range id=rzg min=0 max=100 value=30 aria-label="Reduce grain"></label>
+<label>Sharpen <input type=range id=rzs min=0 max=100 value=25 aria-label="Restore sharpen"></label>
+<div><button id=rzb>Restore, make a new photo</button></div>
+<label>Color strength <input type=range id=rzcs min=0 max=150 value=100 aria-label="Colorize strength"></label>
+<div><button id=rzcb>Colorize with AI, make a new photo</button></div>
+<p class=muted id=rzt>Checking the restoration tools...</p><div id=rzDlBox></div></details>
+<details open id=upd><summary><span>AI Upscale (Magnific-style Detailer)</span><span class="sg-eng-badge" id=up-eng-badge data-eng=local style="margin-left:auto" title="Standard Bicubic works offline out-of-the-box; AI Detailer uses optional downloadable ONNX weights in library/models">Local AI · ONNX Model</span></summary>
+<div id=up-eng-bar></div>
+<p class=muted>Makes a new, larger photo from the original file and copies your edits across. Standard Bicubic runs built-in; AI Detailer downloads optional ONNX super-res weights into <code>library/models</code>.</p>
+<label>Method <select id=upm><option value=ai selected>AI Detailer (Magnific-style · Optional Model)</option><option value=standard>Standard Bicubic (Built-in Offline)</option></select></label>
+<label>AI engine <select id=upx></select></label>
+<label>Scale <select id=ups><option value=2 selected>2x</option><option value=3>3x</option><option value=4>4x</option><option value=native>Native model (4x)</option></select></label>
+<label>Optimize for <select id=upopt><option value=standard>Standard</option><option value=portrait>Portraits (Soft skin)</option><option value=art>Art &amp; Illustrations</option><option value=architecture>Architecture &amp; Detail</option><option value=film>Film &amp; Natural Grain</option></select></label>
+<div class=row><span class=nm>Creativity</span><output id=upcreo>45</output><input type=range id=upcre min=0 max=100 value=45 aria-label="Upscale creativity"></div>
+<div class=row><span class=nm>HDR detail</span><output id=uphdro>30</output><input type=range id=uphdr min=0 max=100 value=30 aria-label="Upscale HDR detail"></div>
+<div class=row><span class=nm>Resemblance</span><output id=upreso>70</output><input type=range id=upres min=0 max=100 value=70 aria-label="Upscale resemblance"></div>
+<label>Detail prompt (optional)<input type=text class=in id=uppr placeholder="crisp fabric weave, natural skin pores..."></label>
+<div style="margin-top:8px"><button id=upb>AI Upscale, make a new photo</button></div>
+<p class=muted id=upt>Checking upscaling engine...</p><div id=upDlBox></div></details>
+<details open class="sg-section-group" id=sg-masks-sec><summary><span>Local masks &amp; AI Subject</span><span class="sg-eng-badge" id=masks-eng-badge data-eng=builtin style="margin-left:auto" title="Subject, Background, Sky &amp; Optical Lens Blur run built-in offline; SAM Click requires optional local sam_segment model">Built-in (Offline · Ready)</span></summary><div class="sg-section-body"><div id=masks-eng-bar></div><div class="sg-tool-grid"><button id=ml>+ Linear</button><button id=mr>+ Radial</button><button id=mb>+ Brush</button><button id=mn>+ Luminance</button><button id=mo>+ Color</button><!--LIB--><button id=mj>+ Subject (AI)</button><button id=mbg>+ Background (AI)</button><button id=msk>+ Sky</button><button id=msblur title="Isolate the subject in Mask 1 and apply Optical Lens Depth Blur to the background (Built-in Offline)">AI Subject Blur</button><button id=msam title="Click on subject/object using Segment Anything (Local AI · requires optional sam_segment model)">+ SAM Click (Local Model)</button><!--/LIB--></div><div id=ms></div><div id=mp></div></div></details>
+<details open class="sg-section-group" id=sg-quick-ai-sec><summary><span>Quick AI &amp; Auto Adjustments</span><span class="sg-eng-badge" id=quick-ai-eng-badge data-eng=builtin style="margin-left:auto" title="Runs directly out-of-the-box offline with zero model downloads">Built-in (Offline · Ready)</span></summary><div class="sg-section-body"><div id=quick-ai-eng-bar></div><div class="sg-quick-ai-row"><button id=aen title="Auto edit plus dehaze, clarity and texture">AI Enhance</button> <select id=aenl title="How strong the finishing touches are"><option value=.6>Natural</option><option value=1 selected>Balanced</option><option value=1.4>Strong</option></select></div><div class="sg-tool-grid"><button id=aa>Auto AI edit</button><button id=acb>Auto color</button><button id=at>Auto tone</button><button id=an2>Auto denoise</button><button id=r>Reset</button></div></div></details>
+</div>
+<p id=st role="status" aria-live="polite">Double-click a slider to reset it. Ctrl+Z undo, Ctrl+Y redo.</p></aside>
+<dialog id=sk aria-labelledby=skt><div style="display:flex;align-items:center;gap:8px"><h3 id=skt style="margin:0">Keyboard shortcuts</h3><span class=grow></span><button id=skc>Close</button></div>
+<input type=search class=in id=skq placeholder="Search shortcuts (zoom, mask, undo, rating, chat)..." aria-label="Search keyboard shortcuts" style="margin-top:10px">
+<div class=sk-tabs id=sktabs role=tablist aria-label="Shortcut categories"><button class=on data-c=All>All</button><button data-c=Library>Library</button><button data-c=Everywhere>Everywhere</button><button data-c=Develop>Develop</button><button data-c="AI Chat">AI Chat</button></div>
+<div id=sklist class=sk-grid></div></dialog>
+<dialog id=baiRev aria-labelledby=baiRevT><div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap"><h3 id=baiRevT style="margin:0;white-space:nowrap">3-Phase AI Batch Review</h3><span id=baiRevSum class=muted style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span class=grow></span><button id=baiAccSel>Accept selected</button><button id=baiAccAll>Accept all</button><button id=baiUndoAll>Undo everything</button><button id=baiRevClose>Close</button></div><div id=baiRevGrid class=bai-grid></div></dialog>
+<dialog id=dupDlg aria-labelledby=dupDlgT><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 id=dupDlgT style="margin:0">AI Duplicate &amp; Best-Shot Review</h3><span id=dupSum class=muted></span><span class=grow></span><button id=dupPickAll>Pick best &amp; flag duplicates</button><button id=dupTrashDups>Delete duplicates (keep best)</button><button id=dupClose>Close</button></div><div id=dupGrid style="display:flex;flex-direction:column;gap:12px;max-height:60vh;overflow:auto;margin-top:12px"></div></dialog>
+<dialog id=cullDlg aria-labelledby=cullDlgT><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 id=cullDlgT style="margin:0">AI Smart Cull Report</h3><span id=cullSum class=muted></span><span class=grow></span><button type=button id=cullViewPicked>Filter Picked</button><button type=button id=cullViewRejected>Filter Rejected</button><button type=button id=cullUndoBtn>Undo Cull Flags</button><button type=button id=cullClose>Close</button></div><div id=cullGrid class=bai-grid style="max-height:64vh;overflow:auto;margin-top:12px"></div></dialog>
+<dialog id=aiCfg aria-labelledby=aiCfgT><div style="display:flex;align-items:center;gap:8px"><h3 id=aiCfgT style="margin:0">App Settings</h3><span class=grow></span><button id=aiCfgClose>Close</button></div>
+<div class=cfg-tabs id=cfgTabs role=tablist aria-label="Settings sections"><button type=button role=tab class=on id=cfgTabAi data-pane=cfgPaneAi aria-selected=true>AI &amp; Models</button><button type=button role=tab id=cfgTabRaw data-pane=cfgPaneRaw aria-selected=false>RAW Match</button><button type=button role=tab id=cfgTabDiag data-pane=cfgPaneDiag aria-selected=false>Diagnostics</button></div>
+<div id=cfgPaneAi class=cfg-pane>
+<b class=hd>AI Chat &amp; Vision Provider</b>
+<label>Backend <select id=cfgBe><option value=auto>Auto / Best Available (Smart Default)</option><option value=keyword>Built-in Engine (Offline, instant, no download)</option><option value=local>Local LLM — Ollama / LM Studio (Private)</option><option value=gemini>Google Gemini (Cloud API)</option><option value=openai>OpenAI ChatGPT (Cloud API)</option></select></label>
+<div id=cfgLocalBox class=cfg-card hidden><label>Local endpoint URL<input type=text class=in id=cfgLocalUrl placeholder="http://localhost:11434/v1/chat/completions"></label><label>Model name<input type=text class=in id=cfgLocalModel placeholder="llama3.2-vision"></label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button type=button id=cfgTestLocalBtn>Test connection</button><span id=cfgTestLocalRes class=muted style="font-size:11.5px"></span></div><p class=muted style="margin:6px 0 0">Runs strictly on your computer via Ollama or LM Studio.</p></div>
+<div id=cfgCloudBox class=cfg-card hidden><label>API Key <span id=cfgKeyFor class=muted></span><input type=password class=in id=cfgKey autocomplete=off placeholder="Paste Gemini or OpenAI API key"></label><label>Model override (optional)<input type=text class=in id=cfgModel placeholder="gemini-3.1-flash-lite / gpt-4o-mini"></label><label><input type=checkbox id=cfgCloudOpt> I opt in to sending a compressed 480px preview + slider state to the cloud AI provider</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button type=button id=cfgTestCloudBtn>Test connection</button><span id=cfgTestCloudRes class=muted style="font-size:11.5px"></span></div></div>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><b class=hd style="margin:0">Local Generative &amp; Downloadable AI Models (On-Device)</b><span class=grow></span><button type=button id=cfgPackagesBtn title="Compare Speed, Balanced, and Quality Local AI packages matched to your PC specs">Local AI Packages</button></div>
+<p id=cfgHw class=muted>Detecting CPU, RAM, GPU, and local AI packages...</p>
+<label>Default generative / inpaint engine <select id=cfgGenBe><option value=builtin_inpaint>Built-in Fast Local Spot/Inpaint (Ready Out-of-the-Box)</option><option value=gemini>Gemini Image AI · Cloud API (gemini-nano-banana-2.1)</option><option value=openai>OpenAI Image Edit · Cloud API (gpt-image-1)</option><option value=local>Local AI Endpoint (Diffusion / Ollama)</option><option value=opencv_inpaint>OpenCV Telea / Navier-Stokes (Local Package)</option><option value=lama_onnx>LaMa ONNX Inpainting (Optional Model Download)</option><option value=diffusers_sd>Local Diffusion Inpaint (Optional Model Download)</option></select></label>
+<div id=cfgPackagesSection class=cfg-card style="margin-top:10px"></div>
+<div id=cfgGenList></div>
+</div>
+<div id=cfgPaneRaw class=cfg-pane hidden>
+<b class=hd>RAW Colour Match (Camera Profile)</b>
+<p class=muted style="margin:4px 0 8px">Applies a per-camera linear 3&times;3 colour matrix, exposure offset, and monotone tone LUT fitted from Lightroom Classic default sRGB calibration pairs.</p>
+<label><input type=checkbox id=cfgRawLook> Match Lightroom look (apply calibrated camera profile when opening &amp; exporting RAWs)</label>
+<div id=cfgRawStatus class=cfg-card style="margin-top:8px">Checking calibrated camera profiles...</div>
+</div>
+<div id=cfgPaneDiag class=cfg-pane hidden>
+<b class=hd>WebGL2 &amp; Browser Pipeline</b>
+<div id=diagGlWarn class=cm-notice hidden>Software WebGL renderer detected (SwiftShader / llvmpipe). Browser timings do not reflect a real desktop GPU and exports/previews will be much slower.</div>
+<div class=diag-grid>
+<div class=diag-kv><b>GPU / WebGL2 Renderer</b><span id=diagGpuInfo>Probing...</span></div>
+<div class=diag-kv><b>MAX_TEXTURE_SIZE</b><span id=diagMaxTex>Checking...</span></div>
+<div class=diag-kv><b>Float Render Support</b><span id=diagFloatSupport>Checking...</span></div>
+<div class=diag-kv><b>RAW Decode Mode</b><span id=diagRawMode>Checking...</span></div>
+</div>
+<b class=hd>Server Runtime &amp; Python Libraries</b>
+<p id=diagPyVer class=muted style="margin:4px 0">Checking runtime...</p>
+<table class=diag-tbl><thead><tr><th>Library</th><th>Status</th><th>Version / Note</th></tr></thead><tbody id=diagLibsList></tbody></table>
+<b class=hd>Real Export Self-Test (2 MP, 1600 &times; 1250)</b>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0"><button type=button id=diagSelfTestBtn>Self-test (2 MP Export)</button><button type=button id=diagCopyReportBtn>Copy report</button></div>
+<pre id=diagSelfTestRes class=cfg-card style="font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:4px 0 0">Click "Self-test (2 MP Export)" to benchmark decode, unpack, GPU upload, shader tile render, JPEG encode, and metadata on this machine.</pre>
+</div>
+</dialog>
+<div id=expProgBox hidden role="status" aria-live="polite"><div style="display:flex;align-items:center;gap:8px"><b id=expProgTxt style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Exporting...</b><span id=expProgEta class=muted style="white-space:nowrap"></span><button type=button id=expProgStop>Stop</button></div><progress id=expProgBar value=0 max=100 style="width:100%;margin-top:6px"></progress></div>
+<script src="/static/js/01-layers.js"></script>
+<script src="/static/js/52-error-notifier.js"></script>
+<script src="/static/js/02-masks.js"></script>
+<script src="/static/js/03-autoedit-pure.js"></script>
+<script src="/static/js/04-library.js"></script>
+<script src="/static/js/53-drag-drop.js"></script>
+<script src="/static/js/05-ai-batch.js"></script>
+<script src="/static/js/06-ai-batch-2.js"></script>
+<script src="/static/js/07-layers-2.js"></script>
+<script src="/static/js/48-device-capabilities.js"></script>
+
+<style id="ns-ext-css">
+/* ===== Part D: NEON STUDIO Design System (Previous Polished Aesthetic) & Strict Canvas Neutral Isolation ===== */
+body[data-theme="neon"]{
+  --bg:#060b18;
+  --surface:rgba(11,22,48,.74);
+  --control:rgba(15,30,64,.62);
+  --border:rgba(56,189,248,.22);
+  --border-input:rgba(56,189,248,.34);
+  --text:#f1f5f9;
+  --text-muted:#94a3b8;
+  --accent:#00e5ff;
+  --accent-soft:rgba(0,229,255,.16);
+  --on-accent:#031525;
+  --danger:#fb7185;
+  --success:#34d399;
+  --glass:rgba(11,22,48,.72);
+  --glass-elev:rgba(7,15,36,.94);
+  --glass-b:rgba(56,189,248,.22);
+  --glass-b-hi:rgba(0,229,255,.46);
+  --blur:blur(22px) saturate(1.32);
+  --pop:0 18px 48px rgba(2,6,20,.74),inset 0 1px 0 rgba(56,189,248,.14);
+  background:radial-gradient(circle at 15% 15%,#0c1b3a 0%,#060b18 52%,#040711 100%);
+}
+body[data-theme="classic"]{
+  --bg:#121214;
+  --surface:rgba(26,26,30,.86);
+  --control:rgba(255,255,255,.065);
+  --border:rgba(255,255,255,.14);
+  --border-input:rgba(255,255,255,.22);
+  --text:#f4f4f5;
+  --text-muted:#a1a1aa;
+  --accent:#67c7ff;
+  --accent-soft:rgba(103,199,255,.18);
+  --on-accent:#06131c;
+  --glass:rgba(26,26,30,.72);
+  --glass-elev:rgba(24,24,28,.95);
+  --glass-b:rgba(255,255,255,.14);
+  --glass-b-hi:rgba(255,255,255,.26);
+  background:#121214;
+}
+
+/* Top bar & Segmented Tabs */
+body[data-theme="neon"] #top{
+  background:rgba(8,16,38,.82);
+  border-color:rgba(56,189,248,.20);
+}
+body[data-theme="neon"] .brand{color:#f8fafc;letter-spacing:.16em}
+body[data-theme="neon"] #top nav{
+  background:rgba(4,9,22,.66);
+  border:1px solid rgba(56,189,248,.22);
+  border-radius:10px;
+  padding:3px;
+  gap:3px;
+}
+body[data-theme="neon"] .tab{
+  border-radius:7px;
+  padding:4px 13px;
+  font-weight:500;
+  color:#94a3b8;
+}
+body[data-theme="neon"] .tab.on{
+  background:#00e5ff;
+  color:#031525;
+  font-weight:700;
+  border-color:#00e5ff;
+  box-shadow:0 0 18px rgba(0,229,255,.34);
+}
+body[data-theme="neon"] #sort-open-btn,
+body[data-theme="neon"] #cmg,
+body[data-theme="neon"] #sort-apply-btn:not(:disabled),
+body[data-theme="neon"] #desktop-dl-btn,
+body[data-theme="neon"] #desktop-pwa-btn:not(:disabled){
+  background:#00e5ff;
+  color:#031525;
+  border-color:#00e5ff;
+  font-weight:700;
+  box-shadow:0 0 16px rgba(0,229,255,.28);
+}
+body[data-theme="neon"] #sort-open-btn:hover:not(:disabled),
+body[data-theme="neon"] #cmg:hover:not(:disabled),
+body[data-theme="neon"] #sort-apply-btn:hover:not(:disabled),
+body[data-theme="neon"] #desktop-dl-btn:hover,
+body[data-theme="neon"] #desktop-pwa-btn:hover:not(:disabled){
+  background:#38f0ff;
+  color:#031525;
+  border-color:#7cf3ff;
+}
+body[data-theme="neon"] button.on:not(.tab):not(#sort-open-btn),
+body[data-theme="neon"] button.ib.on{
+  background:rgba(0,229,255,.16);
+  border-color:#00e5ff;
+  box-shadow:0 0 14px rgba(0,229,255,.24);
+  color:#f8fafc;
+}
+body[data-theme="neon"] #ns-theme-btn,
+body[data-theme="neon"] #ns-desktop-btn,
+body[data-theme="neon"] #ns-aicfg-btn{
+  border-radius:9px;
+  border-color:rgba(0,229,255,.42);
+  background:rgba(0,229,255,.10);
+  color:#7cf3ff;
+  font-weight:600;
+}
+body[data-theme="classic"] #ns-theme-btn,
+body[data-theme="classic"] #ns-desktop-btn,
+body[data-theme="classic"] #ns-aicfg-btn{border-radius:9px;border-color:var(--glass-b);color:var(--text)}
+
+/* Sleek Neon Studio Inputs, Sliders, Cards & Modals */
+body[data-theme="neon"] button,
+body[data-theme="neon"] select,
+body[data-theme="neon"] input.in,
+body[data-theme="neon"] input[type=number].in,
+body[data-theme="neon"] input[type=search]{
+  border-radius:8px;
+}
+body[data-theme="neon"] select,
+body[data-theme="neon"] input.in,
+body[data-theme="neon"] input[type=number].in,
+body[data-theme="neon"] input[type=search]{
+  background:rgba(4,9,22,.72);
+  border-color:rgba(56,189,248,.22);
+}
+#p select,#lp select,#cmd select,#sort-dlg select{max-width:100%;box-sizing:border-box;text-overflow:ellipsis}
+body[data-theme="neon"] input[type=file]{max-width:100%;font-size:11.5px;color:#94a3b8}
+body[data-theme="neon"] input[type=file]::file-selector-button{
+  background:rgba(15,30,64,.82);
+  color:#e2e8f0;
+  border:1px solid rgba(56,189,248,.28);
+  border-radius:7px;
+  padding:4px 10px;
+  margin-right:8px;
+  font:inherit;
+  cursor:pointer;
+}
+body[data-theme="neon"] input[type=file]::file-selector-button:hover{border-color:#00e5ff;color:#fff}
+body[data-theme="neon"] input[type=range]::-webkit-slider-runnable-track{
+  height:4px;
+  background:linear-gradient(to right,#00e5ff var(--p),rgba(148,163,184,.25) var(--p));
+}
+body[data-theme="neon"] input[type=range]::-webkit-slider-thumb{
+  width:13px;height:13px;margin-top:-4.5px;
+  background:#00e5ff;
+  border:2px solid #060b18;
+  box-shadow:0 0 10px rgba(0,229,255,.45);
+}
+body[data-theme="neon"] input[type=range]:hover::-webkit-slider-thumb,
+body[data-theme="neon"] input[type=range]:active::-webkit-slider-thumb{
+  transform:scale(1.14);
+  box-shadow:0 0 0 4px rgba(0,229,255,.26),0 0 12px rgba(0,229,255,.55);
+}
+body[data-theme="neon"] input[type=range]::-moz-range-thumb{
+  width:13px;height:13px;
+  background:#00e5ff;
+  border:2px solid #060b18;
+  box-shadow:0 0 10px rgba(0,229,255,.45);
+}
+body[data-theme="neon"] .sg-zoom-hud{
+  background:rgba(7,15,36,.88);
+  border-color:rgba(56,189,248,.34);
+  box-shadow:0 10px 28px rgba(2,6,20,.65),0 0 16px rgba(0,229,255,.14);
+}
+body[data-theme="neon"] #p,
+body[data-theme="neon"] #lp,
+body[data-theme="neon"] #cmd,
+body[data-theme="neon"] #th,
+body[data-theme="neon"] #sb{
+  border-color:rgba(56,189,248,.20);
+}
+body[data-theme="neon"] dialog{
+  background:rgba(7,15,36,.95);
+  border:1px solid rgba(56,189,248,.28);
+  border-radius:16px;
+  box-shadow:0 24px 64px rgba(2,6,20,.82),0 0 0 1px rgba(0,229,255,.08);
+  padding:18px;
+}
+body[data-theme="neon"][data-m="lib"] #th .cell{
+  background:rgba(11,22,48,.74);
+  border:1px solid rgba(56,189,248,.18);
+  border-radius:11px;
+  padding:4px;
+  box-shadow:0 10px 26px rgba(2,6,20,.48);
+}
+body[data-theme="neon"][data-m="lib"] #th .cell:hover{
+  border-color:rgba(0,229,255,.55);
+  box-shadow:0 14px 32px rgba(2,6,20,.65),0 0 16px rgba(0,229,255,.16);
+}
+body[data-theme="neon"][data-m="lib"] #th .cell:has(img.on){
+  border-color:#00e5ff;
+  background:rgba(0,229,255,.12);
+  box-shadow:0 0 0 1px rgba(0,229,255,.55),0 0 22px rgba(0,229,255,.26);
+}
+body[data-theme="neon"] summary{
+  color:#cbd5e1;
+  font-weight:700;
+}
+
+/* CRITICAL CANVAS ISOLATION: UI glass/neon chrome NEVER tints or filters the photo viewport or pixel buffer */
+#top{flex-wrap:wrap;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+#top button,#top summary,#top label.inline,#ns-theme-btn,#cmtog,#rt{white-space:nowrap;flex-shrink:0}
+body[data-m="dev"] #top{padding:5px 10px;gap:5px}
+body[data-m="dev"] #top .devonly{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+body[data-m="dev"] #top button{padding:3px 7px;font-size:12px}
+body[data-m="dev"] #top button.ib{min-width:26px;padding:4px 5px}
+body[data-m="dev"] #top .brand{padding-right:8px}
+#v,body[data-m="dev"] #v,body[data-theme="neon"] #v,body[data-theme="classic"] #v{
+  background:#141414 !important;
+  background-image:none !important;
+  filter:none !important;
+}
+#c,body[data-theme="neon"] #c,body[data-theme="classic"] #c,.comp-cv-wrap canvas{
+  filter:none !important;
+  mix-blend-mode:normal !important;
+  box-shadow:none !important;
+  background:transparent !important;
+}
+#pro-ov{position:absolute;pointer-events:none;z-index:3}
+#pro-ov.drawing{pointer-events:auto;cursor:crosshair}
+
+/* Part A: Library Sorter & Filter Chips */
+#sort-bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#sort-bar button{flex:1;min-width:110px}
+.sort-chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 8px}
+.sort-chip{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--control);border:1px solid var(--border);color:var(--text-muted);cursor:pointer;transition:all 120ms ease}
+.sort-chip.on{background:#00e5ff;border-color:#00e5ff;color:#031525;font-weight:700;box-shadow:0 0 12px rgba(0,229,255,.28)}
+body[data-theme="classic"] .sort-chip.on{background:var(--accent-soft);border-color:var(--accent);color:#fff;box-shadow:none}
+.ns-bd-list{position:absolute;top:7px;left:7px;right:7px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none;z-index:2}
+.ns-bd{font-size:10px;line-height:13px;font-weight:700;letter-spacing:.03em;padding:2px 6px;border-radius:5px;background:rgba(5,10,22,.84);border:1px solid rgba(255,255,255,.22);color:#e2e8f0;text-transform:uppercase;white-space:nowrap}
+body[data-m="dev"] .ns-bd-list{top:3px;left:3px;right:3px;gap:2px;flex-wrap:nowrap;overflow:hidden}
+body[data-m="dev"] .ns-bd{font-size:7.5px;line-height:10px;padding:1px 4px}
+body[data-m="dev"] #th .bd{left:3px;bottom:3px;font-size:8.5px;line-height:11px;padding:1px 4px}
+.ns-bd.blur{border-color:#ff7b72;color:#fecaca}
+.ns-bd.dup{border-color:#f59e0b;color:#fde68a}
+.ns-bd.best{border-color:#34f5a8;color:#a7f3d0}
+.ns-bd.bw{border-color:#cbd5e1;color:#f1f5f9}
+.ns-bd.exp{border-color:#38bdf8;color:#bae6fd}
+
+#sort-dlg,#comp-pano-dlg,#comp-mexp-dlg,#pro-diag-dlg,#desktop-dlg{max-width:960px;width:94vw;max-height:90vh;overflow:auto}
+#desktop-dlg{max-width:760px}
+a.ns-cta-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--glass-b-hi);text-decoration:none;font:inherit;cursor:pointer}
+.ns-grid-2{display:grid;grid-template-columns:280px 1fr;gap:14px;margin-top:10px}
+@media(max-width:760px){.ns-grid-2{grid-template-columns:1fr}}
+.ns-box{padding:12px 13px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--glass-b)}
+.ns-checklist{display:grid;grid-template-columns:1fr;gap:4px;margin:8px 0}
+.ns-checklist label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+.sort-prev-card{padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--glass-b);margin-bottom:8px}
+.sort-prev-card.focused{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.sort-prev-thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.sort-prev-thumbs img{width:54px;height:42px;object-fit:cover;border-radius:6px;border:1px solid var(--border)}
+.ns-banner{padding:8px 11px;border-radius:9px;background:var(--accent-soft);border:1px solid rgba(0,229,255,.38);font-size:12px;margin:8px 0}
+.ns-warn{padding:7px 10px;border-radius:9px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.35);color:#fde68a;font-size:11.5px;margin:6px 0}
+.comp-stage{display:flex;flex-direction:column;gap:10px}
+.comp-cv-wrap{background:#141414;border:1px solid var(--border);border-radius:10px;min-height:260px;max-height:54vh;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+.comp-cv-wrap canvas{max-width:100%;max-height:50vh;object-fit:contain}
+.comp-layer{padding:9px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--border);margin-bottom:8px;font-size:12px}
+.pro-row-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pro-row-btns button{flex:1;min-width:105px}
+.pro-tag-box{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+</style>
+
+<!-- Modals for Parts A, B, and C -->
+<dialog id="sort-dlg" aria-labelledby="sort-dlg-title">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <h3 id="sort-dlg-title" style="margin:0">AI File Sorter (Non-Destructive)</h3>
+    <span class="grow"></span>
+    <button id="sort-undo-btn" disabled>Undo Last Sort</button>
+    <button id="sort-dlg-close">Close</button>
+  </div>
+  <div id="sort-face-msg" class="ns-warn" style="margin-top:8px">Checking offline detectors...</div>
+  <div class="ns-grid-2">
+    <div class="ns-box">
+      <b class="hd" style="margin-top:0">1. Scope &amp; Analysis</b>
+      <label>Scope
+        <select id="sort-scope" aria-label="Sort scope" data-selected-scope="all">
+          <option value="all">All Library Photos</option>
+          <option value="selected">Selected Photos Only</option>
+          <option value="collection">Active Filter Collection</option>
+          <option value="folder">Folder / Filename Filter</option>
+        </select>
+      </label>
+      <div id="sort-folder-wrap" hidden><label>Folder / Name filter<input type="text" id="sort-folder-q" class="in" placeholder="e.g. wedding, IMG_"></label></div>
+      <div class="pro-row-btns" style="margin-top:8px">
+        <button id="sort-analyse-btn">Analyse Offline</button>
+        <button id="sort-stop-btn" hidden>Stop</button>
+      </div>
+      <progress id="sort-prog" value="0" max="100" hidden></progress>
+      <p id="sort-status" class="muted" role="status" style="font-size:11.5px;margin:6px 0 0">Ready. Analysis runs offline on thumbnails/decodes and caches by file hash.</p>
+
+      <b class="hd">2. Sort Criteria</b>
+      <div class="ns-checklist" id="sort-criteria">
+        <label><input type="checkbox" value="best_of_day" checked> Best of day</label>
+        <label><input type="checkbox" value="blur" checked> Blurry / reject candidates</label>
+        <label><input type="checkbox" value="duplicates" checked> Near-duplicates (keep best)</label>
+        <label><input type="checkbox" value="under" checked> Under-exposed</label>
+        <label><input type="checkbox" value="over" checked> Over-exposed</label>
+        <label><input type="checkbox" value="bw" checked> Black &amp; White</label>
+        <label><input type="checkbox" value="orientation" checked> Landscape vs Portrait</label>
+        <label><input type="checkbox" value="portraits"> Portraits (faces)</label>
+        <label><input type="checkbox" value="camera"> By Camera &amp; Lens</label>
+        <label><input type="checkbox" value="date"> By Date</label>
+      </div>
+      <button id="sort-preview-btn" style="width:100%;margin-top:4px">Preview Sort Plan</button>
+
+      <b class="hd">3. Ask AI Sorter (Natural Language) <span class="sg-eng-badge" id="sort-nl-badge" data-eng="builtin" style="margin-left:6px">Built-in / Active AI</span></b>
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <input type="text" id="sort-nl-q" class="in" placeholder='e.g. "put all warm sunsets in a collection"'>
+        <button id="sort-nl-go">Ask</button>
+      </div>
+      <p id="sort-nl-msg" class="muted" style="font-size:11px;margin:5px 0 0">Supports English, Arabic &amp; French; always shows Preview before Apply.</p>
+    </div>
+
+    <div class="ns-box" style="display:flex;flex-direction:column;min-height:340px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <b class="hd" style="margin:0">Sort Preview (Zero Writes Until Apply)</b>
+        <span class="grow"></span>
+        <button id="sort-apply-btn" disabled>Apply Preview</button>
+      </div>
+      <div id="sort-preview-summary" class="ns-banner">Click <b>Preview Sort Plan</b> or ask the NL sorter to generate a non-destructive preview.</div>
+      <div id="sort-preview-list" style="flex:1;overflow:auto;max-height:46vh"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="comp-pano-dlg" aria-labelledby="comp-pano-title">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <h3 id="comp-pano-title" style="margin:0">AI Smart Panorama Stitching</h3>
+    <span class="grow"></span>
+    <button id="comp-pano-run">Re-Stitch</button>
+    <button id="comp-pano-save" disabled>Save to Catalog</button>
+    <button id="comp-pano-open" disabled>Save &amp; Develop</button>
+    <button id="comp-pano-close">Close</button>
+  </div>
+  <div class="ns-grid-2" style="grid-template-columns:250px 1fr">
+    <div class="ns-box">
+      <b class="hd" style="margin-top:0">Frames &amp; Engine</b>
+      <div id="comp-pano-frames" class="muted" style="font-size:11.5px;margin-bottom:8px"></div>
+      <label><input type="checkbox" id="comp-pano-exp" checked> Auto exposure balancing</label>
+      <label><input type="checkbox" id="comp-pano-fill" checked> Content-aware edge fill</label>
+      <div class="row"><span class="nm">Seam feather</span><output id="comp-pano-fo">45%</output><input type="range" id="comp-pano-f" min="10" max="90" value="45" aria-label="Panorama seam feather"></div>
+      <p id="comp-pano-msg" class="muted" style="font-size:11.5px;margin-top:8px">Select 2+ overlapping frames to align, exposure-match, feather blend, and fill boundary gaps.</p>
+    </div>
+    <div class="comp-stage">
+      <div class="comp-cv-wrap"><canvas id="comp-pano-cv" width="800" height="400"></canvas></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="comp-mexp-dlg" aria-labelledby="comp-mexp-title">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <h3 id="comp-mexp-title" style="margin:0">True Multiple Exposure Studio (2–10 Frames)</h3>
+    <span class="grow"></span>
+    <button id="comp-mexp-save" disabled>Save to Catalog</button>
+    <button id="comp-mexp-open" disabled>Save &amp; Develop</button>
+    <button id="comp-mexp-close">Close</button>
+  </div>
+  <div class="ns-grid-2" style="grid-template-columns:300px 1fr">
+    <div class="ns-box" style="max-height:62vh;overflow:auto">
+      <label>Add Library Photo <select id="comp-mexp-add"><option value="">+ Add frame...</option></select></label>
+      <div id="comp-mexp-layers" style="margin-top:8px"></div>
+      <p id="comp-mexp-msg" class="muted" style="font-size:11px;margin-top:6px"></p>
+    </div>
+    <div class="comp-stage">
+      <div class="comp-cv-wrap"><canvas id="comp-mexp-cv" width="800" height="520"></canvas></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="pro-diag-dlg" aria-labelledby="pro-diag-title">
+  <div style="display:flex;align-items:center;gap:8px">
+    <h3 id="pro-diag-title" style="margin:0">Pre-Edit Diagnostic AI</h3>
+    <span class="grow"></span>
+    <button id="pro-diag-fix-all">Fix All Safe Issues</button>
+    <button id="pro-diag-close">Close</button>
+  </div>
+  <div id="pro-diag-body" style="margin-top:10px"></div>
+</dialog>
+
+<dialog id="desktop-dlg" aria-labelledby="desktop-dlg-title">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <h3 id="desktop-dlg-title" style="margin:0">Download Photorium Studio</h3>
+    <span class="sg-rt-badge" id="dsk-stack-pill">Native Standalone App</span>
+    <span class="grow"></span>
+    <button type="button" id="desktop-dlg-close">Close</button>
+  </div>
+  <p class="muted" style="font-size:12px;margin:6px 0 0">True standalone desktop &amp; mobile applications with 100% feature parity, automatic Firebase/Whop sync, zero terminal flashes, and zero browser address bars.</p>
+
+  <div class="dsk-detected-bar" id="dsk-detected-bar">
+    <span>Detected device: <b id="dsk-detected-label">Detecting platform...</b></span>
+    <span class="muted" id="dsk-runtime-pill">Checking available builds...</span>
+  </div>
+
+  <div class="dsk-detected-bar" id="dsk-upd-card" style="margin-top:8px;gap:10px;flex-wrap:wrap">
+    <div style="flex:1;min-width:190px">
+      <div style="font-size:12px;font-weight:600">Software Updates <span id="dsk-upd-cur-badge" class="sg-rt-badge">v1.86.6</span></div>
+      <div id="dsk-upd-status" class="muted" role="status" style="font-size:11px;margin-top:2px">Checking version status...</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" id="dsk-check-upd-btn">Refresh Status</button>
+      <button type="button" id="dsk-apply-upd-btn" class="ns-cta-link" hidden style="min-height:32px;padding:6px 12px;font-size:12px">Update Now</button>
+    </div>
+  </div>
+
+  <div class="dsk-tabs" id="dsk-tabs-bar" role="tablist" hidden>
+    <button type="button" class="dsk-tab" data-dsk-tab="windows" role="tab">Windows (.exe)</button>
+    <button type="button" class="dsk-tab" data-dsk-tab="macos" role="tab">macOS (.dmg)</button>
+    <button type="button" class="dsk-tab" data-dsk-tab="linux" role="tab">Linux (.AppImage / .deb)</button>
+    <button type="button" class="dsk-tab" data-dsk-tab="android" role="tab">Android (.apk)</button>
+  </div>
+
+  <div class="dsk-pane" id="dsk-pane-windows" hidden>
+    <div class="dsk-plat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+      <div class="ns-box" id="dsk-win-x64-card">
+        <b class="hd" style="margin-top:0">Windows 64-bit (x64)</b>
+        <p class="muted" style="font-size:12px;margin:6px 0 12px">Recommended installer for 64-bit Windows PCs. Native standalone window with zero terminal flashes.</p>
+        <a id="dsk-win-x64-dl" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x64.exe" download="Photorium-Setup-win-x64.exe" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium-Setup-win-x64.exe" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download Windows 64-bit (.exe)</a>
+        <p id="dsk-win-x64-meta" class="muted" style="font-size:11px;margin:8px 0 0">Photorium-Setup-win-x64.exe · Latest Release</p>
+      </div>
+      <div class="ns-box" id="dsk-win-x86-card">
+        <b class="hd" style="margin-top:0">Windows 32-bit (x86 / ia32)</b>
+        <p class="muted" style="font-size:12px;margin:6px 0 12px">Installer for 32-bit Windows systems. Full offline darkroom and AI feature parity.</p>
+        <a id="dsk-win-x86-dl" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x86.exe" download="Photorium-Setup-win-x86.exe" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium-Setup-win-x86.exe" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download Windows 32-bit (.exe)</a>
+        <p id="dsk-win-x86-meta" class="muted" style="font-size:11px;margin:8px 0 0">Photorium-Setup-win-x86.exe · Latest Release</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="dsk-pane" id="dsk-pane-macos" hidden>
+    <div class="ns-box">
+      <b class="hd" style="margin-top:0">macOS Universal Native App (.dmg)</b>
+      <p class="muted" style="font-size:12px;margin:6px 0 10px">Universal Apple Silicon (M1–M4) &amp; Intel Mac desktop application. Launches directly as a native macOS app with zero terminal prompts or browser wrappers.</p>
+      <a id="dsk-mac-dl-btn" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-mac-universal.dmg" download="Photorium-mac-universal.dmg" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium-mac-universal.dmg" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download Photorium for macOS (.dmg)</a>
+      <p id="dsk-mac-meta" class="muted" style="font-size:11px;margin:8px 0 0">Universal disk image (`Photorium-mac-universal.dmg`) · Latest Release</p>
+    </div>
+  </div>
+
+  <div class="dsk-pane" id="dsk-pane-linux" hidden>
+    <div class="ns-box">
+      <b class="hd" style="margin-top:0">Linux Native Desktop Application (x64)</b>
+      <p class="muted" style="font-size:12px;margin:6px 0 10px">Runs Photorium in a standalone native window on Ubuntu, Debian, Fedora, and Arch with silent background processing.</p>
+      <div class="dsk-plat-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+        <a id="dsk-linux-appimage-btn" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.AppImage" download="Photorium-linux-x64.AppImage" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium-linux-x64.AppImage" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download AppImage (x64)</a>
+        <a id="dsk-linux-deb-btn" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.deb" download="Photorium-linux-x64.deb" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium-linux-x64.deb" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download .deb Package</a>
+      </div>
+      <p id="dsk-linux-meta" class="muted" style="font-size:11px;margin:8px 0 0">Native Linux packages (`Photorium-linux-x64.AppImage` / `Photorium-linux-x64.deb`) · Latest Release</p>
+    </div>
+  </div>
+
+  <div class="dsk-pane" id="dsk-pane-android" hidden>
+    <div class="ns-box">
+      <b class="hd" style="margin-top:0">Android Native Package (.apk)</b>
+      <p class="muted" style="font-size:12px;margin:6px 0 10px">Signed Android 10–15+ compatible package with 100% studio feature parity ready for direct install.</p>
+      <div class="dsk-action-stack">
+        <a id="dsk-android-dl-btn" class="ns-cta-link" href="https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk" download="photorium.apk" target="_blank" rel="noopener noreferrer" data-dsk-artifact="Photorium.apk" style="width:100%;box-sizing:border-box;min-height:42px;display:inline-flex;align-items:center;justify-content:center">Download Android APK (.apk)</a>
+        <a id="dsk-android-mirror-btn" class="dsk-open-tab" href="/download/Photorium.apk" download="Photorium.apk" hidden>Direct Server Mirror (Photorium.apk)</a>
+      </div>
+      <ol class="dsk-steps" style="margin-top:10px">
+        <li>Download <code>photorium.apk</code> directly to your Android phone or tablet.</li>
+        <li>Tap the file to install; all AI tools, Develop shaders, and Profile sync match the Web App.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div id="dsk-artifact-status" class="dsk-status-note" hidden></div>
+
+  <div class="dsk-secondary-row">
+    <button type="button" id="dsk-other-devices-toggle" class="dsk-link-btn">Download for another device</button>
+  </div>
+</dialog>
+
+<script id="ns-ext-js">
+(function(){
+  if (window.__NS_EXT_INIT__) return;
+  window.__NS_EXT_INIT__ = true;
+
+  // ---------- 1. Theme Switcher (Part D: Studio Neon <-> Classic Dark) ----------
+  const topEl = document.getElementById('top');
+  const cmTogBtn = document.getElementById('cmtog');
+  const cmBox = document.getElementById('cmd');
+  const cmCloseBtn = document.getElementById('cmclose');
+
+  const themeBtn = document.createElement('button');
+  themeBtn.id = 'ns-theme-btn';
+  themeBtn.title = 'Toggle between Studio Neon glass theme and Classic Dark theme (Photo canvas remains color-neutral)';
+  let curTheme = 'neon';
+  try { curTheme = localStorage.getItem('spe.theme') || 'neon'; } catch(_) {}
+  function applyTheme(t){
+    curTheme = t === 'classic' ? 'classic' : 'neon';
+    document.body.dataset.theme = curTheme;
+    themeBtn.textContent = curTheme === 'neon' ? 'Theme: Neon' : 'Theme: Classic';
+    try { localStorage.setItem('spe.theme', curTheme); } catch(_) {}
+  }
+  themeBtn.onclick = () => applyTheme(curTheme === 'neon' ? 'classic' : 'neon');
+  const aiCfgLibBtn = document.createElement('button');
+  aiCfgLibBtn.id = 'ns-aicfg-btn';
+  aiCfgLibBtn.className = 'libonly';
+  aiCfgLibBtn.textContent = 'Settings';
+  aiCfgLibBtn.title = 'App Settings, AI providers, local models, RAW calibration & workspace background';
+  aiCfgLibBtn.onclick = () => {
+    if (typeof cfgSyncUI === 'function') cfgSyncUI();
+    if (typeof genStatusLoad === 'function') genStatusLoad();
+    if (typeof cfgSwitchTab === 'function') cfgSwitchTab('cfgPaneAi');
+    if (typeof aiCfg !== 'undefined' && aiCfg.showModal) aiCfg.showModal();
+  };
+  if (topEl) topEl.insertBefore(aiCfgLibBtn, cmTogBtn || topEl.querySelector('#hb'));
+
+  const baiCfgBtn = document.getElementById('baicfg');
+  if (baiCfgBtn) baiCfgBtn.onclick = aiCfgLibBtn.onclick;
+
+  const desktopBtn = document.createElement('button');
+  desktopBtn.id = 'ns-desktop-btn';
+  desktopBtn.type = 'button';
+  desktopBtn.textContent = 'Download App';
+  desktopBtn.title = 'Download & Install Photorium for Computer (Win/Mac/Linux), Tablet & Mobile';
+
+  if (topEl) {
+    topEl.insertBefore(desktopBtn, cmTogBtn || topEl.querySelector('#hb'));
+    topEl.insertBefore(themeBtn, cmTogBtn || topEl.querySelector('#hb'));
+  }
+  applyTheme(curTheme);
+
+  // Cleanly wire pre-existing #cmtog & #cmclose buttons if not wired yet
+  if (cmTogBtn && cmBox && !cmTogBtn.onclick) {
+    cmTogBtn.onclick = () => {
+      const closed = cmBox.classList.toggle('closed');
+      cmTogBtn.classList.toggle('on', !closed);
+    };
+  }
+  if (cmCloseBtn && cmBox && !cmCloseBtn.onclick) {
+    cmCloseBtn.onclick = () => {
+      cmBox.classList.add('closed');
+      if (cmTogBtn) cmTogBtn.classList.remove('on');
+    };
+  }
+
+  // ---------- 2. Part A: AI File Sorter UI, Filter Chips, Badges, NL Sort, Keyboard Nav ----------
+  const libPanel = document.querySelector('#p .libonly');
+  let ANALYSIS_MAP = {};
+  let ACTIVE_CHIP = 'all';
+  let SHOW_BADGES = true;
+  let LAST_PLAN = null;
+  let SORT_JOB_ID = null;
+
+  if (libPanel) {
+    const sortUi = document.createElement('div');
+    sortUi.id = 'sort-panel-box';
+    sortUi.innerHTML = `
+      <b class="hd">AI File Sorter &amp; Compositing</b>
+      <div id="sort-bar">
+        <button id="sort-open-btn" class="on">Sort with AI</button>
+        <button id="comp-pano-btn">Stitch Panorama</button>
+        <button id="comp-mexp-btn">Multi-Exposure</button>
+      </div>
+      <div class="sort-chips" id="sort-chips" role="toolbar" aria-label="AI sort filters">
+        <button type="button" class="sort-chip on" data-chip="all">All</button>
+        <button type="button" class="sort-chip" data-chip="sharp">Sharp</button>
+        <button type="button" class="sort-chip" data-chip="blur">Blurry</button>
+        <button type="button" class="sort-chip" data-chip="dup">Duplicates</button>
+        <button type="button" class="sort-chip" data-chip="under">Under-exp</button>
+        <button type="button" class="sort-chip" data-chip="over">Over-exp</button>
+        <button type="button" class="sort-chip" data-chip="bw">B&amp;W</button>
+        <button type="button" class="sort-chip" data-chip="rejects">Review Rejects</button>
+      </div>
+      <label style="margin:4px 0"><input type="checkbox" id="sort-badges-tog" checked> Show AI badges on thumbnails</label>
+      <div class="pro-row-btns" style="margin-bottom:4px">
+        <button id="pro-story-lib-btn" title="Balance selected shoot frames without clipping highlights">AI Story-Match Selected</button>
+      </div>`;
+    const findHd = [...libPanel.children].find(x => x.tagName === 'B' && x.textContent.trim() === 'Find');
+    libPanel.insertBefore(sortUi, findHd || libPanel.firstChild);
+  }
+
+  async function loadAnalysisCache() {
+    try {
+      const r = await fetch('/api/sort/analysis');
+      if (!r.ok) return;
+      const j = await r.json();
+      ANALYSIS_MAP = j.items || {};
+      const faceBanner = document.getElementById('sort-face-msg');
+      if (faceBanner) {
+        faceBanner.className = j.faceDetectorAvailable ? 'ns-banner' : 'ns-warn';
+        faceBanner.textContent = j.faceDetectorMessage || (j.faceDetectorAvailable ? 'OpenCV face detector ready.' : 'OpenCV face detector unavailable.');
+      }
+      const undoBtn = document.getElementById('sort-undo-btn');
+      if (undoBtn && typeof j.undoAvailable === 'boolean') undoBtn.disabled = !j.undoAvailable;
+      decorateBadges();
+    } catch (_) {}
+  }
+
+  let _decoratingBadges = false;
+  function decorateBadges() {
+    if (_decoratingBadges) return;
+    _decoratingBadges = true;
+    try {
+      const grid = document.getElementById('th');
+      if (!grid) return;
+      const phMap = new Map((typeof PH !== 'undefined' && Array.isArray(PH) ? PH : []).map(x => [String(x.id), x]));
+      grid.querySelectorAll('.cell').forEach(cell => {
+        const img = cell.querySelector('img[data-id]');
+        if (!img) return;
+        const pid = img.dataset.id;
+        const p = phMap.get(String(pid));
+        const a = ANALYSIS_MAP[String(pid)] || {};
+        const tags = [];
+        if (SHOW_BADGES) {
+          if ((p && p.soft) || a.is_blur) tags.push(['blur', 'Blur']);
+          if (a.dup_group) tags.push([a.is_dup_best ? 'best' : 'dup', a.is_dup_best ? 'Best' : 'Dup']);
+          if (a.is_bw) tags.push(['bw', 'B&W']);
+          if (a.under_exposed) tags.push(['exp', 'Under']);
+          if (a.over_exposed) tags.push(['exp', 'Over']);
+        }
+        const key = tags.slice(0, 3).map(t => t[0] + ':' + t[1]).join('|');
+        if (cell.dataset.nsBdKey === key) return;
+        cell.dataset.nsBdKey = key;
+        const old = cell.querySelector('.ns-bd-list');
+        if (old) old.remove();
+        if (!tags.length) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'ns-bd-list';
+        wrap.innerHTML = tags.slice(0, 3).map(([cls, txt]) => `<span class="ns-bd ${cls}">${txt}</span>`).join('');
+        cell.appendChild(wrap);
+      });
+    } finally {
+      _decoratingBadges = false;
+    }
+  }
+
+  if (typeof window.renderTh === 'function') {
+    const _origRenderTh = window.renderTh;
+    window.renderTh = function() {
+      const r = _origRenderTh.apply(this, arguments);
+      decorateBadges();
+      return r;
+    };
+  }
+
+  const BW_LOCAL_CACHE = new Map();
+  function isPhotoEditBW(p) {
+    if (!p) return false;
+    const kw = String((p.keywords || '') + ' ' + (p.filename || '')).toLowerCase();
+    if (/\b(b&w|bw|monochrome|noir|grayscale)\b/.test(kw)) return true;
+    try {
+      const ed = p.edit ? JSON.parse(p.edit) : null;
+      const v = ed && ed.V ? ed.V : null;
+      if (v && (v.sa <= -0.85 || (v.lrc && (v.lrc.bw_on || v.lrc.profile === 'mono')))) return true;
+    } catch (_) {}
+    return false;
+  }
+  async function ensureLocalBwAnalysis(list) {
+    const todo = (list || []).filter(p => p && ANALYSIS_MAP[String(p.id)]?.is_bw == null && !BW_LOCAL_CACHE.has(String(p.id))).slice(0, 60);
+    await Promise.all(todo.map(p => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const cv = document.createElement('canvas'); cv.width = 24; cv.height = 24;
+          const x = cv.getContext('2d'); x.drawImage(img, 0, 0, 24, 24);
+          const d = x.getImageData(0, 0, 24, 24).data;
+          let sumDiff = 0; const n = 24 * 24;
+          for (let i = 0; i < d.length; i += 4) {
+            sumDiff += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+          }
+          BW_LOCAL_CACHE.set(String(p.id), (sumDiff / n) < 8.5);
+        } catch (_) { BW_LOCAL_CACHE.set(String(p.id), false); }
+        resolve();
+      };
+      img.onerror = () => { BW_LOCAL_CACHE.set(String(p.id), false); resolve(); };
+      img.src = '/thumb/' + p.id;
+    })));
+  }
+
+  // Filter PH cleanly before renderTh(true) so refresh() builds thumbnails only once
+  window.__sgFilterRefreshPH = function(list) {
+    if (ACTIVE_CHIP === 'all' || !Array.isArray(list)) return list;
+    const sharps = list.filter(x => x.sharp).map(x => x.sharp).sort((a, b) => a - b);
+    const medS = sharps[sharps.length >> 1] || 0;
+    return list.filter(p => {
+      const a = ANALYSIS_MAP[String(p.id)] || {};
+      if (ACTIVE_CHIP === 'sharp') return medS ? (!p.soft && (p.sharp || 0) >= medS) : !p.soft;
+      if (ACTIVE_CHIP === 'blur') return !!p.soft || !!a.is_blur || (medS > 0 && (p.sharp || 0) < 0.55 * medS);
+      if (ACTIVE_CHIP === 'dup') return !!a.dup_group;
+      if (ACTIVE_CHIP === 'under') return !!a.under_exposed;
+      if (ACTIVE_CHIP === 'over') return !!a.over_exposed;
+      if (ACTIVE_CHIP === 'bw') return !!a.is_bw || isPhotoEditBW(p) || !!BW_LOCAL_CACHE.get(String(p.id));
+      if (ACTIVE_CHIP === 'rejects') return p.flag === 'rejected';
+      return true;
+    });
+  };
+  window.__sgGetActiveSortChip = () => ACTIVE_CHIP;
+  window.__sgResetSortChip = async (skipExternalReset = false) => {
+    ACTIVE_CHIP = 'all';
+    const cb = document.getElementById('sort-chips');
+    if (cb) cb.querySelectorAll('.sort-chip').forEach(b => {
+      const on = b.dataset.chip === 'all';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const ffEl = document.getElementById('ff');
+    const frEl = document.getElementById('fr');
+    const fqEl = document.getElementById('fq');
+    const fxEl = document.getElementById('fx2');
+    const fcamEl = document.getElementById('fcam');
+    if (ffEl && (ffEl.value === 'rejected' || !skipExternalReset)) ffEl.value = '';
+    if (!skipExternalReset) {
+      if (frEl) frEl.value = '0';
+      if (fqEl) fqEl.value = '';
+      if (fxEl) fxEl.value = '';
+      if (fcamEl) fcamEl.value = '';
+      if (typeof window.__sgResetAkFilters === 'function') window.__sgResetAkFilters(true);
+    }
+    await refresh();
+  };
+
+  const badgesTog = document.getElementById('sort-badges-tog');
+  if (badgesTog) badgesTog.onchange = () => { SHOW_BADGES = badgesTog.checked; decorateBadges(); };
+
+  const chipsBox = document.getElementById('sort-chips');
+  if (chipsBox) {
+    chipsBox.onclick = async (e) => {
+      const btn = e.target.closest('.sort-chip');
+      if (!btn) return;
+      ACTIVE_CHIP = btn.dataset.chip;
+      chipsBox.querySelectorAll('.sort-chip').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const ffEl = document.getElementById('ff');
+      const frEl = document.getElementById('fr');
+      const fqEl = document.getElementById('fq');
+      const fxEl = document.getElementById('fx2');
+      const fcamEl = document.getElementById('fcam');
+      if (ACTIVE_CHIP === 'all') {
+        if (ffEl) ffEl.value = '';
+        if (frEl) frEl.value = '0';
+        if (fqEl) fqEl.value = '';
+        if (fxEl) fxEl.value = '';
+        if (fcamEl) fcamEl.value = '';
+        if (typeof window.__sgResetAkFilters === 'function') window.__sgResetAkFilters(true);
+      } else if (ffEl) {
+        if (ACTIVE_CHIP === 'rejects') ffEl.value = 'rejected';
+        else if (ffEl.value === 'rejected') ffEl.value = '';
+      }
+      if (ACTIVE_CHIP === 'bw' && typeof PH !== 'undefined' && Array.isArray(PH)) {
+        await ensureLocalBwAnalysis(PH);
+      }
+      await refresh();
+      const stEl = document.getElementById('st');
+      const count = typeof PH !== 'undefined' && Array.isArray(PH) ? PH.length : 0;
+      if (stEl) {
+        stEl.textContent = ACTIVE_CHIP === 'all'
+          ? `Showing all ${count} photo(s) in Library.`
+          : `Filter "${btn.textContent.trim()}": ${count} photo(s) shown.`;
+      }
+    };
+  }
+
+  // Sort Modal Interactions
+  const sortDlg = document.getElementById('sort-dlg');
+  const sortScope = document.getElementById('sort-scope');
+  const sortFolderWrap = document.getElementById('sort-folder-wrap');
+  const sortFolderQ = document.getElementById('sort-folder-q');
+  const sortAnalyseBtn = document.getElementById('sort-analyse-btn');
+  const sortStopBtn = document.getElementById('sort-stop-btn');
+  const sortProg = document.getElementById('sort-prog');
+  const sortStatus = document.getElementById('sort-status');
+  const sortPreviewBtn = document.getElementById('sort-preview-btn');
+  const sortApplyBtn = document.getElementById('sort-apply-btn');
+  const sortUndoBtn = document.getElementById('sort-undo-btn');
+  const sortPrevSum = document.getElementById('sort-preview-summary');
+  const sortPrevList = document.getElementById('sort-preview-list');
+  const sortNlQ = document.getElementById('sort-nl-q');
+  const sortNlGo = document.getElementById('sort-nl-go');
+  const sortNlMsg = document.getElementById('sort-nl-msg');
+
+  if (sortScope) sortScope.onchange = () => {
+    sortScope.dataset.selectedScope = sortScope.value;
+    if (sortFolderWrap) sortFolderWrap.hidden = sortScope.value !== 'folder';
+    const lbl = sortScope.options[sortScope.selectedIndex]?.textContent || sortScope.value;
+    if (sortStatus) sortStatus.textContent = sortScope.value === 'folder' ? `Scope set: ${lbl}. Enter a folder filter below.` : `Scope set: ${lbl}.`;
+    const stEl = document.getElementById('st');
+    if (stEl) stEl.textContent = `Sorter scope: ${lbl}.`;
+  };
+
+  function openSortDlg(onlyDup) {
+    loadAnalysisCache();
+    if (onlyDup) {
+      document.querySelectorAll('#sort-criteria input[type=checkbox]').forEach(cb => {
+        cb.checked = cb.value === 'duplicates';
+      });
+    }
+    sortDlg.showModal();
+  }
+  const sortOpenBtn = document.getElementById('sort-open-btn');
+  if (sortOpenBtn) sortOpenBtn.onclick = () => openSortDlg(false);
+
+  // Full offline AI Duplicate Finder & Best-Shot Picker (#dupd inside #baid -> #dupDlg)
+  const dupRunBtn = document.getElementById('duprun');
+  const dupSensEl = document.getElementById('dupsens');
+  const dupStatusEl = document.getElementById('dupt');
+  const dupDlgEl = document.getElementById('dupDlg');
+  const dupSumEl = document.getElementById('dupSum');
+  const dupGridEl = document.getElementById('dupGrid');
+  const dupPickBtn = document.getElementById('dupPickAll');
+  const dupTrashBtn = document.getElementById('dupTrashDups');
+  const dupCloseBtn = document.getElementById('dupClose');
+  let DUP_GROUPS = [];
+
+  async function measurePhotoSignature(p) {
+    const im = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('load failed'));
+      img.src = '/thumb/' + p.id;
+    });
+    // 9x8 dHash + 4x4 RGB layout + sharpness/exposure/noise quality score
+    const cv9 = document.createElement('canvas'); cv9.width = 9; cv9.height = 8;
+    const x9 = cv9.getContext('2d'); x9.drawImage(im, 0, 0, 9, 8);
+    const d9 = x9.getImageData(0, 0, 9, 8).data;
+    const g9 = [];
+    for (let i = 0; i < 72; i++) g9.push(0.2126 * d9[i * 4] + 0.7152 * d9[i * 4 + 1] + 0.0722 * d9[i * 4 + 2]);
+    let bits = 0n;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        bits = (bits << 1n) | (g9[r * 9 + c] > g9[r * 9 + c + 1] ? 1n : 0n);
+      }
+    }
+    const cv4 = document.createElement('canvas'); cv4.width = 4; cv4.height = 4;
+    const x4 = cv4.getContext('2d'); x4.drawImage(im, 0, 0, 4, 4);
+    const d4 = x4.getImageData(0, 0, 4, 4).data;
+    const layout = new Float32Array(48);
+    for (let i = 0; i < 16; i++) {
+      layout[i * 3] = d4[i * 4] / 255;
+      layout[i * 3 + 1] = d4[i * 4 + 1] / 255;
+      layout[i * 3 + 2] = d4[i * 4 + 2] / 255;
+    }
+    const cw = 64, ch = 64;
+    const cvq = document.createElement('canvas'); cvq.width = cw; cvq.height = ch;
+    const xq = cvq.getContext('2d'); xq.drawImage(im, 0, 0, cw, ch);
+    const dq = xq.getImageData(0, 0, cw, ch).data;
+    let sumL = 0, clipHi = 0, clipLo = 0, gradSum = 0;
+    const luma = new Float32Array(cw * ch);
+    for (let i = 0; i < cw * ch; i++) {
+      const y = (0.2126 * dq[i * 4] + 0.7152 * dq[i * 4 + 1] + 0.0722 * dq[i * 4 + 2]) / 255;
+      luma[i] = y;
+      sumL += y;
+      if (y > 0.98) clipHi++;
+      if (y < 0.02) clipLo++;
+    }
+    for (let y = 1; y < ch - 1; y++) {
+      for (let x = 1; x < cw - 1; x++) {
+        const i = y * cw + x;
+        const gx = luma[i + 1] - luma[i - 1];
+        const gy = luma[i + cw] - luma[i - cw];
+        gradSum += Math.hypot(gx, gy);
+      }
+    }
+    const meanL = sumL / (cw * ch);
+    const clipFrac = (clipHi + clipLo) / (cw * ch);
+    const sharpMeasure = (p.sharp && p.sharp > 0) ? Math.min(100, p.sharp / 4) : Math.min(100, (gradSum / (cw * ch)) * 260);
+    const exposureBalance = Math.max(0, 100 - Math.abs(meanL - 0.48) * 140 - clipFrac * 180);
+    const score = Math.round(Math.max(1, Math.min(100, sharpMeasure * 0.65 + exposureBalance * 0.35)));
+    return { p, dhash: bits, layout, sharpMeasure: Math.round(sharpMeasure), exposureBalance: Math.round(exposureBalance), score };
+  }
+
+  function simScore(a, b) {
+    let x = a.dhash ^ b.dhash, diff = 0;
+    while (x) { diff += Number(x & 1n); x >>= 1n; }
+    const hashSim = 1 - diff / 64;
+    let l1 = 0;
+    for (let i = 0; i < a.layout.length; i++) l1 += Math.abs(a.layout[i] - b.layout[i]);
+    const colorSim = Math.max(0, 1 - (l1 / a.layout.length) * 2.2);
+    return hashSim * 0.65 + colorSim * 0.35;
+  }
+
+  function renderDupDialog() {
+    if (!dupGridEl) return;
+    if (!DUP_GROUPS.length) {
+      if (dupSumEl) dupSumEl.textContent = 'No duplicate clusters found at this sensitivity.';
+      dupGridEl.innerHTML = '<p class="muted">No duplicate or burst clusters matched the selected similarity threshold. Try lowering sensitivity to Broad.</p>';
+      if (dupPickBtn) dupPickBtn.disabled = true;
+      if (dupTrashBtn) dupTrashBtn.disabled = true;
+      return;
+    }
+    const totalDups = DUP_GROUPS.reduce((s, g) => s + g.dups.length, 0);
+    if (dupSumEl) dupSumEl.textContent = `${DUP_GROUPS.length} group(s) · ${DUP_GROUPS.length} best shot(s) · ${totalDups} duplicate(s)`;
+    if (dupPickBtn) dupPickBtn.disabled = false;
+    if (dupTrashBtn) dupTrashBtn.disabled = false;
+    dupGridEl.innerHTML = DUP_GROUPS.map((g, gi) => {
+      const items = [g.best, ...g.dups].map((item, idx) => {
+        const isBest = idx === 0;
+        const name = String(item.p.filename || ('Photo #' + item.p.id)).replace(/</g, '&lt;');
+        return `<div class="dup-item ${isBest ? 'best' : ''}">
+          <span class="dup-pill ${isBest ? 'best' : 'dup'}">${isBest ? 'Best Shot' : 'Duplicate'}</span>
+          <img src="/thumb/${item.p.id}" alt="${name}">
+          <div style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${name}">${name}</div>
+          <div class="muted" style="font-size:10.5px">Score ${item.score}/100 · Sharp ${item.sharpMeasure} · Exp ${item.exposureBalance}</div>
+        </div>`;
+      }).join('');
+      return `<div class="dup-card">
+        <div style="display:flex;align-items:center;gap:8px">
+          <b>Cluster #${gi + 1}</b>
+          <span class="bai-score">${g.items.length} frames · Sim ${Math.round(g.maxSim * 100)}%</span>
+        </div>
+        <div class="dup-row">${items}</div>
+      </div>`;
+    }).join('');
+  }
+
+  if (dupRunBtn) {
+    dupRunBtn.onclick = async () => {
+      if (window.sgAiEngine && typeof window.sgAiEngine.ensureReady === 'function') {
+        const chk = window.sgAiEngine.ensureReady('duplicate_finder', { toolName: 'AI Duplicate Finder', allowBuiltinFallback: true });
+        if (!chk.ok) return;
+      }
+      const list = (typeof PH !== 'undefined' && Array.isArray(PH)) ? PH.filter(x => !x.master) : [];
+      if (list.length < 2) {
+        if (dupStatusEl) dupStatusEl.textContent = 'Import at least 2 photos first to scan for duplicates and pick the best shot.';
+        return;
+      }
+      dupRunBtn.disabled = true;
+      if (dupStatusEl) dupStatusEl.textContent = `Scanning ${list.length} photos (dHash + color layout + sharpness)...`;
+      try {
+        const sigs = [];
+        for (const p of list) {
+          try { sigs.push(await measurePhotoSignature(p)); } catch (_) {}
+        }
+        const thresh = Number(dupSensEl ? dupSensEl.value : 0.86) || 0.86;
+        const n = sigs.length;
+        const seen = new Array(n).fill(false);
+        const groups = [];
+        for (let i = 0; i < n; i++) {
+          if (seen[i]) continue;
+          const comp = [sigs[i]];
+          let maxSim = 0;
+          seen[i] = true;
+          for (let q = 0; q < comp.length; q++) {
+            for (let j = 0; j < n; j++) {
+              if (seen[j]) continue;
+              const s = simScore(comp[q], sigs[j]);
+              if (s >= thresh) {
+                seen[j] = true;
+                comp.push(sigs[j]);
+                if (s > maxSim) maxSim = s;
+              }
+            }
+          }
+          if (comp.length >= 2) {
+            comp.sort((a, b) => b.score - a.score);
+            groups.push({ best: comp[0], dups: comp.slice(1), items: comp, maxSim });
+          }
+        }
+        DUP_GROUPS = groups;
+        if (dupStatusEl) dupStatusEl.textContent = groups.length
+          ? `Found ${groups.length} duplicate group(s) across ${sigs.length} photos. Review recommendations in popup.`
+          : `Scanned ${sigs.length} photos — no duplicates above ${Math.round(thresh * 100)}% similarity.`;
+        renderDupDialog();
+        if (dupDlgEl && dupDlgEl.showModal) dupDlgEl.showModal();
+      } finally {
+        dupRunBtn.disabled = false;
+      }
+    };
+  }
+  if (dupCloseBtn && dupDlgEl) dupCloseBtn.onclick = () => dupDlgEl.close();
+  if (dupPickBtn) dupPickBtn.onclick = async () => {
+    if (!DUP_GROUPS.length) return;
+    dupPickBtn.disabled = true;
+    try {
+      for (const g of DUP_GROUPS) {
+        await patch(g.best.p.id, { flag: 'picked' });
+        for (const d of g.dups) await patch(d.p.id, { flag: 'rejected' });
+      }
+      if (typeof refresh === 'function') await refresh();
+      if (dupStatusEl) dupStatusEl.textContent = `Picked ${DUP_GROUPS.length} best shot(s) and flagged duplicates as Rejected.`;
+      if (dupDlgEl) dupDlgEl.close();
+    } finally { dupPickBtn.disabled = false; }
+  };
+  if (dupTrashBtn) dupTrashBtn.onclick = async () => {
+    const dupIds = DUP_GROUPS.flatMap(g => g.dups.map(d => d.p.id));
+    if (!dupIds.length) return;
+    if (!confirm(`Delete ${dupIds.length} duplicate photo(s) from the catalog while keeping the best shot in each group?`)) return;
+    dupTrashBtn.disabled = true;
+    try {
+      for (const id of dupIds) await fetch('/photos/' + id, { method: 'DELETE' });
+      if (typeof refresh === 'function') await refresh();
+      DUP_GROUPS = [];
+      if (dupStatusEl) dupStatusEl.textContent = `Deleted ${dupIds.length} duplicate(s); kept best shot in each group.`;
+      if (dupDlgEl) dupDlgEl.close();
+    } finally { dupTrashBtn.disabled = false; }
+  };
+
+  document.getElementById('sort-dlg-close').onclick = () => sortDlg.close();
+
+  function getSortScopePayload() {
+    const scope = sortScope.value;
+    const collEl = document.getElementById('fc');
+    return {
+      scope,
+      ids: typeof batchIds === 'function' ? batchIds() : [],
+      collectionId: collEl ? collEl.value : '',
+      folder: sortFolderQ ? sortFolderQ.value.trim() : '',
+      criteria: [...document.querySelectorAll('#sort-criteria input:checked')].map(x => x.value),
+    };
+  }
+
+  sortAnalyseBtn.onclick = async () => {
+    sortAnalyseBtn.disabled = true;
+    sortStopBtn.hidden = false;
+    sortProg.hidden = false;
+    sortProg.value = 5;
+    sortStatus.textContent = 'Starting offline analysis job...';
+    try {
+      const r = await J('/api/sort/analyze', 'POST', getSortScopePayload());
+      const j = await r.json();
+      SORT_JOB_ID = j.id;
+      if (j.status === 'completed') {
+        sortProg.value = 100;
+        sortStatus.textContent = j.message;
+        await loadAnalysisCache();
+        return;
+      }
+      for (;;) {
+        await new Promise(z => setTimeout(z, 260));
+        const stRes = await fetch('/api/sort/jobs/' + SORT_JOB_ID);
+        if (!stRes.ok) break;
+        const q = await stRes.json();
+        sortProg.value = q.progress || 0;
+        sortStatus.textContent = q.message || (q.status + '...');
+        if (q.status === 'completed' || q.status === 'stopped' || q.status === 'failed') break;
+      }
+      await loadAnalysisCache();
+    } catch (e) {
+      sortStatus.textContent = 'Analysis failed: ' + e.message;
+    } finally {
+      sortAnalyseBtn.disabled = false;
+      sortStopBtn.hidden = true;
+      SORT_JOB_ID = null;
+    }
+  };
+
+  sortStopBtn.onclick = async () => {
+    if (!SORT_JOB_ID) return;
+    await J('/api/sort/jobs/' + SORT_JOB_ID + '/stop', 'POST', {});
+    sortStatus.textContent = 'Analysis stopped.';
+    sortStopBtn.hidden = true;
+  };
+
+  function renderSortPreview(plan) {
+    LAST_PLAN = plan;
+    sortPrevSum.innerHTML = '<b>Preview:</b> ' + String(plan.summary || '').replace(/</g, '&lt;');
+    const colls = plan.collections || [];
+    const flags = plan.flagChanges || [];
+    const kws = plan.keywordAdds || [];
+    sortApplyBtn.disabled = !(colls.length || flags.length || kws.length);
+    if (!colls.length && !flags.length && !kws.length) {
+      sortPrevList.innerHTML = '<p class="muted">No changes proposed for these criteria. Run Analyse Offline first if photos have not been analyzed yet.</p>';
+      return;
+    }
+    const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    let html = colls.map((c, idx) => {
+      const thumbs = (c.photoIds || []).slice(0, 8).map(pid => `<img src="/thumb/${pid}" alt="Photo ${pid}" title="#${pid}">`).join('');
+      return `<div class="sort-prev-card" tabindex="0" data-gidx="${idx}">
+        <div style="display:flex;align-items:center;gap:8px">
+          <label class="inline" style="margin:0"><input type="checkbox" class="sort-grp-cb" data-gidx="${idx}" ${c.accepted !== false ? 'checked' : ''}> <b>${esc(c.name)}</b></label>
+          <span class="grow"></span>
+          <span class="muted">${(c.photoIds || []).length} photo(s) ${c.isNew ? '· New collection' : '· Existing'}</span>
+        </div>
+        <div class="sort-prev-thumbs">${thumbs}</div>
+      </div>`;
+    }).join('');
+    if (flags.length) {
+      html += `<div class="sort-prev-card"><b>Proposed Flag Changes (${flags.length})</b><div class="muted" style="font-size:11px;margin-top:4px">${flags.slice(0, 10).map(f => `#${f.photoId}: ${esc(f.flag)} (${esc(f.reason || '')})`).join(' · ')}${flags.length > 10 ? ' …' : ''}</div></div>`;
+    }
+    sortPrevList.innerHTML = html;
+    sortPrevList.querySelectorAll('.sort-grp-cb').forEach(cb => {
+      cb.onchange = () => {
+        const c = LAST_PLAN.collections[+cb.dataset.gidx];
+        if (c) c.accepted = cb.checked;
+      };
+    });
+  }
+
+  sortPreviewBtn.onclick = async () => {
+    sortStatus.textContent = 'Building non-destructive preview...';
+    const r = await J('/api/sort/preview', 'POST', getSortScopePayload());
+    const j = await r.json();
+    renderSortPreview(j);
+    sortStatus.textContent = 'Preview ready. Nothing has been written to disk or catalog yet.';
+  };
+
+  sortApplyBtn.onclick = async () => {
+    if (!LAST_PLAN) return;
+    sortApplyBtn.disabled = true;
+    const r = await J('/api/sort/apply', 'POST', LAST_PLAN);
+    const j = await r.json();
+    if (r.ok) {
+      sortPrevSum.textContent = j.summary || 'Applied AI Sort plan.';
+      sortUndoBtn.disabled = false;
+      await loadColls();
+      await refresh();
+      await loadAnalysisCache();
+    } else {
+      sortPrevSum.textContent = j.error || 'Failed to apply sort plan.';
+    }
+  };
+
+  sortUndoBtn.onclick = async () => {
+    const r = await J('/api/sort/undo', 'POST', {});
+    const j = await r.json();
+    if (r.ok) {
+      sortPrevSum.textContent = j.message || 'Undid last AI sort.';
+      sortUndoBtn.disabled = true;
+      await loadColls();
+      await refresh();
+      await loadAnalysisCache();
+    } else {
+      sortPrevSum.textContent = j.error || 'Nothing to undo.';
+    }
+  };
+
+  // Natural-Language Library Sorting using existing /chat endpoint & provider chooser
+  sortNlGo.onclick = async () => {
+    const q = (sortNlQ.value || '').trim();
+    if (!q) return;
+    if (typeof window.sgCheckAiEngine === 'function' && AICFG.backend && AICFG.backend !== 'keyword') {
+      const chk = window.sgCheckAiEngine(AICFG.backend, 'AI File Sorter', {
+        allowBuiltinFallback: true,
+        onUseBuiltin: () => { AICFG.backend = 'keyword'; cfgSave(); cfgSyncUI(); sortNlGo.click(); },
+        onRetry: () => sortNlGo.click(),
+      });
+      if (!chk.ok) return;
+    }
+    sortNlMsg.textContent = 'Evaluating with ' + (AICFG.backend || 'keyword') + ' engine...';
+    try {
+      const libCtx = (typeof PH !== 'undefined' ? PH : []).slice(0, 400).map(p => {
+        const a = ANALYSIS_MAP[String(p.id)] || {};
+        return {
+          id: p.id,
+          filename: p.filename,
+          keywords: p.keywords,
+          rating: p.rating,
+          flag: p.flag,
+          sharp: p.sharp,
+          soft: p.soft,
+          is_bw: !!a.is_bw,
+          dominant_colors: a.dominant_colors || [],
+          dup_group: a.dup_group || null,
+          is_dup_best: !!a.is_dup_best,
+          faces_count: a.faces_count || 0,
+        };
+      });
+      // Send only small <=480px canvas thumbnail ONLY if user explicitly opted into cloud
+      let previewDataUrl;
+      if (isCloud() && AICFG.cloudOptIn && libCtx.length) {
+        try {
+          const im = new Image();
+          im.src = '/thumb/' + libCtx[0].id;
+          await new Promise((res, rej) => { im.onload = res; im.onerror = rej; });
+          const cv = document.createElement('canvas');
+          cv.width = Math.min(256, im.naturalWidth || 256);
+          cv.height = Math.min(256, im.naturalHeight || 256);
+          cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+          previewDataUrl = cv.toDataURL('image/jpeg', 0.75);
+        } catch (_) {}
+      }
+      const res = await J('/chat', 'POST', {
+        ...cloudArgs(),
+        message: q,
+        backend: AICFG.backend,
+        cloudOptIn: AICFG.cloudOptIn,
+        localEndpoint: AICFG.localEndpoint,
+        localModel: AICFG.localModel,
+        previewDataUrl,
+        context: { mode: 'lib', libraryPhotos: libCtx },
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || 'Chat request failed');
+      const calls = j.calls || [];
+      if (!calls.length) {
+        sortNlMsg.textContent = j.reply || 'No matching sorting actions.';
+        return;
+      }
+      const collections = [];
+      const keywordAdds = [];
+      const flagChanges = [];
+      let didFilter = false;
+      for (const tc of calls) {
+        if (tc.name === 'create_collection') {
+          collections.push({ name: tc.args.name, photoIds: tc.args.photoIds || [], count: (tc.args.photoIds || []).length, isNew: true, accepted: true });
+        } else if (tc.name === 'add_keywords') {
+          for (const pid of (tc.args.photoIds || [])) {
+            for (const kw of (tc.args.keywords || [])) keywordAdds.push({ photoId: pid, keyword: kw });
+          }
+        } else if (tc.name === 'flag_photos') {
+          for (const pid of (tc.args.photoIds || [])) flagChanges.push({ photoId: pid, flag: tc.args.flag, rating: tc.args.rating, reason: 'NL AI Sort' });
+        } else if (tc.name === 'filter_library') {
+          didFilter = true;
+          const bdg = tc.args.badge || '';
+          if (bdg && ['blur', 'dup', 'bw', 'under', 'over'].includes(bdg)) {
+            ACTIVE_CHIP = bdg;
+            document.querySelectorAll('#sort-chips .sort-chip').forEach(b => b.classList.toggle('on', b.dataset.chip === bdg));
+            await refresh();
+          }
+          if (tc.args.query && document.getElementById('fq')) {
+            fq.value = tc.args.query;
+            await refresh();
+          }
+        }
+      }
+      if (collections.length || keywordAdds.length || flagChanges.length) {
+        const rejN = flagChanges.filter(f => f.flag === 'rejected').length;
+        renderSortPreview({
+          summary: `The sorter wants to create ${collections.length} collections, add ${keywordAdds.length} keywords, and flag ${rejN} rejects.` + (j.notice ? ` (${j.notice})` : ''),
+          collections,
+          keywordAdds,
+          flagChanges,
+        });
+        sortNlMsg.textContent = j.reply + (j.notice ? ' · ' + j.notice : '');
+      } else if (didFilter) {
+        sortNlMsg.textContent = 'Applied library filter cleanly. ' + (j.notice || '');
+      }
+    } catch (e) {
+      sortNlMsg.textContent = 'NL Sort: ' + e.message;
+    }
+  };
+  sortNlQ.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') sortNlGo.click(); });
+
+  // Library ArrowUp / ArrowDown navigation + Enter accept sort group
+  addEventListener('keydown', e => {
+    if (sortDlg.open && e.key === 'Enter' && document.activeElement && document.activeElement.classList.contains('sort-prev-card')) {
+      e.preventDefault();
+      const cb = document.activeElement.querySelector('.sort-grp-cb');
+      if (cb) { cb.checked = !cb.checked; cb.onchange(); }
+      return;
+    }
+    const t = e.target;
+    if (e.ctrlKey || e.metaKey || e.altKey || (t && /INPUT|SELECT|TEXTAREA/.test(t.tagName)) || document.querySelector('dialog[open]')) return;
+    if (document.body.dataset.m === 'lib') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const cols = Math.max(1, thGeom().cols || 1);
+        nav(e.key === 'ArrowDown' ? cols : -cols);
+      } else if (e.key === 'P' && typeof tgt === 'function') {
+        tgt().forEach(i => patch(i, { flag: 'picked' }));
+      } else if (e.key === 'X' && typeof tgt === 'function') {
+        tgt().forEach(i => patch(i, { flag: 'rejected' }));
+      }
+    }
+  });
+
+  // ---------- 3. Part B: Computational Photography & Compositing Modules ----------
+  async function decodePhotoToSrgbCanvas(id, maxPx) {
+    const res = await fetch(`/decode/${id}?max=${maxPx || 900}${typeof rawLookQ === 'function' ? rawLookQ() : ''}`);
+    if (!res.ok) throw new Error('Decode failed for #' + id);
+    const buf = await res.arrayBuffer();
+    const [w, h] = new Uint32Array(buf, 0, 2);
+    const u16 = new Uint16Array(buf, 8);
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(w, h);
+    const lut8 = new Uint8ClampedArray(1025);
+    for (let i = 0; i <= 1024; i++) {
+      const lin = i / 1024;
+      const s = lin <= 0.0031308 ? lin * 12.92 : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055;
+      lut8[i] = Math.round(Math.min(1, Math.max(0, s)) * 255);
+    }
+    for (let i = 0; i < w * h; i++) {
+      img.data[i * 4] = lut8[u16[i * 3] >> 6];
+      img.data[i * 4 + 1] = lut8[u16[i * 3 + 1] >> 6];
+      img.data[i * 4 + 2] = lut8[u16[i * 3 + 2] >> 6];
+      img.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    return { canvas: cv, w, h, data: img.data };
+  }
+
+  // Panorama Stitching
+  const panoDlg = document.getElementById('comp-pano-dlg');
+  const panoCv = document.getElementById('comp-pano-cv');
+  const panoMsg = document.getElementById('comp-pano-msg');
+  const panoFramesEl = document.getElementById('comp-pano-frames');
+  const panoSaveBtn = document.getElementById('comp-pano-save');
+  const panoOpenBtn = document.getElementById('comp-pano-open');
+  const panoFeather = document.getElementById('comp-pano-f');
+  let PANO_IDS = [], PANO_READY = false;
+
+  panoFeather.oninput = () => { document.getElementById('comp-pano-fo').textContent = panoFeather.value + '%'; };
+
+  async function runPanoramaStitch() {
+    if (PANO_IDS.length < 2) {
+      panoMsg.textContent = 'Select at least 2 photos in the Library to stitch a panorama.';
+      return;
+    }
+    panoSaveBtn.disabled = panoOpenBtn.disabled = true;
+    PANO_READY = false;
+    panoMsg.textContent = `Decoding & aligning ${PANO_IDS.length} frames...`;
+    try {
+      const frames = [];
+      for (const pid of PANO_IDS.slice(0, 6)) frames.push(await decodePhotoToSrgbCanvas(pid, 800));
+      const baseH = frames[0].h;
+      // Compute horizontal alignment (dx, dy) & exposure ratio across overlapping edge bands
+      const rels = [{ dx: 0, dy: 0, gain: 1 }];
+      const lumaOf = (d, idx) => 0.2126 * d[idx] + 0.7152 * d[idx + 1] + 0.0722 * d[idx + 2];
+      const doExpBal = document.getElementById('comp-pano-exp').checked;
+      for (let fIdx = 1; fIdx < frames.length; fIdx++) {
+        const A = frames[fIdx - 1], B = frames[fIdx];
+        const sw = Math.min(A.w, B.w);
+        const sh = Math.min(A.h, B.h);
+        let bestOx = Math.round(A.w * 0.65), bestOy = 0, bestSad = 1e18;
+        const stepY = Math.max(2, Math.floor(sh / 40));
+        const minOv = Math.max(24, Math.round(sw * 0.14)), maxOv = Math.round(sw * 0.50);
+        for (let ov = minOv; ov <= maxOv; ov += Math.max(4, Math.floor((maxOv - minOv) / 14))) {
+          for (let dy = -Math.round(sh * 0.08); dy <= Math.round(sh * 0.08); dy += 4) {
+            let sad = 0, cnt = 0;
+            const stepX = Math.max(3, Math.floor(ov / 28));
+            for (let y = Math.round(sh * 0.15); y < Math.round(sh * 0.85); y += stepY) {
+              const yb = y - dy;
+              if (yb < 0 || yb >= B.h) continue;
+              for (let x = 0; x < ov; x += stepX) {
+                const xa = A.w - ov + x;
+                const la = lumaOf(A.data, (y * A.w + xa) * 4);
+                const lb = lumaOf(B.data, (yb * B.w + x) * 4);
+                sad += Math.abs(la - lb);
+                cnt++;
+              }
+            }
+            if (cnt > 20) {
+              const score = sad / cnt;
+              if (score < bestSad) { bestSad = score; bestOx = A.w - ov; bestOy = dy; }
+            }
+          }
+        }
+        let gain = 1;
+        if (doExpBal) {
+          const ov = A.w - bestOx;
+          let sumA = 0, sumB = 0, n = 0;
+          for (let y = Math.round(sh * 0.15); y < Math.round(sh * 0.85); y += 6) {
+            const yb = y - bestOy;
+            if (yb < 0 || yb >= B.h) continue;
+            for (let x = 0; x < ov; x += 6) {
+              sumA += lumaOf(A.data, (y * A.w + (A.w - ov + x)) * 4);
+              sumB += lumaOf(B.data, (yb * B.w + x) * 4);
+              n++;
+            }
+          }
+          if (n > 10 && sumB > 10) gain = Math.max(0.7, Math.min(1.42, (sumA / n) / (sumB / n)));
+        }
+        rels.push({ dx: rels[fIdx - 1].dx + bestOx, dy: rels[fIdx - 1].dy + bestOy, gain: rels[fIdx - 1].gain * gain });
+      }
+      let minY = 0, maxY = baseH, totalW = frames[0].w;
+      frames.forEach((fr, i) => {
+        minY = Math.min(minY, rels[i].dy);
+        maxY = Math.max(maxY, rels[i].dy + fr.h);
+        totalW = Math.max(totalW, rels[i].dx + fr.w);
+      });
+      const outW = Math.min(3200, totalW);
+      const scale = outW / totalW;
+      const outH = Math.max(64, Math.round((maxY - minY) * scale));
+      panoCv.width = outW; panoCv.height = outH;
+      const acc = new Float32Array(outW * outH * 4);
+      const featherFrac = (+panoFeather.value || 45) / 100;
+
+      for (let i = 0; i < frames.length; i++) {
+        const fr = frames[i], r = rels[i];
+        const tmp = document.createElement('canvas');
+        tmp.width = Math.max(1, Math.round(fr.w * scale));
+        tmp.height = Math.max(1, Math.round(fr.h * scale));
+        tmp.getContext('2d').drawImage(fr.canvas, 0, 0, tmp.width, tmp.height);
+        const px = tmp.getContext('2d').getImageData(0, 0, tmp.width, tmp.height).data;
+        const ox = Math.round(r.dx * scale), oy = Math.round((r.dy - minY) * scale);
+        const edgeW = Math.max(12, Math.round(tmp.width * featherFrac * 0.45));
+        for (let y = 0; y < tmp.height; y++) {
+          const dy = oy + y;
+          if (dy < 0 || dy >= outH) continue;
+          for (let x = 0; x < tmp.width; x++) {
+            const dx = ox + x;
+            if (dx < 0 || dx >= outW) continue;
+            let w = 1;
+            if (i > 0 && x < edgeW) w = Math.min(w, 0.5 - 0.5 * Math.cos(Math.PI * (x / edgeW)));
+            if (i < frames.length - 1 && x > tmp.width - edgeW) w = Math.min(w, 0.5 - 0.5 * Math.cos(Math.PI * ((tmp.width - x) / edgeW)));
+            w = Math.max(0.01, w);
+            const si = (y * tmp.width + x) * 4, di = (dy * outW + dx) * 4;
+            acc[di] += Math.min(255, px[si] * r.gain) * w;
+            acc[di + 1] += Math.min(255, px[si + 1] * r.gain) * w;
+            acc[di + 2] += Math.min(255, px[si + 2] * r.gain) * w;
+            acc[di + 3] += w;
+          }
+        }
+      }
+      const pCtx = panoCv.getContext('2d');
+      const outImg = pCtx.createImageData(outW, outH);
+      const valid = new Uint8Array(outW * outH);
+      for (let i = 0; i < outW * outH; i++) {
+        const w = acc[i * 4 + 3];
+        if (w > 0) {
+          valid[i] = 1;
+          outImg.data[i * 4] = Math.min(255, Math.round(acc[i * 4] / w));
+          outImg.data[i * 4 + 1] = Math.min(255, Math.round(acc[i * 4 + 1] / w));
+          outImg.data[i * 4 + 2] = Math.min(255, Math.round(acc[i * 4 + 2] / w));
+          outImg.data[i * 4 + 3] = 255;
+        }
+      }
+      // Content-aware edge filling: grow valid pixels into empty boundary wedges & blend border color
+      if (document.getElementById('comp-pano-fill').checked) {
+        let filled = 0;
+        for (let pass = 0; pass < 36; pass++) {
+          let changed = 0;
+          const next = new Uint8Array(valid);
+          for (let y = 0; y < outH; y++) {
+            for (let x = 0; x < outW; x++) {
+              const i = y * outW + x;
+              if (valid[i]) continue;
+              let sr = 0, sg = 0, sb = 0, cn = 0;
+              for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                const nx = x + ox, ny = y + oy;
+                if (nx >= 0 && nx < outW && ny >= 0 && ny < outH && valid[ny * outW + nx]) {
+                  const ni = (ny * outW + nx) * 4;
+                  sr += outImg.data[ni]; sg += outImg.data[ni + 1]; sb += outImg.data[ni + 2]; cn++;
+                }
+              }
+              if (cn > 0) {
+                const nJitter = ((x * 37 + y * 17) % 5) - 2;
+                outImg.data[i * 4] = Math.max(0, Math.min(255, Math.round(sr / cn + nJitter)));
+                outImg.data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(sg / cn + nJitter)));
+                outImg.data[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(sb / cn + nJitter)));
+                outImg.data[i * 4 + 3] = 255;
+                next[i] = 1; changed++; filled++;
+              }
+            }
+          }
+          valid.set(next);
+          if (!changed) break;
+        }
+        panoMsg.textContent = `Stitched ${frames.length} frames (${outW}×${outH} px), exposure-balanced & content-aware filled ${filled} edge px.`;
+      } else {
+        panoMsg.textContent = `Stitched ${frames.length} frames (${outW}×${outH} px).`;
+      }
+      pCtx.putImageData(outImg, 0, 0);
+      PANO_READY = true;
+      panoSaveBtn.disabled = panoOpenBtn.disabled = false;
+    } catch (e) {
+      panoMsg.textContent = 'Panorama stitch error: ' + e.message;
+    }
+  }
+
+  function openPanoramaModal() {
+    const sel = typeof batchIds === 'function' ? batchIds() : [];
+    const list = sel.length >= 2 ? sel : (typeof PH !== 'undefined' ? PH.slice(0, 2).map(x => x.id) : []);
+    PANO_IDS = list;
+    panoFramesEl.textContent = `Input frames (${PANO_IDS.length}): ` + PANO_IDS.map(id => {
+      const p = (typeof PH !== 'undefined' ? PH : []).find(x => x.id == id);
+      return p ? p.filename : '#' + id;
+    }).join(' → ');
+    if (typeof window.closeActiveStudioModals === 'function') window.closeActiveStudioModals(panoDlg);
+    if (!panoDlg.open) panoDlg.showModal();
+    runPanoramaStitch();
+  }
+  const panoBtn = document.getElementById('comp-pano-btn');
+  if (panoBtn) panoBtn.onclick = openPanoramaModal;
+  document.getElementById('comp-pano-run').onclick = runPanoramaStitch;
+  document.getElementById('comp-pano-close').onclick = () => panoDlg.close();
+  async function savePano(andOpen) {
+    if (!PANO_READY) return;
+    panoSaveBtn.disabled = panoOpenBtn.disabled = true;
+    try {
+      const dataUrl = panoCv.toDataURL('image/jpeg', 0.94);
+      const r = await J('/api/compose/save', 'POST', { imageDataUrl: dataUrl, filename: 'Panorama-Composite.jpg', keywords: 'panorama, composite' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Save failed');
+      await refresh();
+      if (andOpen && j.id) { panoDlg.close(); await openPhoto(j.id); setMod('dev'); }
+      else panoMsg.textContent = `Saved ${j.filename} to Library (#${j.id}).`;
+    } catch (e) {
+      panoMsg.textContent = e.message;
+    } finally { panoSaveBtn.disabled = panoOpenBtn.disabled = false; }
+  }
+  panoSaveBtn.onclick = () => savePano(false);
+  panoOpenBtn.onclick = () => savePano(true);
+
+  // Multiple Exposure Studio (2 to 10 images)
+  const mexpDlg = document.getElementById('comp-mexp-dlg');
+  const mexpCv = document.getElementById('comp-mexp-cv');
+  const mexpLayersEl = document.getElementById('comp-mexp-layers');
+  const mexpAddSel = document.getElementById('comp-mexp-add');
+  const mexpMsg = document.getElementById('comp-mexp-msg');
+  const mexpSaveBtn = document.getElementById('comp-mexp-save');
+  const mexpOpenBtn = document.getElementById('comp-mexp-open');
+  let MEXP_LAYERS = [];
+
+  function mexpCurveVal(v, mode) {
+    if (mode === 'shadows') return Math.pow(v, 0.65);
+    if (mode === 'highlights') return Math.pow(v, 1.55);
+    if (mode === 'scurve') return v * v * (3 - 2 * v);
+    return v;
+  }
+
+  function renderMexpComposite() {
+    if (!MEXP_LAYERS.length) return;
+    const base = MEXP_LAYERS[0];
+    const w = base.w, h = base.h;
+    mexpCv.width = w; mexpCv.height = h;
+    const ctx = mexpCv.getContext('2d');
+    const out = ctx.createImageData(w, h);
+    const acc = new Float32Array(w * h * 3);
+    const enabled = MEXP_LAYERS.filter(l => l.visible);
+    if (!enabled.length) { ctx.putImageData(out, 0, 0); return; }
+
+    // Seed base layer
+    for (let i = 0; i < w * h; i++) {
+      const k = i * 4, o = i * 3;
+      const op0 = enabled[0].opacity;
+      acc[o] = (enabled[0].scaled[k] / 255) * op0;
+      acc[o + 1] = (enabled[0].scaled[k + 1] / 255) * op0;
+      acc[o + 2] = (enabled[0].scaled[k + 2] / 255) * op0;
+    }
+
+    for (let li = 1; li < enabled.length; li++) {
+      const L = enabled[li];
+      const d = L.scaled;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x, k = i * 4, o = i * 3;
+          let m = 1;
+          if (L.mask === 'radial_c') {
+            const dist = Math.hypot((x / w - 0.5) * 2, (y / h - 0.5) * 2);
+            m = Math.max(0, 1 - dist);
+          } else if (L.mask === 'radial_e') {
+            const dist = Math.hypot((x / w - 0.5) * 2, (y / h - 0.5) * 2);
+            m = Math.min(1, dist);
+          } else if (L.mask === 'grad_top') m = 1 - y / h;
+          else if (L.mask === 'grad_bot') m = y / h;
+          const lum = (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+          const alpha = Math.min(1, Math.max(0, L.opacity * m * (0.4 + 0.6 * mexpCurveVal(lum, L.curve))));
+          for (let c2 = 0; c2 < 3; c2++) {
+            const a = acc[o + c2], b = d[k + c2] / 255;
+            let res = b;
+            if (L.blend === 'additive') res = Math.min(1, a + b);
+            else if (L.blend === 'average') res = (a * li + b) / (li + 1);
+            else if (L.blend === 'screen') res = 1 - (1 - a) * (1 - b);
+            else if (L.blend === 'lighten') res = Math.max(a, b);
+            else if (L.blend === 'darken') res = Math.min(a, b);
+            acc[o + c2] = a * (1 - alpha) + res * alpha;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < w * h; i++) {
+      out.data[i * 4] = Math.round(Math.min(1, Math.max(0, acc[i * 3])) * 255);
+      out.data[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, acc[i * 3 + 1])) * 255);
+      out.data[i * 4 + 2] = Math.round(Math.min(1, Math.max(0, acc[i * 3 + 2])) * 255);
+      out.data[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(out, 0, 0);
+    mexpSaveBtn.disabled = mexpOpenBtn.disabled = false;
+  }
+
+  function renderMexpUI() {
+    mexpLayersEl.innerHTML = MEXP_LAYERS.map((L, idx) => `
+      <div class="comp-layer" data-lidx="${idx}">
+        <div style="display:flex;align-items:center;gap:6px">
+          <label class="inline" style="margin:0"><input type="checkbox" class="mx-vis" ${L.visible ? 'checked' : ''}> <b>${String(L.name).replace(/</g, '&lt;')}</b></label>
+          <span class="grow"></span>
+          ${MEXP_LAYERS.length > 2 ? '<button class="mx-del" style="padding:1px 6px">&times;</button>' : ''}
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px">
+          <select class="mx-blend">
+            <option value="screen" ${L.blend==='screen'?'selected':''}>Screen</option>
+            <option value="additive" ${L.blend==='additive'?'selected':''}>Additive</option>
+            <option value="average" ${L.blend==='average'?'selected':''}>Average</option>
+            <option value="lighten" ${L.blend==='lighten'?'selected':''}>Lighten</option>
+            <option value="darken" ${L.blend==='darken'?'selected':''}>Darken</option>
+          </select>
+          <select class="mx-mask">
+            <option value="none" ${L.mask==='none'?'selected':''}>Mask: None</option>
+            <option value="radial_c" ${L.mask==='radial_c'?'selected':''}>Radial Center</option>
+            <option value="radial_e" ${L.mask==='radial_e'?'selected':''}>Radial Edge</option>
+            <option value="grad_top" ${L.mask==='grad_top'?'selected':''}>Top Grad</option>
+            <option value="grad_bot" ${L.mask==='grad_bot'?'selected':''}>Bottom Grad</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;align-items:center">
+          <select class="mx-curve">
+            <option value="linear" ${L.curve==='linear'?'selected':''}>Curve: Linear</option>
+            <option value="shadows" ${L.curve==='shadows'?'selected':''}>Shadows Bias</option>
+            <option value="highlights" ${L.curve==='highlights'?'selected':''}>Highlights Bias</option>
+            <option value="scurve" ${L.curve==='scurve'?'selected':''}>S-Curve</option>
+          </select>
+          <input type="range" id="mx-op-${idx}" class="mx-op" aria-label="Layer ${idx + 1} opacity" min="5" max="100" value="${Math.round(L.opacity * 100)}" title="Opacity">
+        </div>
+      </div>`).join('');
+    mexpLayersEl.querySelectorAll('.comp-layer').forEach(el => {
+      const idx = +el.dataset.lidx, L = MEXP_LAYERS[idx];
+      el.querySelector('.mx-vis').onchange = e => { L.visible = e.target.checked; renderMexpComposite(); };
+      el.querySelector('.mx-blend').onchange = e => { L.blend = e.target.value; renderMexpComposite(); };
+      el.querySelector('.mx-mask').onchange = e => { L.mask = e.target.value; renderMexpComposite(); };
+      el.querySelector('.mx-curve').onchange = e => { L.curve = e.target.value; renderMexpComposite(); };
+      el.querySelector('.mx-op').oninput = e => { L.opacity = +e.target.value / 100; renderMexpComposite(); };
+      const del = el.querySelector('.mx-del');
+      if (del) del.onclick = () => { MEXP_LAYERS.splice(idx, 1); renderMexpUI(); renderMexpComposite(); };
+    });
+  }
+
+  async function addMexpLayer(pid) {
+    if (MEXP_LAYERS.length >= 10) { mexpMsg.textContent = 'Maximum 10 frames reached.'; return; }
+    const dec = await decodePhotoToSrgbCanvas(pid, 720);
+    const targetW = MEXP_LAYERS.length ? MEXP_LAYERS[0].w : dec.w;
+    const targetH = MEXP_LAYERS.length ? MEXP_LAYERS[0].h : dec.h;
+    const sc = document.createElement('canvas');
+    sc.width = targetW; sc.height = targetH;
+    sc.getContext('2d').drawImage(dec.canvas, 0, 0, targetW, targetH);
+    const scaled = sc.getContext('2d').getImageData(0, 0, targetW, targetH).data;
+    const p = (typeof PH !== 'undefined' ? PH : []).find(x => x.id == pid);
+    MEXP_LAYERS.push({
+      id: pid,
+      name: p ? p.filename : '#' + pid,
+      w: targetW,
+      h: targetH,
+      scaled,
+      visible: true,
+      blend: MEXP_LAYERS.length === 0 ? 'average' : 'screen',
+      opacity: MEXP_LAYERS.length === 0 ? 1 : 0.72,
+      curve: 'linear',
+      mask: 'none',
+    });
+  }
+
+  async function openMexpModal() {
+    MEXP_LAYERS = [];
+    mexpSaveBtn.disabled = mexpOpenBtn.disabled = true;
+    const list = typeof PH !== 'undefined' && Array.isArray(PH) ? PH : [];
+    mexpAddSel.innerHTML = '<option value="">+ Add frame (up to 10)...</option>' + list.map(p => `<option value="${p.id}">${p.filename.replace(/</g, '&lt;')}</option>`).join('');
+    const sel = typeof batchIds === 'function' ? batchIds() : [];
+    let seeds = (sel.length >= 2 ? sel : list.slice(0, 2).map(x => x.id)).slice(0, 10);
+    if (typeof window.closeActiveStudioModals === 'function') window.closeActiveStudioModals(mexpDlg);
+    if (!mexpDlg.open) {
+      try { mexpDlg.showModal(); } catch (_) { mexpDlg.setAttribute('open', ''); }
+    }
+    if (!seeds.length) {
+      mexpLayersEl.innerHTML = '<div class="muted" style="font-size:12px;padding:8px">No photos in Library yet. Import photos or click "Load Starter Samples" first, then add 2–10 exposure frames above.</div>';
+      mexpMsg.textContent = 'Library has no photos yet — import photos or load starter samples to composite.';
+      return;
+    }
+    if (seeds.length === 1) seeds = [seeds[0], seeds[0]];
+    mexpMsg.textContent = `Loading ${seeds.length} exposure frames...`;
+    for (const pid of seeds) {
+      try { await addMexpLayer(pid); } catch (_) {}
+    }
+    if (!MEXP_LAYERS.length) {
+      mexpMsg.textContent = 'Could not decode selected frames for Multi-Exposure.';
+      return;
+    }
+    renderMexpUI();
+    renderMexpComposite();
+    mexpMsg.textContent = `${MEXP_LAYERS.length} frame(s) loaded (2–10 supported).`;
+    const stEl = document.getElementById('st');
+    if (stEl) stEl.textContent = `Multi-Exposure Studio opened with ${MEXP_LAYERS.length} frame(s).`;
+  }
+  const mexpBtn = document.getElementById('comp-mexp-btn');
+  if (mexpBtn) mexpBtn.onclick = openMexpModal;
+  mexpAddSel.onchange = async () => {
+    const pid = +mexpAddSel.value; mexpAddSel.value = '';
+    if (!pid) return;
+    await addMexpLayer(pid);
+    renderMexpUI();
+    renderMexpComposite();
+  };
+  document.getElementById('comp-mexp-close').onclick = () => mexpDlg.close();
+  async function saveMexp(andOpen) {
+    mexpSaveBtn.disabled = mexpOpenBtn.disabled = true;
+    try {
+      const r = await J('/api/compose/save', 'POST', { imageDataUrl: mexpCv.toDataURL('image/jpeg', 0.94), filename: 'Multiple-Exposure.jpg', keywords: 'multiple-exposure, composite' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Save failed');
+      await refresh();
+      if (andOpen && j.id) { mexpDlg.close(); await openPhoto(j.id); setMod('dev'); }
+      else mexpMsg.textContent = `Saved ${j.filename} to Catalog (#${j.id}).`;
+    } catch (e) { mexpMsg.textContent = e.message; }
+    finally { mexpSaveBtn.disabled = mexpOpenBtn.disabled = false; }
+  }
+  mexpSaveBtn.onclick = () => saveMexp(false);
+  mexpOpenBtn.onclick = () => saveMexp(true);
+
+  // ---------- 4. Part C: Develop AI & Optical Modules + WebGL2 Post-Pass + Privacy Overlay ----------
+  function defaultPro() {
+    return {
+      opt: { on: 0, bokeh: 0, blur: 0.25, micro: 0.22, ca: 0.2, hal: 0.15 },
+      film: { on: 0, stock: 'portra400', grain: 0.35, leak: 0, leakAng: 25, leakWarm: 0.7 },
+      guide: 'none',
+      prv: { amt: 0.75, boxes: [] },
+    };
+  }
+  function proState() {
+    if (!V.pro || typeof V.pro !== 'object') V.pro = defaultPro();
+    const df = defaultPro();
+    V.pro.opt = { ...df.opt, ...(V.pro.opt || {}) };
+    V.pro.film = { ...df.film, ...(V.pro.film || {}) };
+    V.pro.prv = { ...df.prv, ...(V.pro.prv || {}), boxes: Array.isArray(V.pro.prv && V.pro.prv.boxes) ? V.pro.prv.boxes : [] };
+    return V.pro;
+  }
+
+  // WebGL2 Post-Pass Program for live Optical/Film/Privacy effects (maintains exact canvas pixel isolation & Before/After support)
+  let PRO_PROG = null, PRO_TEX = null, PRO_W = 0, PRO_H = 0;
+  try {
+    const FSP = `#version 300 es
+    precision highp float;
+    uniform sampler2D uSrc;
+    uniform vec2 uRes;
+    uniform int opt_on, opt_bk;
+    uniform float opt_blur, opt_micro, opt_ca, opt_hal;
+    uniform int flm_on, flm_stk;
+    uniform float flm_grn, flm_lk, flm_lang, flm_lw;
+    uniform int prv_n;
+    uniform vec4 prv_b[8];
+    uniform float prv_amt;
+    out vec4 o;
+    float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+    void main(){
+      vec2 uv = gl_FragCoord.xy / uRes;
+      vec3 c = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb;
+      if (opt_on == 1) {
+        vec2 dp = uv - .5;
+        float rad = length(dp * vec2(uRes.x / uRes.y, 1.));
+        // Radial chromatic dispersion
+        vec2 disp = dp * opt_ca * .009 * smoothstep(.2, .95, rad);
+        c.r = texture(uSrc, uv + disp).r;
+        c.b = texture(uSrc, uv - disp).b;
+        // Edge micro-contrast falloff & subtle aperture/bokeh shaping blur away from center
+        float edge = smoothstep(.22, .9, rad);
+        float blurR = edge * opt_blur * 5.0;
+        if (blurR > .25) {
+          vec3 acc = c; float ws = 1.;
+          for (int i = 0; i < 12; i++) {
+            float a = float(i) * .5236;
+            float shape = 1.;
+            if (opt_bk == 1) shape = 1.0 / max(.7, cos(mod(a, 1.0472) - .5236));
+            else if (opt_bk == 2) a += rad * 1.4;
+            else if (opt_bk == 3) shape = 1. + .65 * abs(sin(a));
+            vec2 off = vec2(cos(a), sin(a)) * shape * blurR / uRes;
+            vec3 sv = texture(uSrc, clamp(uv + off, .001, .999)).rgb;
+            acc += sv; ws += 1.;
+          }
+          vec3 blurred = acc / ws;
+          c = mix(c, blurred, clamp(edge * (.45 + opt_blur * .55), 0., 1.));
+          c = mix(c, vec3(dot(c, vec3(.299, .587, .114))) * .12 + c * .88, edge * opt_micro * .35);
+        }
+        // Highlight halation
+        if (opt_hal > .01) {
+          vec3 hiSum = vec3(0);
+          for (int k = 0; k < 6; k++) {
+            float th = float(k) * 1.0472;
+            vec3 sp = texture(uSrc, clamp(uv + vec2(cos(th), sin(th)) * (4. / uRes), .001, .999)).rgb;
+            hiSum += max(sp - .78, 0.) * 4.;
+          }
+          c += (hiSum / 6.) * vec3(1.0, .28, .12) * opt_hal * .45;
+        }
+      }
+      if (flm_on == 1) {
+        // Vintage stock LUT matrix approximation
+        float y = dot(c, vec3(.2126, .7152, .0722));
+        if (flm_stk == 0) { // Portra 400: warm mids, soft lifted shadows
+          c = mix(c, c * vec3(1.04, 1.0, .94) + vec3(.012, .008, .016) * (1. - y), .65);
+        } else if (flm_stk == 1) { // Cinestill 800T: tungsten cool shadows + subtle red halation feel
+          c = mix(c, c * vec3(.93, 1.0, 1.1) + vec3(.02, 0., .03) * (1. - y) + smoothstep(.75, 1., y) * vec3(.14, .02, .01), .7);
+        } else if (flm_stk == 2) { // Ilford HP5 B&W: punchy silver curve
+          float bw = smoothstep(.02, .96, y);
+          c = vec3(mix(bw, bw * bw * (3. - 2. * bw), .45));
+        } else if (flm_stk == 3) { // Velvia 50: vivid deep contrast
+          c = clamp((c - .5) * 1.18 + .5, 0., 1.);
+          float g = dot(c, vec3(.299, .587, .114));
+          c = mix(vec3(g), c, 1.28);
+        }
+        // Luma-weighted chemical film grain (strongest in shadow/mid, fades in clean highlights)
+        float grW = (1. - smoothstep(.55, .98, y)) * (.45 + .55 * smoothstep(.02, .35, y));
+        float n = (hash12(gl_FragCoord.xy) - .5) * flm_grn * .18 * grW;
+        c += n;
+        // Interactive Light Leak
+        if (flm_lk > .01) {
+          float ang = radians(flm_lang);
+          float proj = dot(uv - .5, vec2(cos(ang), sin(ang)));
+          float mask = smoothstep(-.1, .58, proj);
+          vec3 lkCol = mix(vec3(1.0, .18, .35), vec3(1.0, .52, .08), flm_lw);
+          c = 1. - (1. - c) * (1. - lkCol * mask * flm_lk * .75);
+        }
+      }
+      // Privacy Blur Mosaic + Smooth inside active regions
+      for (int i = 0; i < 8; i++) {
+        if (i >= prv_n) break;
+        vec4 b = prv_b[i];
+        vec2 uvt = vec2(uv.x, 1.0 - uv.y);
+        if (uvt.x >= b.x && uvt.x <= b.x + b.z && uvt.y >= b.y && uvt.y <= b.y + b.w) {
+          float cells = max(8., 52. - prv_amt * 38.);
+          vec2 pUv = floor(uv * cells * vec2(uRes.x / uRes.y, 1.)) / (cells * vec2(uRes.x / uRes.y, 1.));
+          pUv = clamp(pUv, .001, .999);
+          vec3 mb = texture(uSrc, pUv).rgb;
+          c = mix(c, mb, clamp(.35 + prv_amt * .65, 0., 1.));
+        }
+      }
+      o = vec4(clamp(c, 0., 1.), 1.);
+    }`;
+    const vsP = `#version 300 es\nlayout(location=0) in vec2 a;void main(){gl_Position=vec4(a,0,1);}`;
+    const mkS = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(x); return x; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, mkS(gl.VERTEX_SHADER, vsP));
+    gl.attachShader(pr, mkS(gl.FRAGMENT_SHADER, FSP));
+    gl.linkProgram(pr);
+    if (gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      PRO_PROG = pr;
+      PRO_TEX = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE12);
+      gl.bindTexture(gl.TEXTURE_2D, PRO_TEX);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+  } catch (e) { console.warn('Part C shader skipped:', e); }
+
+  function proActive(pr) {
+    return pr && ((pr.opt && pr.opt.on) || (pr.film && pr.film.on) || (pr.prv && pr.prv.boxes && pr.prv.boxes.length));
+  }
+
+  function runProPass() {
+    if (!PRO_PROG || !loaded || bf.checked) return;
+    const pr = proState();
+    if (!proActive(pr)) return;
+    const w = c.width, h = c.height;
+    gl.activeTexture(gl.TEXTURE12);
+    gl.bindTexture(gl.TEXTURE_2D, PRO_TEX);
+    if (PRO_W !== w || PRO_H !== h) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      PRO_W = w; PRO_H = h;
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    gl.useProgram(PRO_PROG);
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'uSrc'), 12);
+    gl.uniform2f(gl.getUniformLocation(PRO_PROG, 'uRes'), w, h);
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'opt_on'), pr.opt.on ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'opt_bk'), pr.opt.bokeh | 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'opt_blur'), +pr.opt.blur || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'opt_micro'), +pr.opt.micro || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'opt_ca'), +pr.opt.ca || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'opt_hal'), +pr.opt.hal || 0);
+    const stkIdx = { portra400: 0, cinestill800t: 1, hp5: 2, velvia50: 3 }[pr.film.stock] ?? 0;
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'flm_on'), pr.film.on ? 1 : 0);
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'flm_stk'), stkIdx);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'flm_grn'), +pr.film.grain || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'flm_lk'), +pr.film.leak || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'flm_lang'), +pr.film.leakAng || 0);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'flm_lw'), +pr.film.leakWarm || 0);
+    const boxes = (pr.prv.boxes || []).slice(0, 8);
+    const bArr = new Float32Array(32);
+    boxes.forEach((b, i) => bArr.set([b.x, b.y, b.w, b.h], i * 4));
+    gl.uniform1i(gl.getUniformLocation(PRO_PROG, 'prv_n'), boxes.length);
+    gl.uniform4fv(gl.getUniformLocation(PRO_PROG, 'prv_b'), bArr);
+    gl.uniform1f(gl.getUniformLocation(PRO_PROG, 'prv_amt'), +pr.prv.amt || 0.75);
+    gl.viewport(0, 0, w, h);
+    if (SPL) {
+      const x0 = Math.round(w * SPX);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, 0, w - x0, h);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.SCISSOR_TEST);
+    } else {
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.useProgram(P);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // Interactive Composition Guide + Privacy Draw Canvas Overlay (#pro-ov)
+  const vwEl = document.getElementById('v');
+  const proOv = document.createElement('canvas');
+  proOv.id = 'pro-ov';
+  proOv.hidden = true;
+  if (vwEl) vwEl.appendChild(proOv);
+  let PRV_DRAW = false, prvDrag = null;
+
+  function drawProOverlay() {
+    if (!loaded || bf.checked || (typeof mod !== 'undefined' && mod !== 'dev')) { proOv.hidden = true; return; }
+    const pr = proState();
+    const wantGuide = pr.guide && pr.guide !== 'none';
+    if (!wantGuide && !PRV_DRAW) { proOv.hidden = true; return; }
+    proOv.hidden = false;
+    proOv.classList.toggle('drawing', PRV_DRAW);
+    const b = c.getBoundingClientRect(), a = vwEl.getBoundingClientRect();
+    proOv.style.left = (b.left - a.left + vwEl.scrollLeft) + 'px';
+    proOv.style.top = (b.top - a.top + vwEl.scrollTop) + 'px';
+    proOv.style.width = b.width + 'px';
+    proOv.style.height = b.height + 'px';
+    const dpr = devicePixelRatio || 1;
+    const pw = Math.max(1, Math.round(b.width * dpr)), ph = Math.max(1, Math.round(b.height * dpr));
+    if (proOv.width !== pw || proOv.height !== ph) { proOv.width = pw; proOv.height = ph; }
+    const ctx = proOv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, b.width, b.height);
+    const W2 = b.width, H2 = b.height;
+    if (wantGuide) {
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.72)';
+      ctx.lineWidth = 1.25;
+      if (pr.guide === 'thirds') {
+        for (const f of [1 / 3, 2 / 3]) {
+          ctx.beginPath(); ctx.moveTo(W2 * f, 0); ctx.lineTo(W2 * f, H2); ctx.moveTo(0, H2 * f); ctx.lineTo(W2, H2 * f); ctx.stroke();
+        }
+      } else if (pr.guide === 'golden') {
+        for (const f of [0.382, 0.618]) {
+          ctx.beginPath(); ctx.moveTo(W2 * f, 0); ctx.lineTo(W2 * f, H2); ctx.moveTo(0, H2 * f); ctx.lineTo(W2, H2 * f); ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(W2 * 0.618, H2 * 0.382, Math.min(W2, H2) * 0.24, 0, Math.PI * 1.5);
+        ctx.stroke();
+      } else if (pr.guide === 'diagonal') {
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W2, H2); ctx.moveTo(W2, 0); ctx.lineTo(0, H2); ctx.stroke();
+      } else if (pr.guide === 'center') {
+        ctx.beginPath(); ctx.moveTo(W2 / 2, 0); ctx.lineTo(W2 / 2, H2); ctx.moveTo(0, H2 / 2); ctx.lineTo(W2, H2 / 2); ctx.stroke();
+      }
+    }
+    if (PRV_DRAW) {
+      ctx.strokeStyle = '#ff6b8b';
+      ctx.setLineDash([4, 4]);
+      for (const bx of pr.prv.boxes) ctx.strokeRect(bx.x * W2, bx.y * H2, bx.w * W2, bx.h * H2);
+      ctx.setLineDash([]);
+    }
+  }
+
+  proOv.onpointerdown = e => {
+    if (!PRV_DRAW) return;
+    const b = proOv.getBoundingClientRect();
+    prvDrag = { x0: (e.clientX - b.left) / b.width, y0: (e.clientY - b.top) / b.height };
+    proOv.setPointerCapture(e.pointerId);
+  };
+  proOv.onpointermove = e => {
+    if (!prvDrag) return;
+    const b = proOv.getBoundingClientRect();
+    const x1 = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width));
+    const y1 = Math.min(1, Math.max(0, (e.clientY - b.top) / b.height));
+    drawProOverlay();
+    const ctx = proOv.getContext('2d');
+    ctx.strokeStyle = '#00e5ff';
+    ctx.strokeRect(Math.min(prvDrag.x0, x1) * b.width, Math.min(prvDrag.y0, y1) * b.height, Math.abs(x1 - prvDrag.x0) * b.width, Math.abs(y1 - prvDrag.y0) * b.height);
+  };
+  proOv.onpointerup = e => {
+    if (!prvDrag) return;
+    const b = proOv.getBoundingClientRect();
+    const x1 = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width));
+    const y1 = Math.min(1, Math.max(0, (e.clientY - b.top) / b.height));
+    const x = Math.min(prvDrag.x0, x1), y = Math.min(prvDrag.y0, y1);
+    const w = Math.max(0.04, Math.abs(x1 - prvDrag.x0)), h = Math.max(0.04, Math.abs(y1 - prvDrag.y0));
+    prvDrag = null;
+    proState().prv.boxes.push({ x, y, w, h });
+    draw(); push();
+  };
+
+  if (typeof window.draw === 'function') {
+    const _drawPrev = window.draw;
+    window.draw = function() {
+      const r = _drawPrev.apply(this, arguments);
+      runProPass();
+      drawProOverlay();
+      return r;
+    };
+    const bfEl = document.getElementById('bf');
+    if (bfEl) bfEl.onchange = window.draw;
+  }
+  if (typeof window.setMod === 'function') {
+    const _setModPrev = window.setMod;
+    window.setMod = function(m) {
+      const r = _setModPrev.apply(this, arguments);
+      if (m !== 'dev') {
+        proOv.hidden = true;
+        PRV_DRAW = false;
+        const pb = document.getElementById('pro-prv-draw');
+        if (pb) pb.classList.remove('on');
+      } else {
+        drawProOverlay();
+      }
+      return r;
+    };
+  }
+
+  // Inject Develop Part C Modular Panels right inside #p .devonly
+  const devPanel = document.querySelector('#p .devonly');
+  if (devPanel) {
+    const proSec = document.createElement('div');
+    proSec.id = 'pro-dev-sections';
+    proSec.innerHTML = `
+      <details>
+        <summary>Optical Lens &amp; Film Lab</summary>
+        <label class="inline"><input type="checkbox" id="pro-opt-on"> Lens &amp; Bokeh Emulator</label>
+        <label>Bokeh Aperture Shape
+          <select id="pro-opt-bokeh"><option value="0">Circular</option><option value="1">Hexagonal (6-blade)</option><option value="2">Petzval Swirl</option><option value="3">Anamorphic Oval</option></select>
+        </label>
+        <div class="row"><span class="nm">Edge softness</span><output>25</output><input type="range" id="pro-opt-blur" min="0" max="100" value="25" aria-label="Edge softness"></div>
+        <div class="row"><span class="nm">Micro-contrast falloff</span><output>22</output><input type="range" id="pro-opt-micro" min="0" max="100" value="22" aria-label="Micro-contrast falloff"></div>
+        <div class="row"><span class="nm">Chromatic dispersion</span><output>20</output><input type="range" id="pro-opt-ca" min="0" max="100" value="20" aria-label="Chromatic dispersion"></div>
+        <div class="row"><span class="nm">Highlight halation</span><output>15</output><input type="range" id="pro-opt-hal" min="0" max="100" value="15" aria-label="Highlight halation"></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:8px 0">
+        <label class="inline"><input type="checkbox" id="pro-flm-on"> Vintage Film Lab</label>
+        <label>Film Stock
+          <select id="pro-flm-stock"><option value="portra400">Portra 400 (Warm)</option><option value="cinestill800t">Cinestill 800T</option><option value="hp5">Ilford HP5 B&amp;W</option><option value="velvia50">Velvia 50 (Vivid)</option></select>
+        </label>
+        <div class="row"><span class="nm">Luma-weighted grain</span><output>35</output><input type="range" id="pro-flm-grain" min="0" max="100" value="35" aria-label="Luma-weighted grain"></div>
+        <div class="row"><span class="nm">Light leak intensity</span><output>0</output><input type="range" id="pro-flm-leak" min="0" max="100" value="0" aria-label="Light leak intensity"></div>
+        <div class="row"><span class="nm">Light leak angle</span><output>25</output><input type="range" id="pro-flm-ang" min="-180" max="180" value="25" aria-label="Light leak angle"></div>
+      </details>
+
+      <details>
+        <summary>AI Art Director &amp; Diagnostics</summary>
+        <label>Mood-to-Grade
+          <select id="pro-mood-sel">
+            <option value="editorial">Moody Editorial</option>
+            <option value="nostalgia">Golden Nostalgia</option>
+            <option value="cyber">Cyber Noir</option>
+            <option value="commercial">Clean Commercial</option>
+            <option value="pastel">Pastel Airy</option>
+          </select>
+        </label>
+        <div class="pro-row-btns">
+          <button id="pro-mood-apply">Apply Mood</button>
+          <button id="pro-diag-btn">Diagnose Photo</button>
+        </div>
+        <label>Composition Guide
+          <select id="pro-guide-sel">
+            <option value="none">None</option>
+            <option value="thirds">Rule of Thirds</option>
+            <option value="golden">Golden Spiral</option>
+            <option value="diagonal">Dynamic Diagonal</option>
+            <option value="center">Center Balance</option>
+          </select>
+        </label>
+        <div class="pro-row-btns">
+          <button id="pro-saliency-btn">Saliency Auto-Crop</button>
+          <button id="pro-story-dev-btn">Story-Match Batch</button>
+        </div>
+        <label style="margin-top:8px">Style Deconstructor (Reverse-Engineer Reference)
+          <input type="file" id="pro-decon-file" accept="image/*" style="margin-top:4px;max-width:100%">
+        </label>
+        <p id="pro-dir-msg" class="muted" style="font-size:11px;margin:4px 0 0">Guides never export. Diagnostics &amp; Deconstructor produce editable layers &amp; curves.</p>
+      </details>
+
+      <details>
+        <summary>Privacy Blur &amp; Client Brand Kits</summary>
+        <div class="pro-row-btns">
+          <button id="pro-prv-detect">Detect Faces (OpenCV)</button>
+          <button id="pro-prv-draw">Draw Blur Box</button>
+          <button id="pro-prv-clear">Clear</button>
+        </div>
+        <div class="row"><span class="nm">Blur strength</span><output>75</output><input type="range" id="pro-prv-amt" min="15" max="100" value="75" aria-label="Privacy blur strength"></div>
+        <p id="pro-prv-msg" class="muted" style="font-size:11px;margin:4px 0 6px"></p>
+        <b class="hd">Client Brand Kits</b>
+        <select id="pro-kit-sel" style="width:100%"><option value="">Choose saved brand kit...</option></select>
+        <input type="text" id="pro-kit-name" class="in" placeholder="Kit name (e.g. Acme Weddings)" style="margin-top:4px">
+        <div class="pro-row-btns">
+          <button id="pro-kit-save">Save Kit from Export</button>
+          <button id="pro-kit-apply">Apply Kit</button>
+          <button id="pro-kit-del">Delete</button>
+        </div>
+        <p id="pro-kit-msg" class="muted" style="font-size:11px;margin:4px 0 0"></p>
+      </details>
+    `;
+    const anchor = document.getElementById('upd');
+    if (anchor) anchor.after(proSec); else devPanel.appendChild(proSec);
+  }
+
+  function syncProUI() {
+    const pr = proState();
+    const setV = (id, val, fn) => { const e = document.getElementById(id); if (!e) return; if (e.type === 'checkbox') e.checked = !!val; else e.value = val; if (fn) fn(e); };
+    const rng = e => { e.style.setProperty('--p', ((e.value - e.min) / (e.max - e.min) * 100) + '%'); const o = e.parentNode.querySelector('output'); if (o) o.value = e.value; };
+    setV('pro-opt-on', pr.opt.on);
+    setV('pro-opt-bokeh', pr.opt.bokeh);
+    setV('pro-opt-blur', Math.round(pr.opt.blur * 100), rng);
+    setV('pro-opt-micro', Math.round(pr.opt.micro * 100), rng);
+    setV('pro-opt-ca', Math.round(pr.opt.ca * 100), rng);
+    setV('pro-opt-hal', Math.round(pr.opt.hal * 100), rng);
+    setV('pro-flm-on', pr.film.on);
+    setV('pro-flm-stock', pr.film.stock);
+    setV('pro-flm-grain', Math.round(pr.film.grain * 100), rng);
+    setV('pro-flm-leak', Math.round(pr.film.leak * 100), rng);
+    setV('pro-flm-ang', Math.round(pr.film.leakAng), rng);
+    setV('pro-guide-sel', pr.guide || 'none');
+    setV('pro-prv-amt', Math.round(pr.prv.amt * 100), rng);
+  }
+
+  if (typeof window.sync === 'function') {
+    const _sync0 = window.sync;
+    window.sync = function() {
+      const r = _sync0.apply(this, arguments);
+      syncProUI();
+      return r;
+    };
+  }
+
+  function bindProControl(id, evt, handler) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(evt, () => {
+      if (el.type === 'range') {
+        el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+        const o = el.parentNode.querySelector('output'); if (o) o.value = el.value;
+      }
+      handler(el);
+      drawLive();
+    });
+    if (el.type === 'range') el.addEventListener('change', push);
+  }
+  bindProControl('pro-opt-on', 'change', e => { proState().opt.on = e.checked ? 1 : 0; push(); });
+  bindProControl('pro-opt-bokeh', 'change', e => { proState().opt.bokeh = +e.value; push(); });
+  bindProControl('pro-opt-blur', 'input', e => { proState().opt.blur = +e.value / 100; });
+  bindProControl('pro-opt-micro', 'input', e => { proState().opt.micro = +e.value / 100; });
+  bindProControl('pro-opt-ca', 'input', e => { proState().opt.ca = +e.value / 100; });
+  bindProControl('pro-opt-hal', 'input', e => { proState().opt.hal = +e.value / 100; });
+  bindProControl('pro-flm-on', 'change', e => { proState().film.on = e.checked ? 1 : 0; push(); });
+  bindProControl('pro-flm-stock', 'change', e => { proState().film.stock = e.value; push(); });
+  bindProControl('pro-flm-grain', 'input', e => { proState().film.grain = +e.value / 100; });
+  bindProControl('pro-flm-leak', 'input', e => { proState().film.leak = +e.value / 100; });
+  bindProControl('pro-flm-ang', 'input', e => { proState().film.leakAng = +e.value; });
+  bindProControl('pro-guide-sel', 'change', e => { proState().guide = e.value; drawProOverlay(); push(); });
+  bindProControl('pro-prv-amt', 'input', e => { proState().prv.amt = +e.value / 100; });
+
+  // Art Director Mood-to-Grade + Saliency Crop + Story-Match
+  const MOODS = {
+    editorial: { V: { co: 0.22, hi: -0.25, sh: 0.14, bl: 0.12, te: -0.06, sa: -0.14, vg: -0.28 }, film: { on: 1, stock: 'portra400', grain: 0.22, leak: 0 } },
+    nostalgia: { V: { ex: 0.15, te: 0.28, ti: 0.04, bl: 0.2, vi: 0.12, vg: -0.2 }, film: { on: 1, stock: 'portra400', grain: 0.3, leak: 0.25 } },
+    cyber: { V: { ex: -0.2, co: 0.34, hi: -0.2, te: -0.26, ti: 0.14, vi: 0.24, dh: 0.16 }, film: { on: 1, stock: 'cinestill800t', grain: 0.2, leak: 0 } },
+    commercial: { V: { ex: 0.2, co: 0.14, wh: 0.18, sh: 0.22, te: 0.04, sp: 0.28 }, film: { on: 0 } },
+    pastel: { V: { ex: 0.32, co: -0.16, sh: 0.26, bl: 0.25, sa: -0.18, te: 0.08 }, film: { on: 0 } },
+  };
+  const moodApplyBtn = document.getElementById('pro-mood-apply');
+  if (moodApplyBtn) moodApplyBtn.onclick = () => {
+    if (!loaded) return;
+    const key = document.getElementById('pro-mood-sel').value;
+    const m = MOODS[key] || MOODS.editorial;
+    Object.assign(V, m.V);
+    const pr = proState();
+    pr.film = { ...pr.film, ...(m.film || {}) };
+    sync(); draw(); push();
+    document.getElementById('pro-dir-msg').textContent = `Applied "${key}" mood grade. Ctrl+Z undoes.`;
+  };
+
+  const salBtn = document.getElementById('pro-saliency-btn');
+  if (salBtn) salBtn.onclick = () => {
+    if (!loaded || !SRC) return;
+    let sumX = 0, sumY = 0, sumW = 0;
+    const step = Math.max(4, Math.floor(Math.sqrt(W * H / 16000)));
+    for (let y = step; y < H - step; y += step) {
+      for (let x = step; x < W - step; x += step) {
+        const i = (y * W + x) * 4, r = (y * W + x + step) * 4, d = ((y + step) * W + x) * 4;
+        const g = Math.abs(SRC[i] - SRC[r]) + Math.abs(SRC[i + 1] - SRC[d + 1]);
+        const sat = Math.max(SRC[i], SRC[i + 1], SRC[i + 2]) - Math.min(SRC[i], SRC[i + 1], SRC[i + 2]);
+        const w = g * 2.5 + sat * 0.6;
+        sumX += (x / W) * w; sumY += (y / H) * w; sumW += w;
+      }
+    }
+    if (sumW > 0) {
+      const cx = sumX / sumW, cy = sumY / sumW;
+      const dx = (cx - 0.5) * 0.26, dy = (cy - 0.5) * 0.26;
+      V.cl = Math.max(0, Math.min(0.25, 0.08 + Math.max(0, dx)));
+      V.cr = Math.max(0, Math.min(0.25, 0.08 + Math.max(0, -dx)));
+      V.ct = Math.max(0, Math.min(0.25, 0.08 + Math.max(0, dy)));
+      V.cb = Math.max(0, Math.min(0.25, 0.08 + Math.max(0, -dy)));
+      sync(); draw(); push();
+      document.getElementById('pro-dir-msg').textContent = `Centered composition crop toward salient detail (${Math.round(cx * 100)}%, ${Math.round(cy * 100)}%).`;
+    }
+  };
+
+  async function runStoryMatchBatch() {
+    const ids = typeof batchIds === 'function' && batchIds().length >= 2 ? batchIds() : (typeof PH !== 'undefined' ? PH.slice(0, 6).map(x => x.id) : []);
+    if (ids.length < 2) { st.textContent = 'Select 2+ photos in Library for Story-Match.'; return; }
+    const refId = curId || ids[0];
+    st.textContent = `Running Highlight-Safe Story-Match on ${ids.length} photos...`;
+    const refPx = await baiPixels(refId);
+    const refStats = baiStats(refPx);
+    let n = 0;
+    for (const id of ids) {
+      if (id == refId) continue;
+      const p = await baiPixels(id);
+      const tStats = baiStats(p);
+      const raw = baiMatchVals(tStats, refStats, { ex: 1, wb: 1, co: 1 });
+      const g = baiWith(p, analyze).g;
+      const safe = guardEdit(g, { ...ZERO, ...raw }).o;
+      const pObj = PH.find(x => x.id == id);
+      await patch(id, { edit: mergeEdit(pObj && pObj.edit, { V: safe }) });
+      n++;
+    }
+    st.textContent = `AI Batch Story-Match balanced ${n} photo(s) to reference with highlight clipping guard (<1.5%).`;
+  }
+  const smLibBtn = document.getElementById('pro-story-lib-btn');
+  if (smLibBtn) smLibBtn.onclick = runStoryMatchBatch;
+  const smDevBtn = document.getElementById('pro-story-dev-btn');
+  if (smDevBtn) smDevBtn.onclick = runStoryMatchBatch;
+
+  // Pre-Edit Diagnostic AI Modal + Style Deconstructor
+  const diagDlg = document.getElementById('pro-diag-dlg');
+  const diagBody = document.getElementById('pro-diag-body');
+  const diagBtn = document.getElementById('pro-diag-btn');
+  if (diagBtn) diagBtn.onclick = () => {
+    if (!loaded || !SRC) return;
+    const A = analyze(), nz = estNoise();
+    const issues = [];
+    if (A.clip > 0.015) issues.push({ title: `Highlight Clipping (${(A.clip * 100).toFixed(1)}%)`, fixLabel: 'Recover Highlights', apply: () => { V.hi = Math.max(-1, (V.hi || 0) - 0.35); V.ex = Math.max(-3, (V.ex || 0) - 0.25); } });
+    if (A.q.p50 < 0.09) issues.push({ title: 'Under-exposed Midtones', fixLabel: 'Lift Exposure Safely', apply: () => { V.ex = Math.min(2, (V.ex || 0) + 0.55); V.sh = Math.min(1, (V.sh || 0) + 0.25); } });
+    if (Math.abs(A.gR - A.gB) > 0.14) issues.push({ title: 'Color Temperature Cast Detected', fixLabel: 'Auto White Balance', apply: () => { const ac = autoColor(A); if (ac) Object.assign(V, { te: ac.te, ti: ac.ti }); } });
+    if (nz && nz.y > 0.025) issues.push({ title: `Sensor Noise (${(nz.y * 100).toFixed(1)}%)`, fixLabel: 'Apply Luminance Denoise', apply: () => { V.dl = Math.max(V.dl || 0, 0.35); V.dc = Math.max(V.dc || 0, 0.35); dnDirty = true; } });
+    if (A.lap < 0.004) issues.push({ title: 'Soft Detail / Low Acutance', fixLabel: 'Crisp Clarity & Sharpen', apply: () => { V.cy = Math.min(1, (V.cy || 0) + 0.2); V.sp = Math.max(V.sp || 0, 0.35); } });
+    window.__PRO_FIXES__ = issues;
+    diagBody.innerHTML = issues.length ? issues.map((iss, idx) => `
+      <div class="sort-prev-card" style="display:flex;align-items:center;gap:8px">
+        <span><b>${iss.title}</b></span><span class="grow"></span>
+        <button onclick="window.__PRO_FIXES__[${idx}].apply();sync();draw();push();document.getElementById('pro-diag-dlg').close();">${iss.fixLabel}</button>
+      </div>`).join('') : '<div class="ns-banner">Balanced exposure, color neutrality, and detail. No critical defects detected.</div>';
+    diagDlg.showModal();
+  };
+  document.getElementById('pro-diag-fix-all').onclick = () => {
+    for (const iss of (window.__PRO_FIXES__ || [])) iss.apply();
+    sync(); draw(); push(); diagDlg.close();
+  };
+  document.getElementById('pro-diag-close').onclick = () => diagDlg.close();
+
+  const deconInput = document.getElementById('pro-decon-file');
+  if (deconInput) deconInput.onchange = async () => {
+    const file = deconInput.files[0]; if (!file || !loaded) return;
+    try {
+      const bm = await createImageBitmap(file);
+      const cw = Math.min(256, bm.width), ch = Math.min(256, bm.height);
+      const tmp = document.createElement('canvas'); tmp.width = cw; tmp.height = ch;
+      tmp.getContext('2d').drawImage(bm, 0, 0, cw, ch);
+      const d = tmp.getContext('2d').getImageData(0, 0, cw, ch).data;
+      const lumas = [], sSum = [0, 0, 0], hSum = [0, 0, 0];
+      let sN = 0, hN = 0, satSum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        lumas.push(y);
+        satSum += Math.max(r, g, b) - Math.min(r, g, b);
+        if (y < 0.30) { sSum[0] += r; sSum[1] += g; sSum[2] += b; sN++; }
+        if (y > 0.70) { hSum[0] += r; hSum[1] += g; hSum[2] += b; hN++; }
+      }
+      lumas.sort((a, b) => a - b);
+      const q = f => lumas[Math.min(lumas.length - 1, Math.floor(lumas.length * f))];
+      pts = [
+        [0, Math.min(0.18, q(0.02))],
+        [0.25, Math.max(0.12, Math.min(0.45, q(0.25)))],
+        [0.50, Math.max(0.32, Math.min(0.68, q(0.50)))],
+        [0.75, Math.max(0.55, Math.min(0.88, q(0.75)))],
+        [1, Math.max(0.82, q(0.99))],
+      ];
+      V.sa = Math.max(-0.6, Math.min(0.5, (satSum / lumas.length - 0.16) * 1.4));
+      layers = layers.filter(l => !/^Decon:/.test(l.name));
+      if (sN > 20) {
+        const sr = sSum[0] / sN, sg = sSum[1] / sN, sb = sSum[2] / sN, sm = (sr + sg + sb) / 3;
+        layers.push({ id: lyNewId(), type: 'fill', name: 'Decon: Shadow Split-Tone', vis: 1, op: 0.42, bm: 4, v: {}, col: [Math.min(1, Math.max(0, 0.5 + (sr - sm) * 2)), Math.min(1, Math.max(0, 0.5 + (sg - sm) * 2)), Math.min(1, Math.max(0, 0.5 + (sb - sm) * 2))], mask: { ...lyMkMask(), t: 3, lo: 0, hi: 0.36, f: 0.4 } });
+      }
+      if (hN > 20) {
+        const hr = hSum[0] / hN, hg = hSum[1] / hN, hb = hSum[2] / hN, hm = (hr + hg + hb) / 3;
+        layers.push({ id: lyNewId(), type: 'fill', name: 'Decon: Highlight Tint', vis: 1, op: 0.36, bm: 4, v: {}, col: [Math.min(1, Math.max(0, 0.5 + (hr - hm) * 2)), Math.min(1, Math.max(0, 0.5 + (hg - hm) * 2)), Math.min(1, Math.max(0, 0.5 + (hb - hm) * 2))], mask: { ...lyMkMask(), t: 3, lo: 0.64, hi: 1, f: 0.4 } });
+      }
+      deconInput.value = '';
+      sync(); lyRender(); if (typeof drawCurve === 'function') drawCurve(); draw(); push();
+      document.getElementById('pro-dir-msg').textContent = `Deconstructed "${file.name}" into editable 5-pt Tone Curve + Split-Tone Layers!`;
+    } catch (e) {
+      document.getElementById('pro-dir-msg').textContent = 'Deconstructor error: ' + e.message;
+    }
+  };
+
+  // Privacy Face Blur & Client Brand Kits
+  const prvDetect = document.getElementById('pro-prv-detect');
+  const prvDrawBtn = document.getElementById('pro-prv-draw');
+  const prvClearBtn = document.getElementById('pro-prv-clear');
+  const prvMsg = document.getElementById('pro-prv-msg');
+  if (prvDetect) prvDetect.onclick = async () => {
+    if (!curId) return;
+    prvMsg.textContent = 'Checking face detector...';
+    const r = await J('/api/privacy/detect-faces/' + curId, 'POST', {});
+    const j = await r.json();
+    if (!j.installed) {
+      prvMsg.textContent = (j.message || 'OpenCV face detector not installed.') + ' Use "Draw Blur Box" to blur faces manually.';
+      return;
+    }
+    proState().prv.boxes = j.boxes || [];
+    draw(); push();
+    prvMsg.textContent = `Added ${proState().prv.boxes.length} detected face blur region(s).`;
+  };
+  if (prvDrawBtn) prvDrawBtn.onclick = () => {
+    PRV_DRAW = !PRV_DRAW;
+    prvDrawBtn.classList.toggle('on', PRV_DRAW);
+    drawProOverlay();
+    prvMsg.textContent = PRV_DRAW ? 'Click and drag across the photo to add privacy blur boxes.' : 'Blur box drawing mode off.';
+  };
+  if (prvClearBtn) prvClearBtn.onclick = () => {
+    proState().prv.boxes = [];
+    draw(); push();
+    prvMsg.textContent = 'Cleared privacy blur boxes.';
+  };
+
+  // Client Brand Kits
+  const kitSel = document.getElementById('pro-kit-sel');
+  const kitName = document.getElementById('pro-kit-name');
+  const kitMsg = document.getElementById('pro-kit-msg');
+  let BRAND_KITS = [];
+  async function loadBrandKits() {
+    try {
+      const r = await fetch('/api/brand-kits');
+      if (!r.ok) return;
+      BRAND_KITS = await r.json();
+      if (kitSel) kitSel.innerHTML = '<option value="">Choose saved brand kit...</option>' + BRAND_KITS.map(k => `<option value="${k.id}">${String(k.name).replace(/</g, '&lt;')}</option>`).join('');
+    } catch (_) {}
+  }
+  const kitSaveBtn = document.getElementById('pro-kit-save');
+  if (kitSaveBtn) kitSaveBtn.onclick = async () => {
+    const nm = (kitName.value || '').trim();
+    if (!nm) { kitMsg.textContent = 'Enter a brand kit name first.'; return; }
+    const data = {
+      creator: XD.creator || '',
+      copyright: XD.copyright || '',
+      watermarkText: XD.text || '',
+      watermarkOn: !!XD.wm,
+      quality: XD.q || 95,
+      stegoSig: (document.getElementById('pro-steg-sig') || {}).value || '',
+    };
+    const r = await J('/api/brand-kits', 'POST', { name: nm, data });
+    if (r.ok) { kitMsg.textContent = `Saved Brand Kit "${nm}".`; await loadBrandKits(); }
+  };
+  const kitApplyBtn = document.getElementById('pro-kit-apply');
+  if (kitApplyBtn) kitApplyBtn.onclick = () => {
+    const k = BRAND_KITS.find(x => String(x.id) === String(kitSel.value));
+    if (!k) { kitMsg.textContent = 'Select a brand kit first.'; return; }
+    const d = k.data || {};
+    XD.creator = d.creator || ''; XD.copyright = d.copyright || '';
+    XD.text = d.watermarkText || ''; XD.wm = d.watermarkOn ? 1 : 0; XD.q = d.quality || 95;
+    if (document.getElementById('pro-steg-sig')) document.getElementById('pro-steg-sig').value = d.stegoSig || '';
+    try { localStorage.setItem('studio.export', JSON.stringify(XD)); } catch (_) {}
+    xsync(); xprev();
+    kitMsg.textContent = `Applied Brand Kit "${k.name}" to Export & Metadata.`;
+  };
+  const kitDelBtn = document.getElementById('pro-kit-del');
+  if (kitDelBtn) kitDelBtn.onclick = async () => {
+    if (!kitSel.value) return;
+    await fetch('/api/brand-kits/' + kitSel.value, { method: 'DELETE' });
+    kitMsg.textContent = 'Brand kit deleted.';
+    await loadBrandKits();
+  };
+  loadBrandKits();
+
+  // ---------- 5. Invisible Anti-AI Steganography Watermarking & Verifier ----------
+  const xpanel = document.querySelector('#xd .xpanel');
+  if (xpanel) {
+    const stegoBox = document.createElement('div');
+    stegoBox.innerHTML = `
+      <b class="hd">Invisible Anti-AI Steganography Watermark</b>
+      <label><input type="checkbox" id="pro-steg-on"> Embed invisible 'SGWM' signature on export</label>
+      <label>Signature payload<input type="text" class="in" id="pro-steg-sig" placeholder="Artist Name / Copyright 2026"></label>
+      <div class="xbtns" style="margin-top:4px"><button type="button" id="pro-steg-png">Export Lossless PNG (Stego)</button></div>
+      <label style="margin-top:6px">Verify Stego Signature in Image<input type="file" id="pro-steg-verify" accept="image/*"></label>
+      <p id="pro-steg-res" class="muted" style="font-size:11px;margin:2px 0 0">Modulates luminance LSB parity cleanly. Lossless PNG preserves 100% of bits; heavy JPEG compression may degrade fragile watermarks.</p>
+    `;
+    xpanel.appendChild(stegoBox);
+  }
+
+  function embedStegoPayload(canvas, signatureText) {
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const enc = new TextEncoder().encode(signatureText.slice(0, 120));
+    const pkt = new Uint8Array(6 + enc.length);
+    pkt[0] = 83; pkt[1] = 71; pkt[2] = 87; pkt[3] = 77; // 'SGWM'
+    pkt[4] = enc.length;
+    let csum = enc.length;
+    for (let i = 0; i < enc.length; i++) { pkt[5 + i] = enc[i]; csum = (csum ^ enc[i]) & 0xff; }
+    pkt[5 + enc.length] = csum;
+    const bits = [];
+    for (const byte of pkt) for (let b = 7; b >= 0; b--) bits.push((byte >> b) & 1);
+    // Embed using 3x redundancy across blue/green LSBs for zero visual distortion
+    const totalPixels = w * h;
+    if (totalPixels < bits.length) return false;
+    for (let r = 0; r < 3; r++) {
+      const off = r * bits.length;
+      if (off + bits.length > totalPixels) break;
+      for (let i = 0; i < bits.length; i++) {
+        const pi = (off + i) * 4;
+        d[pi + 2] = (d[pi + 2] & 0xfe) | bits[i];
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return true;
+  }
+
+  function extractStegoPayload(canvas) {
+    const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const readBytes = (pixelOffset, byteCount) => {
+      const out = new Uint8Array(byteCount);
+      for (let bi = 0; bi < byteCount; bi++) {
+        let v = 0;
+        for (let b = 0; b < 8; b++) {
+          const pi = (pixelOffset + bi * 8 + b) * 4;
+          if (pi + 2 >= d.length) return null;
+          v = (v << 1) | (d[pi + 2] & 1);
+        }
+        out[bi] = v;
+      }
+      return out;
+    };
+    const hdr = readBytes(0, 5);
+    if (!hdr || hdr[0] !== 83 || hdr[1] !== 71 || hdr[2] !== 87 || hdr[3] !== 77) return null;
+    const len = hdr[4];
+    if (len > 120) return null;
+    const full = readBytes(0, 6 + len);
+    if (!full) return null;
+    let csum = len;
+    for (let i = 0; i < len; i++) csum = (csum ^ full[5 + i]) & 0xff;
+    if (csum !== full[5 + len]) return null;
+    return new TextDecoder().decode(full.slice(5, 5 + len));
+  }
+
+  const stegVerify = document.getElementById('pro-steg-verify');
+  const stegRes = document.getElementById('pro-steg-res');
+  if (stegVerify) stegVerify.onchange = async () => {
+    const f = stegVerify.files[0]; if (!f) return;
+    try {
+      const bm = await createImageBitmap(f);
+      const cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height;
+      cv.getContext('2d').drawImage(bm, 0, 0);
+      const sig = extractStegoPayload(cv);
+      stegRes.textContent = sig ? `VERIFIED 'SGWM' Signature: "${sig}"` : 'No valid invisible SGWM signature detected (not embedded or degraded by lossy re-compression).';
+    } catch (e) { stegRes.textContent = 'Verify failed: ' + e.message; }
+    stegVerify.value = '';
+  };
+
+  const stegPngBtn = document.getElementById('pro-steg-png');
+  if (stegPngBtn) stegPngBtn.onclick = () => {
+    if (!loaded || !curId) return;
+    const was = bf.checked, sp0 = SPL;
+    bf.checked = false; SPL = 0; FULL = 1; draw(); FULL = 0;
+    const out = document.createElement('canvas');
+    out.width = c.width; out.height = c.height;
+    const ox = out.getContext('2d');
+    ox.drawImage(c, 0, 0);
+    drawWM(ox, out.width, out.height);
+    const sigText = (document.getElementById('pro-steg-sig').value || XD.copyright || XD.creator || 'Photorium Studio Verified').trim();
+    const embedded = embedStegoPayload(out, sigText);
+    out.toBlob(b => {
+      const a = document.createElement('a'), u = URL.createObjectURL(b);
+      a.href = u; a.download = outName(PH.find(x => x.id == curId), 1) + '-stego.png';
+      a.click(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+      bf.checked = was; SPL = sp0; draw();
+      const msg = embedded ? `Exported lossless PNG with invisible 'SGWM' watermark ("${sigText}").` : 'Image too small for SGWM stego payload.';
+      st.textContent = msg;
+      if (stegRes) stegRes.textContent = msg;
+    }, 'image/png');
+  };
+
+  // Wrap exportFull to notify cleanly when #pro-steg-on is checked
+  if (typeof window.exportFull === 'function') {
+    const _exp0 = window.exportFull;
+    window.exportFull = async function(id, toServer) {
+      const stegOn = document.getElementById('pro-steg-on') && document.getElementById('pro-steg-on').checked;
+      if (stegOn && !toServer && c && c.width > 16) {
+        const sigText = (document.getElementById('pro-steg-sig').value || XD.copyright || XD.creator || 'Studio Verified').trim();
+        st.textContent = `Embedding note ("${sigText}") — exporting full JPEG...`;
+      }
+      const res = await _exp0.apply(this, arguments);
+      if (stegOn && stegRes) {
+        stegRes.textContent = 'Full JPEG exported. Use "Export Lossless PNG (Stego)" for 100% lossless SGWM LSB preservation.';
+      }
+      return res;
+    };
+  }
+
+  // ---------- Smart OS- & Architecture-Aware Native App Download Modal ----------
+  const dskDlg = document.getElementById('desktop-dlg');
+  const dskClose = document.getElementById('desktop-dlg-close');
+  const dskPwaBtn = document.getElementById('desktop-pwa-btn');
+  const dskPwaAndroidBtn = document.getElementById('desktop-pwa-android-btn');
+  const dskPwaMsg = document.getElementById('desktop-pwa-msg');
+  const dskZipMeta = document.getElementById('desktop-zip-meta');
+  const dskNetMsg = document.getElementById('desktop-net-msg');
+  const dskTabsBar = document.getElementById('dsk-tabs-bar');
+  const dskOtherToggle = document.getElementById('dsk-other-devices-toggle');
+  const dskDevBundleBox = document.getElementById('dsk-dev-bundle-box');
+  const dskDetectedLabel = document.getElementById('dsk-detected-label');
+  const dskRuntimePill = document.getElementById('dsk-runtime-pill');
+  const dskArtifactStatus = document.getElementById('dsk-artifact-status');
+  const dskWinX64Card = document.getElementById('dsk-win-x64-card');
+  const dskWinX86Card = document.getElementById('dsk-win-x86-card');
+  const dskTabs = dskDlg ? Array.from(dskDlg.querySelectorAll('[data-dsk-tab]')) : [];
+  let deferredInstallPrompt = null;
+  let showAllPlatforms = false;
+  let artifactCatalogMap = Object.create(null);
+
+  function formatArtifactSize(bytes) {
+    const n = Number(bytes || 0);
+    if (!n) return '';
+    if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(n / 1024))} KB`;
+  }
+
+  async function detectClientOsAndArch() {
+    const ua = navigator.userAgent || '';
+    const plat = navigator.platform || '';
+    let os = 'windows';
+    let arch = 'x64';
+
+    if (/android/i.test(ua)) {
+      os = 'android';
+      arch = 'universal';
+    } else if (/Macintosh|Mac OS X/i.test(ua) || /Mac/i.test(plat)) {
+      os = 'macos';
+      arch = 'universal';
+    } else if (/Linux|X11/i.test(ua) || /Linux/i.test(plat)) {
+      os = 'linux';
+      arch = 'x64';
+    } else if (/Windows/i.test(ua) || /Win/i.test(plat)) {
+      os = 'windows';
+      arch = (/WOW64|Win64|x64|x86_64|amd64|arm64/i.test(ua) || plat === 'Win64') ? 'x64' : 'x86';
+    }
+
+    try {
+      const uaData = navigator.userAgentData;
+      if (uaData) {
+        const up = String(uaData.platform || '').toLowerCase();
+        if (up === 'windows') os = 'windows';
+        else if (up === 'macos') os = 'macos';
+        else if (up === 'linux') os = 'linux';
+        else if (up === 'android') os = 'android';
+        if (typeof uaData.getHighEntropyValues === 'function') {
+          const hints = await uaData.getHighEntropyValues(['architecture', 'bitness', 'platform']).catch(() => null);
+          if (hints && os === 'windows') {
+            arch = String(hints.bitness || '') === '32' ? 'x86' : 'x64';
+          }
+        }
+      }
+    } catch (_) {}
+
+    const labelMap = {
+      windows: arch === 'x86' ? 'Windows 32-bit (x86 / ia32)' : 'Windows 64-bit (x64)',
+      macos: 'macOS (Universal Apple Silicon & Intel)',
+      linux: 'Linux (x64)',
+      android: 'Android Phone / Tablet',
+    };
+    return { os, arch, label: labelMap[os] || os };
+  }
+
+  const RELEASE_PAGE_URL = 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest';
+  const RELEASE_DL_BASE = 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download';
+
+  function resolveArtifactHref(filename, info) {
+    if (info && info.source === 'local' && info.url) return info.url;
+    if (info && info.releaseAssetConfirmed && info.releaseUrl) return info.releaseUrl;
+    if (info && info.publishedInRelease && info.releaseUrl) return info.releaseUrl;
+    if (info && info.url) return info.url;
+    if (filename === 'Photorium.apk') return `${RELEASE_DL_BASE}/photorium.apk`;
+    return `${RELEASE_DL_BASE}/${filename}`;
+  }
+
+  function highlightDetectedWinArch(arch) {
+    const detectedArch = arch === 'x86' ? 'x86' : 'x64';
+    if (dskWinX64Card) dskWinX64Card.style.borderColor = detectedArch === 'x64' ? 'rgba(61, 214, 255, 0.55)' : '';
+    if (dskWinX86Card) dskWinX86Card.style.borderColor = detectedArch === 'x86' ? 'rgba(61, 214, 255, 0.55)' : '';
+  }
+
+  function selectDesktopTab(tabId) {
+    const validTabs = ['windows', 'macos', 'linux', 'android'];
+    const activeTab = validTabs.includes(tabId) ? tabId : 'windows';
+    dskTabs.forEach((b) => b.classList.toggle('on', b.dataset.dskTab === activeTab));
+    validTabs.forEach((k) => {
+      const pane = document.getElementById(`dsk-pane-${k}`);
+      if (pane) pane.hidden = k !== activeTab;
+    });
+    if (dskArtifactStatus) dskArtifactStatus.hidden = true;
+  }
+  dskTabs.forEach((b) => {
+    b.onclick = () => selectDesktopTab(b.dataset.dskTab);
+  });
+
+  function setShowAllPlatforms(expanded) {
+    showAllPlatforms = Boolean(expanded);
+    if (dskTabsBar) dskTabsBar.hidden = !showAllPlatforms;
+    if (dskDevBundleBox) dskDevBundleBox.hidden = !showAllPlatforms;
+    if (dskOtherToggle) {
+      dskOtherToggle.textContent = showAllPlatforms
+        ? 'Show only my current device'
+        : 'Download for another device';
+    }
+  }
+
+  if (dskOtherToggle) {
+    dskOtherToggle.onclick = () => setShowAllPlatforms(!showAllPlatforms);
+  }
+
+  if (dskDlg) {
+    dskDlg.addEventListener('click', (ev) => {
+      const link = ev.target && ev.target.closest ? ev.target.closest('a[data-dsk-artifact]') : null;
+      if (!link) return;
+      const filename = link.dataset.dskArtifact;
+      const info = artifactCatalogMap[filename];
+      if (info && info.available === false) {
+        ev.preventDefault();
+        if (dskArtifactStatus) {
+          dskArtifactStatus.hidden = false;
+          dskArtifactStatus.innerHTML =
+            `<b>${filename}</b> could not be reached right now. Try refreshing or building locally with <code>${info.buildCommand}</code>.`;
+        }
+      }
+    });
+  }
+
+  function refreshDesktopUi() {
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isFramed = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+    if (dskNetMsg) dskNetMsg.textContent = navigator.onLine ? 'Connection: Online (Service Worker shell ready)' : 'Offline Mode — Cached shell active';
+
+    ['dsk-open-tab-desktop', 'dsk-open-tab-android', 'dsk-open-tab-ios'].forEach((id) => {
+      const link = document.getElementById(id);
+      if (link) link.hidden = !isFramed || isStandalone;
+    });
+
+    const updatePwaBtn = (btn, idleLabel) => {
+      if (!btn) return;
+      if (isStandalone) {
+        btn.textContent = 'Already Running as Installed App';
+        btn.disabled = true;
+      } else if (deferredInstallPrompt) {
+        btn.textContent = idleLabel;
+        btn.disabled = false;
+      } else {
+        btn.textContent = isFramed ? 'Open Direct URL to Install' : 'Use Browser Install / Add to Home Screen';
+        btn.disabled = true;
+      }
+    };
+
+    updatePwaBtn(dskPwaBtn, 'Install Standalone App Window');
+    updatePwaBtn(dskPwaAndroidBtn, 'Install App on Android');
+
+    if (dskPwaMsg) {
+      if (isStandalone) {
+        dskPwaMsg.textContent = 'Photorium is running in standalone app mode.';
+      } else if (deferredInstallPrompt) {
+        dskPwaMsg.textContent = 'Click above to install Photorium as a standalone window on your device.';
+      } else {
+        dskPwaMsg.textContent = isFramed
+          ? 'Embedded frames block PWA install prompts — use the native installer on the left or "Open Direct App URL".'
+          : 'You can also install from your browser address bar, though the native Windows installer on the left needs zero browser.';
+      }
+    }
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    refreshDesktopUi();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    refreshDesktopUi();
+  });
+  window.addEventListener('online', refreshDesktopUi);
+  window.addEventListener('offline', refreshDesktopUi);
+
+  async function triggerPwaInstall() {
+    if (!deferredInstallPrompt) return;
+    await deferredInstallPrompt.prompt();
+    const res = await deferredInstallPrompt.userChoice;
+    if (res && res.outcome === 'accepted') deferredInstallPrompt = null;
+    refreshDesktopUi();
+  }
+
+  if (dskPwaBtn) dskPwaBtn.onclick = triggerPwaInstall;
+  if (dskPwaAndroidBtn) dskPwaAndroidBtn.onclick = triggerPwaInstall;
+
+  const dskUpdCurBadge = document.getElementById('dsk-upd-cur-badge');
+  const dskUpdStatus = document.getElementById('dsk-upd-status');
+  const dskCheckUpdBtn = document.getElementById('dsk-check-upd-btn');
+  const dskApplyUpdBtn = document.getElementById('dsk-apply-upd-btn');
+
+  function syncDskUpdateCard(detail) {
+    const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.6').replace(/^v/i, '');
+    if (dskUpdCurBadge) dskUpdCurBadge.textContent = `v${curVer}`;
+    const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
+    const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length && c.feedBaseUrl);
+    if (dskUpdStatus) {
+      if ((detail && detail.state === 'error') || (c && c.offlineOrUnavailable)) {
+        dskUpdStatus.textContent = (typeof window.sgFormatUpdateError === 'function')
+          ? window.sgFormatUpdateError(c, curVer)
+          : ((c && c.errorDetail) || ((c && c.offline)
+            ? `Offline (currently v${curVer}). Connect to check for updates.`
+            : `Could not reach GitHub Releases right now (v${curVer}). Click Refresh Status to retry.`));
+      } else if (hasUpd) {
+        const kb = Math.max(1, Math.round(Number(c.deltaBytes || 0) / 1024));
+        dskUpdStatus.textContent = hasDelta
+          ? `Update v${c.latestVersion} ready (${c.changedFiles.length} changed files · ${kb} KB differential delta, ${c.savingsPct || 0}% saved).`
+          : `Newer release v${c.latestVersion} available (currently v${curVer}).`;
+      } else if (c) {
+        const srcTag = c.source && c.source !== 'unavailable' ? ` via ${c.source}` : '';
+        dskUpdStatus.textContent = `Up to date (v${curVer})${srcTag} · Differential SHA-256 sync ready.`;
+      } else {
+        dskUpdStatus.textContent = `Current version v${curVer} · Click Refresh Status to check.`;
+      }
+    }
+    if (dskApplyUpdBtn) {
+      if (hasUpd && detail && detail.state === 'staged') {
+        dskApplyUpdBtn.hidden = false;
+        dskApplyUpdBtn.disabled = false;
+        dskApplyUpdBtn.textContent = 'Restart & Apply';
+      } else if (hasUpd) {
+        dskApplyUpdBtn.hidden = false;
+        dskApplyUpdBtn.disabled = false;
+        dskApplyUpdBtn.textContent = hasDelta ? 'Update Now (Delta)' : 'Update Now';
+      } else {
+        dskApplyUpdBtn.hidden = true;
+        dskApplyUpdBtn.disabled = true;
+      }
+    }
+  }
+
+  window.addEventListener('sg:update-status-changed', (ev) => syncDskUpdateCard(ev?.detail));
+  if (dskCheckUpdBtn) {
+    dskCheckUpdBtn.onclick = async () => {
+      dskCheckUpdBtn.disabled = true;
+      dskCheckUpdBtn.textContent = 'Refreshing...';
+      try {
+        const res = window.sgUpdater?.check
+          ? await window.sgUpdater.check('', true)
+          : (typeof window.checkForAppUpdates === 'function' ? await window.checkForAppUpdates('', true) : null);
+        if (res) syncDskUpdateCard({ state: res.hasUpdate ? 'available' : (res.ok === false || res.offlineOrUnavailable ? 'error' : 'current'), check: res });
+      } finally {
+        dskCheckUpdBtn.disabled = false;
+        dskCheckUpdBtn.textContent = 'Refresh Status';
+      }
+    };
+  }
+  if (dskApplyUpdBtn) {
+    dskApplyUpdBtn.onclick = async () => {
+      dskApplyUpdBtn.disabled = true;
+      dskApplyUpdBtn.textContent = 'Updating...';
+      try {
+        if (window.sgUpdater?.apply) await window.sgUpdater.apply();
+        else if (typeof window.applyAppDeltaUpdate === 'function') await window.applyAppDeltaUpdate();
+      } finally {
+        dskApplyUpdBtn.disabled = false;
+        syncDskUpdateCard();
+      }
+    };
+  }
+
+  async function openDesktopDownloadDialog() {
+    if (!dskDlg) return;
+    setShowAllPlatforms(false);
+    const detected = await detectClientOsAndArch();
+    if (dskDetectedLabel) dskDetectedLabel.textContent = detected.label;
+    highlightDetectedWinArch(detected.arch);
+    selectDesktopTab(detected.os);
+    refreshDesktopUi();
+    syncDskUpdateCard();
+    dskDlg.showModal();
+    if (window.sgUpdater?.checkQuiet) {
+      window.sgUpdater.checkQuiet().then(() => syncDskUpdateCard()).catch(() => {});
+    }
+
+    try {
+      const [artRes, infoRes] = await Promise.all([
+        fetch('/api/desktop/artifacts', { cache: 'no-store' }).catch(() => null),
+        fetch('/api/desktop/info', { cache: 'no-store' }).catch(() => null),
+      ]);
+      if (artRes && artRes.ok) {
+        const aj = await artRes.json();
+        const list = Array.isArray(aj.artifacts) ? aj.artifacts : [];
+        const nextMap = Object.create(null);
+        list.forEach((item) => { nextMap[item.filename] = item; });
+        artifactCatalogMap = nextMap;
+        const verLabel = aj.version ? `v${String(aj.version).replace(/^v/i, '')}` : 'Latest Release';
+        if (dskRuntimePill) {
+          const readyCount = list.filter((x) => x.releaseAssetConfirmed || x.source === 'local').length;
+          dskRuntimePill.textContent = readyCount > 0
+            ? `${verLabel} · ${readyCount} direct binaries ready`
+            : `${verLabel} · Latest Release ready`;
+        }
+        const win64Info = nextMap['Photorium-Setup-win-x64.exe'];
+        const win64Meta = document.getElementById('dsk-win-x64-meta');
+        if (win64Meta) {
+          const sz = win64Info && win64Info.sizeBytes ? ` · ${formatArtifactSize(win64Info.sizeBytes)}` : '';
+          win64Meta.textContent = `Photorium-Setup-win-x64.exe · ${verLabel}${sz}`;
+        }
+        const win86Info = nextMap['Photorium-Setup-win-x86.exe'];
+        const win86Meta = document.getElementById('dsk-win-x86-meta');
+        if (win86Meta) {
+          const sz = win86Info && win86Info.sizeBytes ? ` · ${formatArtifactSize(win86Info.sizeBytes)}` : '';
+          win86Meta.textContent = `Photorium-Setup-win-x86.exe · ${verLabel}${sz}`;
+        }
+        const macInfo = nextMap['Photorium-mac-universal.dmg'];
+        const macMeta = document.getElementById('dsk-mac-meta');
+        if (macMeta) {
+          const sz = macInfo && macInfo.sizeBytes ? ` · ${formatArtifactSize(macInfo.sizeBytes)}` : '';
+          macMeta.textContent = `Photorium-mac-universal.dmg · ${verLabel}${sz}`;
+        }
+        const lnxAppInfo = nextMap['Photorium-linux-x64.AppImage'];
+        const linuxMeta = document.getElementById('dsk-linux-meta');
+        if (linuxMeta) {
+          const sz = lnxAppInfo && lnxAppInfo.sizeBytes ? ` · ${formatArtifactSize(lnxAppInfo.sizeBytes)}` : '';
+          linuxMeta.textContent = `Photorium-linux-x64.AppImage / .deb · ${verLabel}${sz}`;
+        }
+        document.querySelectorAll('#desktop-dlg a[data-dsk-artifact]').forEach((el) => {
+          const fname = el.dataset.dskArtifact;
+          const item = nextMap[fname];
+          if (item) {
+            el.setAttribute('href', resolveArtifactHref(fname, item));
+            el.setAttribute('download', fname === 'Photorium.apk' ? 'photorium.apk' : fname);
+            if (item.source === 'local' && fname === 'Photorium.apk') {
+              el.removeAttribute('target');
+              el.setAttribute('download', 'Photorium.apk');
+            }
+          }
+        });
+      }
+      if (infoRes && infoRes.ok && dskZipMeta) {
+        const j = await infoRes.json();
+        const szTxt = formatArtifactSize(j.sizeBytes);
+        const zipVer = j.version ? `v${String(j.version).replace(/^v/i, '')}` : 'Latest';
+        dskZipMeta.textContent = j.available
+          ? `Developer bundle ready: ${j.filename} (${szTxt} · ${zipVer}) — Electron, Capacitor & local scripts.`
+          : 'Runnable developer bundle generated on demand.';
+      }
+    } catch (_) {}
+  }
+  window.openDesktopDownloadDialog = openDesktopDownloadDialog;
+
+  if (desktopBtn && dskDlg) desktopBtn.onclick = openDesktopDownloadDialog;
+  if (dskClose && dskDlg) dskClose.onclick = () => dskDlg.close();
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
+  loadAnalysisCache();
+  window.addEventListener('sg:studio-unlocked', () => { loadAnalysisCache(); });
+})();
+
+(function(){const d=document.getElementById('xd');if(!d)return;const pn=d.querySelector('.xpanel');if(!pn)return;
+ function inFile(){return !!d.closest('#sg-file-menu')}
+ function place(){if(inFile())return;const r=d.querySelector('summary').getBoundingClientRect();const w=Math.min(320,innerWidth-16);
+  pn.style.width=w+'px';pn.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';pn.style.top=(r.bottom+8)+'px';pn.style.maxHeight=(innerHeight-r.bottom-20)+'px'}
+ function openP(){if(inFile()){pn.classList.remove('xhid','xfloat');pn.style.cssText='';return}window.__sgPopovers&&window.__sgPopovers.closeAll('xd');document.body.appendChild(pn);pn.classList.remove('xhid');pn.classList.add('xfloat');place()}
+ function closeP(){pn.classList.remove('xfloat');pn.style.cssText='';if(!d.contains(pn))d.appendChild(pn);pn.classList.remove('xhid')}
+ window.__sgPopovers&&window.__sgPopovers.register('xd',()=>{if(d.open&&!inFile())d.open=false});
+ d.addEventListener('toggle',()=>{d.open?openP():closeP()});
+ addEventListener('resize',()=>{if(d.open)place()});
+ document.addEventListener('pointerdown',e=>{if(d.open&&!inFile()&&!pn.contains(e.target)&&!d.contains(e.target))d.open=false},true);
+ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&d.open&&!inFile())d.open=false},true);
+ if(d.open)openP();
+})();
+
+(function(){const el=document.getElementById('intro');if(!el)return;let gone=false;const end=()=>{if(gone)return;gone=true;el.classList.add('out');setTimeout(()=>el.remove(),180)};
+ setTimeout(end,250);el.addEventListener('pointerdown',end,{once:true});addEventListener('keydown',e=>{if(e.key=='Escape'||e.key=='Enter'||e.key==' ')end()},{once:true})})();
+(function(){document.addEventListener('click',e=>{const d=e.target;if(!(d instanceof HTMLDialogElement)||!d.open||d.dataset.noBackdropClose==='1')return;const r=d.getBoundingClientRect();if(!r.width&&!r.height)return;if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){try{d.close()}catch(_){}}});window.closeActiveStudioModals=function(exceptEl){try{window.__sgPopovers?.closeAll?.()}catch(_){}document.querySelectorAll('dialog[open]').forEach(d=>{if(exceptEl&&d===exceptEl)return;try{d.close()}catch(_){}});try{window.sgReleaseOnboarding?.dismissOverlays?.();window.dispatchEvent(new Event('sg:close-onboarding'));}catch(_){}};})();
+</script>
+<script src="/static/js/08-lrc-pro.js"></script>
+<script src="/static/js/14-firebase-bridge.js"></script>
+<script src="/static/js/10-publish-ready.js"></script>
+<script src="/static/js/09-info-guides.js"></script>
+<script src="/static/js/11-exif-viewer.js"></script>
+<script src="/static/js/12-gemini-studio.js"></script>
+<script src="/static/js/13-lens-overlay.js"></script>
+<script src="/static/js/15-lrc2026-bridge.js"></script>
+<script src="/static/js/16-onboarding-academy.js"></script>
+<script src="/static/js/17-responsive-shell.js"></script>
+<script src="/static/js/18-indexeddb-offline.js"></script>
+<script src="/static/js/19-voice-navigation.js"></script>
+<script src="/static/js/20-cloud-sync.js"></script>
+<script src="/static/js/22-lrc-2026-ultra.js"></script>
+<script src="/static/js/23-quantum-studio.js"></script>
+<script src="/static/js/24-quantum-studio-2.js"></script>
+<script src="/static/js/25-lrc-parity-quantum3.js"></script>
+<script src="/static/js/26-studio-suite-pro.js"></script>
+<script src="/static/js/27-studio-diagnostics-branding.js"></script>
+<script src="/static/js/28-release-onboarding.js"></script>
+<script src="/static/js/29-metadata-export-suite.js"></script>
+<script src="/static/js/37-native-runtime-bridge.js"></script>
+<script src="/static/js/30-timelapse-subject-lock.js"></script>
+<script src="/static/js/31-photorium-upgrades.js"></script>
+<script src="/static/js/32-gpu-acceleration.js"></script>
+<script src="/static/js/33-ai-style-studio.js"></script>
+<script src="/static/js/34-lens-filters-eraser.js"></script>
+<script src="/static/js/35-smart-select-ai.js"></script>
+<script src="/static/js/36-ai-file-sorter-window.js"></script>
+<script src="/static/js/38-ui-simplification.js"></script>
+<script src="/static/js/39-raw-wasm-engine.js"></script>
+<script src="/static/js/40-worker-offload.js"></script>
+<script src="/static/js/41-unified-state-bridge.js"></script>
+<script src="/static/js/42-webusb-tether.js"></script>
+<script src="/static/js/43-crdt-sync.js"></script>
+<script src="/static/js/44-webgpu-compute.js"></script>
+<script src="/static/js/45-display-p3-pipeline.js"></script>
+<script src="/static/js/46-adobe-killer-suite.js"></script>
+<script src="/static/js/47-adobe-takeover-pro.js"></script>
+<script src="/static/js/49-cloud-studio-state.js"></script>
+<script src="/static/js/50-nextgen-studio-suite.js"></script>
+<script src="/static/js/51-universal-control-fallback.js"></script>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>

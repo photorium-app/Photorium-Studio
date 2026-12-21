@@ -1,0 +1,41 @@
+{
+  "appId": "app.photorium.studio",
+  "name": "Photorium",
+  "shortName": "Photorium",
+  "version": "1.3.0",
+  "buildChannel": "production",
+  "category": "Photography",
+  "categories": ["photography", "photo-and-video", "utilities"],
+  "shortDescription": "AI-powered non-destructive WebGL2 & WebGPU RAW photo studio with 3-Phase AI Batch Edit and Gemini Studio.",
+  "fullDescription": "Photorium is a local-first, non-destructive AI photo editor and library catalog powered by WebGL2 & WebGPU. Organize RAW and JPEG libraries with AI Smart Cull and file sorting; apply 3-Phase AI Batch Edits, Famous Photographer Style DNA, 4-way color wheels, tone curves, local masks, and 3D LUTs; explore Gemini Studio (Chat, Image, and Video); geotag trips on interactive maps; tether cameras via WebUSB; and export full-size JPEG, 16-bit TIFF, or lossless PNG.",
+  "keywords": [
+    "photo editor",
+    "ai photo editor",
+    "raw editor",
+    "gemini studio",
+    "color grading",
+    "ai batch edit",
+    "3d lut",
+    "camera tethering"
+  ],
+  "supportEmail": "photorium.app.help@gmail.com",
+  "copyright": "© 2026 Photorium (photorium.app.help@gmail.com). All rights reserved.",
+  "slogan": "Made by a real photographer and a real developer.",
+  "legal": {
+    "privacyPolicyPath": "/privacy",
+    "termsOfServicePath": "/terms",
+    "effectiveDate": "2026-11-16"
+  },
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "apple-touch-icon" },
+    { "src": "/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "featureGraphic": {
+    "src": "/store/store-banner.png",
+    "sizes": "1024x500",
+    "type": "image/png"
+  }
+}

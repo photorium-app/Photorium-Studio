@@ -1,0 +1,185 @@
+/* ===== Photorium UI Simplification & Clean Organization ===== */
+
+/* Collapsible Section Groups for Sidebar Panels */
+.sg-section-group {
+  background: rgba(13, 21, 38, 0.65);
+  border: 1px solid rgba(103, 199, 255, 0.16);
+  border-radius: 9px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+.sg-section-group:hover {
+  border-color: rgba(103, 199, 255, 0.32);
+  background: rgba(16, 26, 48, 0.82);
+}
+.sg-section-group > summary {
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+  background: rgba(255, 255, 255, 0.02);
+}
+.sg-section-group > summary::-webkit-details-marker {
+  display: none;
+}
+.sg-section-group > summary::after {
+  content: "▾";
+  font-size: 11px;
+  color: #94a3b8;
+  transition: transform 180ms ease;
+}
+.sg-section-group[open] > summary::after {
+  transform: rotate(180deg);
+}
+.sg-section-body {
+  padding: 10px 12px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Essential vs Pro Mode Toggle in Develop Sidebar */
+#sg-develop-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+#sg-develop-mode-bar button {
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  background: rgba(103, 199, 255, 0.12);
+  border: 1px solid rgba(103, 199, 255, 0.3);
+  color: #67c7ff;
+  cursor: pointer;
+}
+#sg-develop-mode-bar button.active {
+  background: #67c7ff;
+  color: #060b18;
+  font-weight: 600;
+}
+#p.sg-essential-mode .devonly #rzd,
+#p.sg-essential-mode .devonly #upd,
+#p.sg-essential-mode .devonly #lrc-sec-cal,
+#p.sg-essential-mode .devonly #lrc-sec-pc,
+#p.sg-essential-mode .devonly #lrc-sec-grain,
+#p.sg-essential-mode .devonly #lrc-sec-trans,
+#p.sg-essential-mode .devonly #lrc-sec-hdr {
+  display: none !important;
+}
+#p:not(.sg-essential-mode) .devonly > details {
+  display: block;
+}
+
+/* Polite Companion Actions (LumiBot / Tips minimize/dismiss) */
+.sg-companion-toolbar {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 8px;
+}
+.sg-companion-btn {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #cbd5e1;
+  cursor: pointer;
+}
+.sg-companion-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+/* Batch Lightroom Classic Color Preset Quick-Action & Custom Importer */
+.sg-batch-lrc {
+  margin: 6px 0 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(13, 21, 38, 0.62);
+  border: 1px solid rgba(103, 199, 255, 0.2);
+}
+.sg-batch-lrc > label {
+  margin-top: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+.sg-batch-lrc > label select {
+  width: 100%;
+  margin-top: 4px;
+}
+.sg-batch-lrc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.sg-batch-lrc-acts button {
+  font-size: 11.5px;
+  padding: 5px 9px;
+}
+.sg-lrc-quick {
+  flex: 1 1 100%;
+  background: linear-gradient(135deg, rgba(103, 199, 255, 0.22), rgba(139, 92, 246, 0.2)) !important;
+  border-color: rgba(103, 199, 255, 0.5) !important;
+  color: #f0f9ff !important;
+  font-weight: 600 !important;
+  text-align: center;
+}
+.sg-lrc-quick:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(103, 199, 255, 0.34), rgba(139, 92, 246, 0.3)) !important;
+  border-color: #67c7ff !important;
+  color: #fff !important;
+}
+#blrc-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.38;
+}
+.sg-lrc-addbox {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 7px;
+  background: rgba(6, 11, 24, 0.68);
+  border: 1px solid rgba(103, 199, 255, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sg-lrc-addbox[hidden] {
+  display: none !important;
+}
+.sg-lrc-addrow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sg-lrc-addrow input {
+  flex: 1;
+  min-width: 0;
+}
+.sg-lrc-addacts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.sg-lrc-addacts button {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
