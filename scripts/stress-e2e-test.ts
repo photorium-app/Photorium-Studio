@@ -750,6 +750,14 @@ print('VERIFIED')
     assert(ebCfg.includes('Photorium-linux-${arch}.${ext}') && ebCfg.includes('target: AppImage') && ebCfg.includes('target: deb'), 'electron-builder configures Linux AppImage & deb');
     assert(ebCfg.includes('**/*.node') && ebCfg.includes('**/*.wasm') && ebCfg.includes('maintainer:'), 'electron-builder unpacks native binary/wasm deps cleanly and specifies Linux maintainer');
     assert(ebCfg.includes('npmRebuild: false') && ebCfg.includes('node-sqlite3-wasm'), 'electron-builder disables fragile node-gyp rebuilds and bundles node-sqlite3-wasm fallback');
+    assert(fs.existsSync('electron/installer.nsh') && ebCfg.includes('include: electron/installer.nsh'), 'electron-builder includes custom NSIS hook electron/installer.nsh');
+    const nsisHook = fs.readFileSync('electron/installer.nsh', 'utf8');
+    assert(
+      nsisHook.includes('StrCpy $launchLink "$INSTDIR\\${APP_EXECUTABLE_FILENAME}"') &&
+        nsisHook.includes('!macro customFinishPage') &&
+        nsisHook.includes('!ifndef BUILD_UNINSTALLER'),
+      'NSIS custom hook launches executable directly instead of Start Menu .lnk shortcut'
+    );
 
     const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
     assert(pkg.main === 'electron/main.cjs', 'package.json points main entry to electron/main.cjs');

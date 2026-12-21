@@ -17,6 +17,7 @@ asarUnpack:
   - "**/*.so*"
 files:
   - "electron/**/*"
+  - "!electron/*.nsh"
   - "dist/**/*"
   - "dist-server/**/*"
   - "public/static/**/*"
@@ -77,6 +78,7 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Photorium Studio
+  include: electron/installer.nsh
   artifactName: Photorium-Setup-win-${arch}.${ext}
 mac:
   category: public.app-category.photography
