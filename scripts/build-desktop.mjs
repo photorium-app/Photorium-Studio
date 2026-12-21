@@ -8,6 +8,7 @@ const args = process.argv.slice(2);
 const verifyOnly = args.includes('--verify-esbuild');
 const targetArg = (args.find((a) => a.startsWith('--target=')) || '').split('=')[1] || 'all';
 const skipClient = args.includes('--skip-client');
+const skipServer = args.includes('--skip-server');
 const validTargets = new Set(['server-only', 'win64', 'win32', 'mac', 'linux', 'all']);
 
 if (!verifyOnly && !validTargets.has(targetArg)) {
@@ -243,11 +244,16 @@ async function main() {
     process.exit(0);
   }
 
+  const hasPrebuiltServer = fs.existsSync(path.join(ROOT, 'dist-server', 'server.cjs'));
   if (!skipClient) {
     runStep(npmCmd, ['run', 'build'], 'Building production frontend (dist/)');
   }
-  await buildServerBundle();
-  runStep('node', ['scripts/generate-delta-manifest.mjs', '--with-native'], 'Generating SHA-256 differential delta manifest');
+  if (!skipServer || !hasPrebuiltServer) {
+    await buildServerBundle();
+    runStep('node', ['scripts/generate-delta-manifest.mjs', '--with-native'], 'Generating SHA-256 differential delta manifest');
+  } else {
+    console.log('[build-desktop] Reusing prebuilt dist-server/server.cjs & delta-manifest.json (--skip-server).');
+  }
 
   const targets =
     targetArg === 'all'

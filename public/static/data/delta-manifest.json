@@ -10,9 +10,9 @@
     "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
     "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
   ],
-  "generatedAt": "2026-12-21T17:03:37.703Z",
+  "generatedAt": "2026-12-21T18:11:30.135Z",
   "fileCount": 229,
-  "totalBytes": 32663965,
+  "totalBytes": 32664474,
   "preservedUserPaths": [
     "library/",
     "library/library.db",
@@ -121,8 +121,8 @@
       "nativeCritical": false
     },
     "dist/index.html": {
-      "sha256": "c6d9d223cddf68c25ac7d113c661479c88bdaf0f3308b3c6e771e71488076452",
-      "size": 200826,
+      "sha256": "9ac78608884e6399754c7a0c68c59a9357f2a1c2e28dc6c68a467c68e51a8c4b",
+      "size": 201198,
       "nativeCritical": false
     },
     "dist/landing.html": {
@@ -286,7 +286,7 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "1992f3f7f91d6b632f33a0ad19d4c670dff33c1a1508eb13da6e3d682fdc0812",
+      "sha256": "3949e0fbff39e80782b8b02492d9a3ed0b5a26a3b8e9e2ef653baa92ddb461c4",
       "size": 43895,
       "nativeCritical": false
     },
@@ -381,8 +381,8 @@
       "nativeCritical": false
     },
     "dist/static/js/18-indexeddb-offline.js": {
-      "sha256": "95c07c7b19c426da4f37eb1b55aaa546ecab2850a7d9d2f77aef9e1e99a324a8",
-      "size": 65903,
+      "sha256": "f8a26bec39db9a0e749570cd02b8354f65fb03ff99c6403d8fa25eae6e3bcdad",
+      "size": 66040,
       "nativeCritical": false
     },
     "dist/static/js/19-voice-navigation.js": {

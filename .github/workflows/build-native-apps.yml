@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - all
+          - windows
           - windows-x64
           - windows-x86
           - macos
@@ -50,9 +51,9 @@ env:
 
 jobs:
   sync-version-tag:
-    name: Sync Version & Git Tag
+    name: Sync Tag & Prepare Shared Build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
@@ -66,11 +67,13 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-      - name: Read app version, sync Git tag, and decide whether native builds run
+
+      - name: Sync version tag and evaluate whether native builds are needed
         id: meta
         shell: bash
         env:
           INPUT_UPLOAD_RELEASE: ${{ inputs.upload_release }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
         run: |
           APP_VER=$(node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')).version; const v=fs.existsSync('VERSION')?fs.readFileSync('VERSION','utf8').trim():''; console.log((p||v||'1.0.0').replace(/^v/i,'').trim())")
           TAG_NAME="v${APP_VER}"
@@ -78,46 +81,107 @@ jobs:
           echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "[CI] Resolved Photorium app version: ${APP_VER} (tag: ${TAG_NAME}, event: ${GITHUB_EVENT_NAME}, ref: ${GITHUB_REF})"
 
-          # Skip expensive multi-OS native installers on ordinary pushes to main/master.
-          # Build native installers only on published releases, explicit v* tags, or manual workflow_dispatch.
-          BUILD_NATIVE="false"
-          if [ "${GITHUB_EVENT_NAME}" = "release" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            BUILD_NATIVE="true"
-          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            BUILD_NATIVE="true"
-          fi
-          echo "build_native=${BUILD_NATIVE}" >> "$GITHUB_OUTPUT"
-
           SHOULD_UPLOAD="true"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ "${INPUT_UPLOAD_RELEASE}" = "false" ]; then
             SHOULD_UPLOAD="false"
           fi
           echo "should_upload=${SHOULD_UPLOAD}" >> "$GITHUB_OUTPUT"
 
+          # Sync missing release tag when pushing to main/master
+          TAG_JUST_CREATED="false"
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && { [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; }; then
             if git ls-remote --exit-code --tags origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
-              echo "[CI] Tag ${TAG_NAME} already exists on origin; skipping tag push."
+              echo "[CI] Tag ${TAG_NAME} already exists on origin."
             else
-              echo "[CI] Creating and pushing missing release tag ${TAG_NAME}..."
+              echo "[CI] Creating and pushing new release tag ${TAG_NAME}..."
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git tag -a "${TAG_NAME}" -m "Photorium Studio ${TAG_NAME}"
               git push origin "refs/tags/${TAG_NAME}"
+              TAG_JUST_CREATED="true"
               echo "[CI] Pushed tag ${TAG_NAME}."
             fi
           fi
 
+          # Smart build gate:
+          # - Always build on release publish, explicit v* tags, workflow_dispatch, new version tag, [build]/[release] commit flag, or if release vX.Y.Z does not yet have its installers uploaded.
+          # - Skip redundant native OS builds ONLY when release vX.Y.Z already has its platform assets uploaded (saves ~95% billing minutes on follow-up commits).
+          BUILD_NATIVE="false"
+          if [ "${GITHUB_EVENT_NAME}" = "release" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            BUILD_NATIVE="true"
+          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            BUILD_NATIVE="true"
+          elif echo "${HEAD_MSG}" | grep -qiE '\[skip[ _-](build|native|ci)\]'; then
+            BUILD_NATIVE="false"
+            echo "[CI] Commit requested [skip build]; skipping native OS builds."
+          elif [ "${TAG_JUST_CREATED}" = "true" ] || echo "${HEAD_MSG}" | grep -qiE '\[(build|release)\]'; then
+            BUILD_NATIVE="true"
+          else
+            RAW_ASSETS=$(gh release view "${TAG_NAME}" --json assets --jq '.assets | length' 2>/dev/null || echo "0")
+            ASSET_COUNT=$(printf '%s' "${RAW_ASSETS}" | tr -cd '0-9')
+            ASSET_COUNT=${ASSET_COUNT:-0}
+            VER_CHANGED=$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null | grep -cE '^(VERSION|package\.json)$' || true)
+            VER_CHANGED=${VER_CHANGED:-0}
+            if [ "${ASSET_COUNT}" -lt 5 ] || [ "${VER_CHANGED}" -gt 0 ]; then
+              BUILD_NATIVE="true"
+              echo "[CI] Triggering native builds (release assets=${ASSET_COUNT}, version files changed=${VER_CHANGED})."
+            else
+              echo "[CI] Release ${TAG_NAME} already has ${ASSET_COUNT} assets; skipping redundant native OS builds to conserve Actions quota. Bump VERSION or run workflow_dispatch to rebuild."
+            fi
+          fi
+          echo "build_native=${BUILD_NATIVE}" >> "$GITHUB_OUTPUT"
+
           if [ "${BUILD_NATIVE}" = "true" ] && [ "${SHOULD_UPLOAD}" = "true" ]; then
             echo "[CI] Ensuring GitHub Release for ${TAG_NAME} exists..."
             gh release view "${TAG_NAME}" >/dev/null 2>&1 || gh release create "${TAG_NAME}" --title "Photorium Studio ${TAG_NAME}" --notes "Photorium Studio release ${TAG_NAME}" --draft=false --prerelease=false
-          else
-            echo "[CI] Skipping native OS builds on this event (event=${GITHUB_EVENT_NAME}, ref=${GITHUB_REF}). Trigger via Release publish, v* tag, or Run workflow to build installers."
           fi
 
-  build-windows-x64:
-    name: Windows 64-bit Installer v${{ needs.sync-version-tag.outputs.version }} (x64)
+      - name: Install build dependencies once on Ubuntu (1x cost)
+        if: ${{ steps.meta.outputs.build_native == 'true' }}
+        shell: bash
+        run: |
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+            echo "[CI] npm ci failed; falling back to npm install..."
+            npm cache clean --force
+            rm -rf node_modules
+            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
+          fi
+
+      - name: Verify esbuild & rolldown native bindings once
+        if: ${{ steps.meta.outputs.build_native == 'true' }}
+        shell: bash
+        run: |
+          if ! npm run verify:esbuild; then
+            npm install --no-save --legacy-peer-deps --include=optional esbuild@^0.28.2
+            npm run verify:esbuild
+          fi
+          node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-linux-x64-gnu
+          node -e "require('rolldown'); console.log('[CI] rolldown native binding OK');"
+
+      - name: Build shared web app, embedded server, and delta manifest once
+        if: ${{ steps.meta.outputs.build_native == 'true' }}
+        shell: bash
+        run: |
+          node scripts/sync-version.mjs --stamp && npx vite build
+          npm run build:server
+          npm run build:delta -- --with-native
+
+      - name: Upload prebuilt web & server bundle for native packagers
+        if: ${{ steps.meta.outputs.build_native == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: photorium-prebuilt-bundle
+          retention-days: 1
+          path: |
+            dist/
+            dist-server/
+            dist-native/delta-manifest.json
+            public/static/data/delta-manifest.json
+
+  build-windows:
+    name: Windows 64-bit & 32-bit Installers v${{ needs.sync-version-tag.outputs.version }}
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x64' || inputs.target == 'windows') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' || inputs.target == 'windows-x86') }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -129,50 +193,45 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+      - uses: actions/download-artifact@v4
+        with:
+          name: photorium-prebuilt-bundle
+          path: .
       - uses: actions/cache@v4
         with:
           path: |
             ~/AppData/Local/electron/Cache
             ~/AppData/Local/electron-builder/Cache
-          key: win-x64-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
+          key: win-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            win-x64-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
-            win-x64-electron-
+            win-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
+            win-electron-
       - name: Install Windows dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
-      - name: Verify esbuild & rolldown native bindings
-        shell: bash
-        run: |
-          if ! npm run verify:esbuild; then
-            npm install --no-save --legacy-peer-deps --include=optional esbuild@^0.28.2
-            npm run verify:esbuild
-          fi
-          node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-win32-x64-msvc
-          node -e "require('rolldown'); console.log('[CI] rolldown native binding OK');"
-      - name: Build production client & embedded server
-        shell: bash
-        run: |
-          node scripts/sync-version.mjs --stamp && npx vite build
-          npm run build:server
-          npm run build:delta -- --with-native
-      - name: Install Electron 34 & win64 sharp binaries
-        shell: bash
-        run: |
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
       - name: Package Windows 64-bit installer
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' }}
         shell: bash
         run: |
-          npm run dist:win64 -- --skip-client
-          ls -lh dist-native/
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-x64
+          npm run dist:win64 -- --skip-client --skip-server
           test -s dist-native/Photorium-Setup-win-x64.exe
-      - name: Upload Windows x64 to GitHub Release
+      - name: Package Windows 32-bit (x86 / ia32) installer
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x86' }}
+        shell: bash
+        run: |
+          rm -rf node_modules/@img/sharp-win32-x64 node_modules/@img/sharp-libvips-win32-x64
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
+          npm run dist:win32 -- --skip-client --skip-server
+          test -s dist-native/Photorium-Setup-win-x86.exe
+          ls -lh dist-native/
+      - name: Upload Windows installers to GitHub Release
         if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
@@ -181,9 +240,11 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ needs.sync-version-tag.outputs.tag }}
-          files: dist-native/Photorium-Setup-win-x64.exe
-          fail_on_unmatched_files: true
-      - name: Upload Windows x64 delta manifest & blockmap
+          files: |
+            dist-native/Photorium-Setup-win-x64.exe
+            dist-native/Photorium-Setup-win-x86.exe
+          fail_on_unmatched_files: false
+      - name: Upload Windows blockmaps & delta manifest
         if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
         uses: softprops/action-gh-release@v2
         env:
@@ -195,88 +256,8 @@ jobs:
           files: |
             dist-native/delta-manifest.json
             dist-native/Photorium-Setup-win-x64.exe.blockmap
-            dist-native/latest.yml
-          fail_on_unmatched_files: false
-
-  build-windows-x86:
-    name: Windows 32-bit Installer v${{ needs.sync-version-tag.outputs.version }} (x86 / ia32)
-    needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows-x86' || inputs.target == 'windows') }}
-    runs-on: windows-latest
-    timeout-minutes: 25
-    env:
-      PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
-      PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/AppData/Local/electron/Cache
-            ~/AppData/Local/electron-builder/Cache
-          key: win-x86-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            win-x86-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
-            win-x86-electron-
-      - name: Install Windows dependencies cleanly
-        shell: bash
-        run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
-            echo "[CI] npm ci failed; falling back to npm install..."
-            npm cache clean --force
-            rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
-          fi
-      - name: Verify esbuild & rolldown native bindings
-        shell: bash
-        run: |
-          if ! npm run verify:esbuild; then
-            npm install --no-save --legacy-peer-deps --include=optional esbuild@^0.28.2
-            npm run verify:esbuild
-          fi
-          node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-win32-x64-msvc
-      - name: Build production client & embedded server
-        shell: bash
-        run: |
-          node scripts/sync-version.mjs --stamp && npx vite build
-          npm run build:server
-          npm run build:delta -- --with-native
-      - name: Install Electron 34 & win32 sharp binaries
-        shell: bash
-        run: |
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-win32-ia32
-      - name: Package Windows 32-bit installer
-        shell: bash
-        run: |
-          npm run dist:win32 -- --skip-client
-          ls -lh dist-native/
-          test -s dist-native/Photorium-Setup-win-x86.exe
-      - name: Upload Windows x86 to GitHub Release
-        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
-        uses: softprops/action-gh-release@v2
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: ${{ needs.sync-version-tag.outputs.tag }}
-          files: dist-native/Photorium-Setup-win-x86.exe
-          fail_on_unmatched_files: true
-      - name: Upload Windows x86 blockmap
-        if: ${{ needs.sync-version-tag.outputs.should_upload == 'true' }}
-        uses: softprops/action-gh-release@v2
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: ${{ needs.sync-version-tag.outputs.tag }}
-          files: |
             dist-native/Photorium-Setup-win-x86.exe.blockmap
+            dist-native/latest.yml
           fail_on_unmatched_files: false
 
   build-macos:
@@ -284,7 +265,7 @@ jobs:
     needs: [sync-version-tag]
     if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos') }}
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 20
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -294,6 +275,10 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+      - uses: actions/download-artifact@v4
+        with:
+          name: photorium-prebuilt-bundle
+          path: .
       - uses: actions/cache@v4
         with:
           path: |
@@ -303,37 +288,20 @@ jobs:
           restore-keys: |
             mac-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
             mac-electron-
-      - name: Install macOS dependencies cleanly
+      - name: Install macOS packaging dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
-      - name: Verify esbuild & rolldown Darwin native bindings
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-darwin-arm64 @img/sharp-libvips-darwin-arm64 @img/sharp-darwin-x64 @img/sharp-libvips-darwin-x64
+      - name: Build macOS Universal DMG (reusing prebuilt web & server)
         shell: bash
         run: |
-          if ! npm run verify:esbuild; then
-            npm install --no-save --legacy-peer-deps --include=optional esbuild@^0.28.2
-            npm run verify:esbuild
-          fi
-          node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-darwin-arm64
-      - name: Build production client & embedded server
-        shell: bash
-        run: |
-          node scripts/sync-version.mjs --stamp && npx vite build
-          npm run build:server
-          npm run build:delta -- --with-native
-      - name: Install Electron 34 & universal macOS sharp binaries
-        shell: bash
-        run: |
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-darwin-arm64 @img/sharp-libvips-darwin-arm64 @img/sharp-darwin-x64 @img/sharp-libvips-darwin-x64
-      - name: Build macOS Universal DMG
-        shell: bash
-        run: |
-          npm run dist:mac -- --skip-client
+          npm run dist:mac -- --skip-client --skip-server
           ls -lh dist-native/
           test -s dist-native/Photorium-mac-universal.dmg
       - name: Upload macOS DMG to GitHub Release
@@ -366,7 +334,7 @@ jobs:
     needs: [sync-version-tag]
     if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'linux') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -376,6 +344,10 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
+      - uses: actions/download-artifact@v4
+        with:
+          name: photorium-prebuilt-bundle
+          path: .
       - uses: actions/cache@v4
         with:
           path: |
@@ -385,37 +357,20 @@ jobs:
           restore-keys: |
             linux-electron-${{ env.ELECTRON_VERSION }}-eb-${{ env.ELECTRON_BUILDER_VERSION }}-
             linux-electron-
-      - name: Install Linux dependencies cleanly
+      - name: Install Linux packaging dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
+          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
-      - name: Verify esbuild & rolldown Linux native bindings
-        shell: bash
-        run: |
-          if ! npm run verify:esbuild; then
-            npm install --no-save --legacy-peer-deps --include=optional esbuild@^0.28.2
-            npm run verify:esbuild
-          fi
-          node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-linux-x64-gnu
-      - name: Build production client & embedded server
-        shell: bash
-        run: |
-          node scripts/sync-version.mjs --stamp && npx vite build
-          npm run build:server
-          npm run build:delta -- --with-native
-      - name: Install Electron 34 & packager
-        shell: bash
-        run: |
-          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}"
+          npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}"
       - name: Build Linux AppImage and deb
         shell: bash
         run: |
-          npm run dist:linux -- --skip-client
+          npm run dist:linux -- --skip-client --skip-server
           for art in dist-native/Photorium-linux-x64.AppImage dist-native/Photorium-linux-x64.deb; do
             if [ ! -s "$art" ]; then
               echo "::error::Expected build artifact missing or empty: $art"
@@ -454,41 +409,20 @@ jobs:
     needs: [sync-version-tag]
     if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: "22"
-          cache: "npm"
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: android-gradle-v${{ needs.sync-version-tag.outputs.version }}-${{ hashFiles('package-lock.json', 'android/**/*.gradle*') }}
-          restore-keys: |
-            android-gradle-
-      - name: Install dependencies cleanly
+          name: photorium-prebuilt-bundle
+          path: .
+      - name: Build & cryptographically verify Android APK (zero npm overhead)
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
-            echo "[CI] npm ci failed; falling back to npm install..."
-            npm cache clean --force
-            rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
-          fi
-      - name: Build production client
-        shell: bash
-        run: |
-          node scripts/sync-version.mjs --stamp && npx vite build
-      - name: Build Android APK
-        shell: bash
-        run: |
-          npm run build:apk
+          python3 scripts/generate-clean-apk.py
           ls -lh public/download/
           if [ ! -s public/download/photorium.apk ]; then
             echo "::error::Expected build artifact missing or empty: public/download/photorium.apk"
