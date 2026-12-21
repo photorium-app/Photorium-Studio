@@ -10,7 +10,7 @@
     "Error toasts coalesce duplicate failures into a single card with a repeat count badge (×N) while keeping the latest Retry handler active.",
     "Library refreshes preserve loaded photos and automatically retry on transient server/lock errors instead of clearing to an empty view."
   ],
-  "generatedAt": "2026-12-21T18:11:30.135Z",
+  "generatedAt": "2026-12-21T18:17:05.068Z",
   "fileCount": 229,
   "totalBytes": 32664474,
   "preservedUserPaths": [
@@ -286,7 +286,7 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "3949e0fbff39e80782b8b02492d9a3ed0b5a26a3b8e9e2ef653baa92ddb461c4",
+      "sha256": "814ecaecf8345a50fbbe509318c688e46502ed49f451b6810575ae98b8046dc0",
       "size": 43895,
       "nativeCritical": false
     },

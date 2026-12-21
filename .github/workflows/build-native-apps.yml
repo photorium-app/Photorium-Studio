@@ -27,12 +27,6 @@ on:
     branches:
       - main
       - master
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "landing.html"
-      - "public/landing.html"
-      - "LICENSE*"
     tags:
       - "v*"
 
@@ -51,13 +45,12 @@ env:
 
 jobs:
   sync-version-tag:
-    name: Sync Tag & Prepare Shared Build
+    name: Sync Version, Tag & Build Shared Bundle
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
-      build_native: ${{ steps.meta.outputs.build_native }}
       should_upload: ${{ steps.meta.outputs.should_upload }}
     steps:
       - uses: actions/checkout@v4
@@ -68,12 +61,11 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Sync version tag and evaluate whether native builds are needed
+      - name: Sync version tag & prepare GitHub Release
         id: meta
         shell: bash
         env:
           INPUT_UPLOAD_RELEASE: ${{ inputs.upload_release }}
-          HEAD_MSG: ${{ github.event.head_commit.message }}
         run: |
           APP_VER=$(node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')).version; const v=fs.existsSync('VERSION')?fs.readFileSync('VERSION','utf8').trim():''; console.log((p||v||'1.0.0').replace(/^v/i,'').trim())")
           TAG_NAME="v${APP_VER}"
@@ -87,57 +79,25 @@ jobs:
           fi
           echo "should_upload=${SHOULD_UPLOAD}" >> "$GITHUB_OUTPUT"
 
-          # Sync missing release tag when pushing to main/master
-          TAG_JUST_CREATED="false"
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && { [ "${GITHUB_REF}" = "refs/heads/main" ] || [ "${GITHUB_REF}" = "refs/heads/master" ]; }; then
             if git ls-remote --exit-code --tags origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
               echo "[CI] Tag ${TAG_NAME} already exists on origin."
             else
-              echo "[CI] Creating and pushing new release tag ${TAG_NAME}..."
+              echo "[CI] Creating and pushing missing release tag ${TAG_NAME}..."
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git tag -a "${TAG_NAME}" -m "Photorium Studio ${TAG_NAME}"
               git push origin "refs/tags/${TAG_NAME}"
-              TAG_JUST_CREATED="true"
               echo "[CI] Pushed tag ${TAG_NAME}."
             fi
           fi
 
-          # Smart build gate:
-          # - Always build on release publish, explicit v* tags, workflow_dispatch, new version tag, [build]/[release] commit flag, or if release vX.Y.Z does not yet have its installers uploaded.
-          # - Skip redundant native OS builds ONLY when release vX.Y.Z already has its platform assets uploaded (saves ~95% billing minutes on follow-up commits).
-          BUILD_NATIVE="false"
-          if [ "${GITHUB_EVENT_NAME}" = "release" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            BUILD_NATIVE="true"
-          elif [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            BUILD_NATIVE="true"
-          elif echo "${HEAD_MSG}" | grep -qiE '\[skip[ _-](build|native|ci)\]'; then
-            BUILD_NATIVE="false"
-            echo "[CI] Commit requested [skip build]; skipping native OS builds."
-          elif [ "${TAG_JUST_CREATED}" = "true" ] || echo "${HEAD_MSG}" | grep -qiE '\[(build|release)\]'; then
-            BUILD_NATIVE="true"
-          else
-            RAW_ASSETS=$(gh release view "${TAG_NAME}" --json assets --jq '.assets | length' 2>/dev/null || echo "0")
-            ASSET_COUNT=$(printf '%s' "${RAW_ASSETS}" | tr -cd '0-9')
-            ASSET_COUNT=${ASSET_COUNT:-0}
-            VER_CHANGED=$(git diff-tree --no-commit-id --name-only -r HEAD 2>/dev/null | grep -cE '^(VERSION|package\.json)$' || true)
-            VER_CHANGED=${VER_CHANGED:-0}
-            if [ "${ASSET_COUNT}" -lt 5 ] || [ "${VER_CHANGED}" -gt 0 ]; then
-              BUILD_NATIVE="true"
-              echo "[CI] Triggering native builds (release assets=${ASSET_COUNT}, version files changed=${VER_CHANGED})."
-            else
-              echo "[CI] Release ${TAG_NAME} already has ${ASSET_COUNT} assets; skipping redundant native OS builds to conserve Actions quota. Bump VERSION or run workflow_dispatch to rebuild."
-            fi
-          fi
-          echo "build_native=${BUILD_NATIVE}" >> "$GITHUB_OUTPUT"
-
-          if [ "${BUILD_NATIVE}" = "true" ] && [ "${SHOULD_UPLOAD}" = "true" ]; then
+          if [ "${SHOULD_UPLOAD}" = "true" ]; then
             echo "[CI] Ensuring GitHub Release for ${TAG_NAME} exists..."
             gh release view "${TAG_NAME}" >/dev/null 2>&1 || gh release create "${TAG_NAME}" --title "Photorium Studio ${TAG_NAME}" --notes "Photorium Studio release ${TAG_NAME}" --draft=false --prerelease=false
           fi
 
-      - name: Install build dependencies once on Ubuntu (1x cost)
-        if: ${{ steps.meta.outputs.build_native == 'true' }}
+      - name: Install build dependencies cleanly
         shell: bash
         run: |
           if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund; then
@@ -147,8 +107,7 @@ jobs:
             npm install --legacy-peer-deps --include=optional --no-fund --no-audit
           fi
 
-      - name: Verify esbuild & rolldown native bindings once
-        if: ${{ steps.meta.outputs.build_native == 'true' }}
+      - name: Verify esbuild & rolldown native bindings
         shell: bash
         run: |
           if ! npm run verify:esbuild; then
@@ -158,22 +117,22 @@ jobs:
           node -e "require('rolldown')" || npm install --no-save --force --legacy-peer-deps @rolldown/binding-linux-x64-gnu
           node -e "require('rolldown'); console.log('[CI] rolldown native binding OK');"
 
-      - name: Build shared web app, embedded server, and delta manifest once
-        if: ${{ steps.meta.outputs.build_native == 'true' }}
+      - name: Build shared web app, embedded server, and delta manifest
         shell: bash
         run: |
           node scripts/sync-version.mjs --stamp && npx vite build
           npm run build:server
           npm run build:delta -- --with-native
 
-      - name: Upload prebuilt web & server bundle for native packagers
-        if: ${{ steps.meta.outputs.build_native == 'true' }}
+      - name: Upload prebuilt web & server bundle
         uses: actions/upload-artifact@v4
         with:
           name: photorium-prebuilt-bundle
           retention-days: 1
           path: |
             dist/
+            !dist/download/**
+            !dist/assets/aistudio/**
             dist-server/
             dist-native/delta-manifest.json
             public/static/data/delta-manifest.json
@@ -181,9 +140,9 @@ jobs:
   build-windows:
     name: Windows 64-bit & 32-bit Installers v${{ needs.sync-version-tag.outputs.version }}
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' || inputs.target == 'windows-x86') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' || inputs.target == 'windows-x86') }}
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -209,11 +168,11 @@ jobs:
       - name: Install Windows dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
+          if ! npm ci --omit=dev --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
+            npm install --legacy-peer-deps --include=optional --omit=dev --no-fund --no-audit
           fi
       - name: Package Windows 64-bit installer
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'windows-x64' }}
@@ -263,9 +222,9 @@ jobs:
   build-macos:
     name: macOS Universal v${{ needs.sync-version-tag.outputs.version }} (.dmg)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos') }}
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -291,14 +250,14 @@ jobs:
       - name: Install macOS packaging dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
+          if ! npm ci --omit=dev --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
+            npm install --legacy-peer-deps --include=optional --omit=dev --no-fund --no-audit
           fi
           npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}" @img/sharp-darwin-arm64 @img/sharp-libvips-darwin-arm64 @img/sharp-darwin-x64 @img/sharp-libvips-darwin-x64
-      - name: Build macOS Universal DMG (reusing prebuilt web & server)
+      - name: Build macOS Universal DMG
         shell: bash
         run: |
           npm run dist:mac -- --skip-client --skip-server
@@ -332,9 +291,9 @@ jobs:
   build-linux:
     name: Linux v${{ needs.sync-version-tag.outputs.version }} (.AppImage & .deb)
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'linux') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'linux') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -360,11 +319,11 @@ jobs:
       - name: Install Linux packaging dependencies cleanly
         shell: bash
         run: |
-          if ! npm ci --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
+          if ! npm ci --omit=dev --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline; then
             echo "[CI] npm ci failed; falling back to npm install..."
             npm cache clean --force
             rm -rf node_modules
-            npm install --legacy-peer-deps --include=optional --no-fund --no-audit
+            npm install --legacy-peer-deps --include=optional --omit=dev --no-fund --no-audit
           fi
           npm install --no-save --legacy-peer-deps --include=optional --no-audit --no-fund --prefer-offline --force "electron@${ELECTRON_VERSION}" "electron-builder@${ELECTRON_BUILDER_VERSION}"
       - name: Build Linux AppImage and deb
@@ -407,9 +366,9 @@ jobs:
   build-android:
     name: Android APK v${{ needs.sync-version-tag.outputs.version }}
     needs: [sync-version-tag]
-    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && needs.sync-version-tag.outputs.build_native == 'true' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android') }}
+    if: ${{ always() && !cancelled() && needs.sync-version-tag.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'android') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       PHOTORIUM_RELEASE_VERSION: ${{ needs.sync-version-tag.outputs.version }}
       PHOTORIUM_RELEASE_TAG: ${{ needs.sync-version-tag.outputs.tag }}
@@ -419,7 +378,7 @@ jobs:
         with:
           name: photorium-prebuilt-bundle
           path: .
-      - name: Build & cryptographically verify Android APK (zero npm overhead)
+      - name: Build & verify Android APK
         shell: bash
         run: |
           python3 scripts/generate-clean-apk.py
