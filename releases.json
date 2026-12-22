@@ -1,6 +1,42 @@
 {
-  "currentVersion": "1.86.8",
+  "currentVersion": "1.86.11",
   "releases": [
+    {
+      "version": "1.86.11",
+      "date": "2026-12-22",
+      "title": "v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience",
+      "highlights": [
+        "Canon .CR3 ISO-BMFF Decoder & Import Throughput (server/imageOps.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.10",
+      "date": "2026-12-22",
+      "title": "v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience",
+      "highlights": [
+        "Canon .CR3 ISO-BMFF Decoder & Import Throughput (server/imageOps.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.9",
+      "date": "2026-12-22",
+      "title": "v1.86.9 Repository Migration (`photorium-app/Photorium-Studio`) & Update Diagnostics",
+      "highlights": [
+        "Repository & Release Feed Migration (electron-builder.yml, electron/main.cjs, server/publish.ts, public/static/js/18-indexeddb-offline.js, index.html, landing.html): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
     {
       "version": "1.86.8",
       "date": "2026-12-21",

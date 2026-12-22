@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import fs from 'fs';
 import sharp from './sharpCompat.js';
-import { db, getPhotoRow, libPath, sourceId, type PhotoRow } from './db.js';
+import { db, getPhotoRow, libPath, resolveOriginalPath, sourceId, type PhotoRow } from './db.js';
 import { addPhotoToLibrary, decodeSrgbRgbBuffer } from './imageOps.js';
 import { decodeUncompressedDngToSrgbRgb, inspectDngBuffer } from './rawDngEngine.js';
 
@@ -351,7 +351,7 @@ export function registerAdobeTakeoverRoutes(app: Express): void {
         res.status(404).json({ error: 'Select a library photo first' });
         return;
       }
-      const fp = libPath('originals', sourceId(r), r.ext);
+      const fp = resolveOriginalPath(r);
       if (!fs.existsSync(fp)) {
         res.status(404).json({ error: 'Original file missing on disk' });
         return;
@@ -408,7 +408,7 @@ export function registerAdobeTakeoverRoutes(app: Express): void {
       const chromaStrength = Math.max(0, Math.min(100, Number(o.chromaStrength ?? 85)));
       const detailPreserve = Math.max(5, Math.min(100, Number(o.detailPreserve ?? 64)));
 
-      const rawBuf = fs.readFileSync(libPath('originals', sourceId(r), r.ext));
+      const rawBuf = fs.readFileSync(resolveOriginalPath(r));
       const dec = await decodeSrgbRgbBuffer(rawBuf, r.ext, 2000);
       const denoised = denoiseEdgePreserving(dec.rgb, dec.width, dec.height, {
         lumaStrength,
@@ -518,7 +518,7 @@ export function registerAdobeTakeoverRoutes(app: Express): void {
       let scanned = 0;
       for (const r of rows) {
         try {
-          const fp = libPath('originals', sourceId(r), r.ext);
+          const fp = resolveOriginalPath(r);
           if (!fs.existsSync(fp)) continue;
           const rawBuf = fs.readFileSync(fp);
           const dec = await decodeSrgbRgbBuffer(rawBuf, r.ext, 320);

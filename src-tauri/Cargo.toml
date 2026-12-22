@@ -1,6 +1,6 @@
 [package]
 name = "photorium-studio"
-version = "1.86.8"
+version = "1.86.11"
 description = "Photorium Desktop Studio (Tauri v2 GPU + Local File Engine)"
 authors = ["Photorium Studio <photorium.app.help@gmail.com>"]
 edition = "2021"

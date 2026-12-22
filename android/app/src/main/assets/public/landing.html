@@ -2199,7 +2199,7 @@
               <p id="landing-win-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
             <div class="dl-sublinks">
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-win-dl" class="btn btn-primary btn-lg">Download for Windows</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-win-dl" class="btn btn-primary btn-lg">Download for Windows</a>
               <a href="/api/desktop/export.zip" download="Photorium-Local-Studio.zip" class="btn btn-ghost">Portable Bundle (.zip)</a>
             </div>
           </div>
@@ -2210,7 +2210,7 @@
               <p>Universal Apple Silicon (M1–M4) &amp; Intel <code>.dmg</code> application package.</p>
               <p id="landing-mac-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
-            <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-mac-dl" class="btn btn-ghost">Download macOS DMG</a>
+            <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-mac-dl" class="btn btn-ghost">Download macOS DMG</a>
           </div>
 
           <div class="dl-card spotlight" data-dl-os="linux">
@@ -2220,8 +2220,8 @@
               <p id="landing-linux-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
             <div class="dl-sublinks">
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-appimage-dl" class="btn btn-ghost">Download AppImage</a>
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-deb-dl" class="btn btn-ghost">Download .deb</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-appimage-dl" class="btn btn-ghost">Download AppImage</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-deb-dl" class="btn btn-ghost">Download .deb</a>
             </div>
           </div>
 
@@ -2371,6 +2371,191 @@
         </div>
       </div>
     </section>
+
+    <!-- Troubleshooting & Common Issues -->
+    <section class="section" id="troubleshooting" style="border-bottom:0">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Troubleshooting &amp; Help</div>
+          <h2>Error codes, causes, and step-by-step fixes.</h2>
+          <p style="margin-top:10px;color:var(--ink-muted);max-width:700px">Every error notification inside Photorium links directly to its exact guide below. Search by error code or symptom to see whether it is a file/device issue, network issue, or an app issue.</p>
+          <input type="search" id="ts-search" placeholder="Search error code (e.g. ERR_IMPORT_PARTIAL, ERR_DISK_FULL) or keyword..." aria-label="Filter troubleshooting entries" style="margin-top:16px;width:100%;max-width:520px;padding:10px 14px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--ink);font-size:14px">
+        </div>
+
+        <style>
+          .ts-list{display:grid;gap:12px;max-width:980px}
+          .ts-card{border-radius:13px;background:var(--surface);border:1px solid var(--hairline);padding:18px 22px;scroll-margin-top:96px;transition:border-color .25s,box-shadow .25s}
+          .ts-card.is-target,.ts-card:target{border-color:var(--accent,#3dd6ff);box-shadow:0 0 0 2px rgba(61,214,255,.28)}
+          .ts-card[hidden]{display:none}
+          .ts-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+          .ts-title{font-size:16px;font-weight:700;margin:0}
+          .ts-badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+          .ts-code{font:600 11.5px/1.2 var(--font-mono,ui-monospace,Consolas,monospace);padding:3px 8px;border-radius:6px;background:rgba(255,95,109,.15);border:1px solid rgba(255,95,109,.35);color:#ff9aa3}
+          .ts-origin{font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--ink-muted)}
+          .ts-grid{display:grid;gap:6px;font-size:14px;line-height:1.55;color:var(--ink-muted)}
+          .ts-grid strong{color:var(--ink)}
+          .ts-steps{margin:6px 0 0 18px;padding:0}
+          .ts-steps li{margin:4px 0}
+        </style>
+
+        <div class="ts-list" id="ts-list">
+          <article class="ts-card" id="troubleshoot-ERR_IMPORT_PARTIAL" data-search="partial import skipped failed 149 300 batch duplicate retry">
+            <div class="ts-head"><h3 class="ts-title">Partial Batch Import (Some Photos Failed or Skipped)</h3><div class="ts-badges"><span class="ts-code">ERR_IMPORT_PARTIAL</span><span class="ts-origin">Mixed / File or Catalog</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A large import (e.g. 300+ photos) finishes with fewer newly imported photos than selected, plus one or more failed files listed in the summary.</p>
+              <p><strong>Likely Cause:</strong> Exact duplicates already in your Library are safely skipped, while individual corrupted, locked, or unsupported files fail without blocking the rest of the batch.</p>
+              <ol class="ts-steps"><li>Click <strong>Details / Retry</strong> in the import bar to open the Import Summary drawer.</li><li>Check the separate <strong>Imported</strong>, <strong>Skipped (duplicates)</strong>, and <strong>Failed</strong> counts.</li><li>Filter the failed list, click <strong>Retry Failed</strong> for transient errors, or inspect each file's error code link.</li><li>Verify filters are cleared by clicking <strong>Show all</strong> in the Library sidebar.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_IMPORT_DECODE_FAILED" data-search="corrupted decode failed unreadable image jpeg png raw truncated empty 0 bytes">
+            <div class="ts-head"><h3 class="ts-title">Photo Could Not Be Decoded (Corrupted / Truncated File)</h3><div class="ts-badges"><span class="ts-code">ERR_IMPORT_DECODE_FAILED</span><span class="ts-origin">File issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> One or more files fail during import with a decode, empty-file, or corrupt-header message.</p>
+              <p><strong>Likely Cause:</strong> The image file is 0 bytes, incomplete from a bad SD card transfer, or has a damaged JPEG/TIFF stream.</p>
+              <ol class="ts-steps"><li>Try opening the same file in your OS Photos/Preview app to confirm whether the file itself is readable.</li><li>Re-copy the photo from your camera card or backup drive if possible.</li><li>Remove the damaged copy from your selection and click <strong>Retry Failed</strong>.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UNSUPPORTED_RAW" data-search="unsupported raw codec format cr3 nef arw dng raf orf heic heif avif">
+            <div class="ts-head"><h3 class="ts-title">Unsupported RAW Format or Missing Codec</h3><div class="ts-badges"><span class="ts-code">ERR_UNSUPPORTED_RAW</span><span class="ts-origin">Format / Codec issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Camera RAW or HEIC/AVIF files fail with an unsupported-format error or cannot extract an embedded preview.</p>
+              <p><strong>Likely Cause:</strong> A very new compressed RAW variant or proprietary camera codec lacks a standard embedded preview stream.</p>
+              <ol class="ts-steps"><li>Update Photorium to the latest release to get updated RAW decoder support.</li><li>Convert the affected RAW files to lossless <strong>DNG</strong> (Adobe DNG Converter) or 16-bit TIFF and re-import.</li><li>For HEIC/HEIF on Windows/Linux, verify OS media extensions are installed or export JPEG/PNG from your phone.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_FILE_PERMISSION" data-search="permission denied eacces eperm read-only locked file folder access">
+            <div class="ts-head"><h3 class="ts-title">Permission Denied or Locked File</h3><div class="ts-badges"><span class="ts-code">ERR_FILE_PERMISSION</span><span class="ts-origin">OS permission issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Import, rename, or delete fails with <code>EACCES</code>, <code>EPERM</code>, or permission-denied errors.</p>
+              <p><strong>Likely Cause:</strong> The file or folder is read-only, open in another app (e.g. Lightroom/Explorer preview), or blocked by OS privacy permissions (especially macOS Full Disk Access / Controlled Folder Access on Windows).</p>
+              <ol class="ts-steps"><li>Close any other apps holding the file open and check that the file is not marked Read-Only.</li><li>On Windows, check <em>Windows Security &rarr; Controlled folder access</em> and allow Photorium.</li><li>On macOS, grant Photorium access under <em>System Settings &rarr; Privacy &amp; Security &rarr; Files and Folders</em>.</li><li>On Linux/Android, verify storage permissions or copy files to your user Pictures directory.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_FILE_NOT_FOUND" data-search="file not found enoent disconnected drive missing photo external ssd usb">
+            <div class="ts-head"><h3 class="ts-title">File Not Found or Disconnected Drive</h3><div class="ts-badges"><span class="ts-code">ERR_FILE_NOT_FOUND</span><span class="ts-origin">File / Drive issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Opening, inspecting, deleting, or importing a photo reports that the source file is missing.</p>
+              <p><strong>Likely Cause:</strong> An external SD card/SSD was unplugged, or the file was moved/renamed outside Photorium.</p>
+              <ol class="ts-steps"><li>Reconnect the external drive or SD card and confirm the same drive letter/mount path is visible.</li><li>If the photo was accidentally moved or removed from Library only, locate it on disk and re-import it.</li><li>Use <strong>Copy Path</strong> or <strong>View Info / EXIF</strong> inside the right-click menu to verify the expected path.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DISK_FULL" data-search="disk full enospc no space left low ram vram storage out of space">
+            <div class="ts-head"><h3 class="ts-title">Disk Full, Low RAM, or Low VRAM</h3><div class="ts-badges"><span class="ts-code">ERR_DISK_FULL</span><span class="ts-origin">Device storage issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Import, export, or AI model downloads stop with <code>ENOSPC</code> / out-of-space errors, or large batches slow down sharply.</p>
+              <p><strong>Likely Cause:</strong> Your system drive or Library drive has insufficient free space for originals, thumbnails, temporary chunks, or downloaded weights.</p>
+              <ol class="ts-steps"><li>Free up at least 2–5 GB on both your OS temp drive and your Photorium Library drive.</li><li>For 32-bit Windows or low-RAM devices, lower <strong>Working size</strong> to <code>1400 px</code> in the Library sidebar.</li><li>Empty your OS Recycle Bin / Trash and remove unused local AI model packs you no longer need.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DB_LOCKED" data-search="sqlite busy database locked catalog sync conflict">
+            <div class="ts-head"><h3 class="ts-title">Catalog Database Temporarily Locked</h3><div class="ts-badges"><span class="ts-code">ERR_DB_LOCKED</span><span class="ts-origin">Catalog / Lock issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Saving edits, importing, or deleting briefly fails with <code>SQLITE_BUSY</code> or database-locked messages.</p>
+              <p><strong>Likely Cause:</strong> Two operations accessed the SQLite catalog simultaneously, or a cloud-sync tool (OneDrive/Dropbox/Google Drive) locked <code>library.db</code> while syncing.</p>
+              <ol class="ts-steps"><li>Wait a few seconds and click <strong>Retry Failed</strong> (Photorium automatically retries transient locks).</li><li>Close duplicate Photorium windows/instances sharing the same Library folder.</li><li>Avoid placing your active <code>library.db</code> folder inside real-time cloud-sync folders while editing large batches.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_MODEL_DOWNLOAD_BLOCKED" data-search="model download blocked hugging face xet cdn host firewall proxy lama mobilesam">
+            <div class="ts-head"><h3 class="ts-title">Local AI Model Download Failed or Blocked</h3><div class="ts-badges"><span class="ts-code">ERR_MODEL_DOWNLOAD_BLOCKED</span><span class="ts-origin">Network / Security issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Downloading MobileSAM, LaMa ONNX, or other local weights fails with a blocked host, redirect, TLS, or timeout error.</p>
+              <p><strong>Likely Cause:</strong> A corporate proxy/firewall blocked Hugging Face CDN/Xet redirects (<code>*.hf.co</code> / <code>*.cdn.hf.co</code>), or your connection dropped mid-download.</p>
+              <ol class="ts-steps"><li>Update to <strong>v1.86.6+</strong>, which supports verified HTTPS redirects across Hugging Face Xet/CDN mirrors with resumable downloads.</li><li>Click <strong>Copy Error</strong> on the failed model row to inspect the exact host/error, then allowlist <code>huggingface.co</code> and <code>*.hf.co</code> if on a managed network.</li><li>Switch temporarily to <strong>Built-in Offline AI</strong> (always ready, zero download required) or retry once back online.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_MODEL_CHECKSUM_FAILED" data-search="checksum sha256 integrity corrupted model weights">
+            <div class="ts-head"><h3 class="ts-title">AI Model SHA-256 Verification Failed</h3><div class="ts-badges"><span class="ts-code">ERR_MODEL_CHECKSUM_FAILED</span><span class="ts-origin">Download integrity issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A downloaded AI model finishes transferring but is rejected for failing SHA-256 verification.</p>
+              <p><strong>Likely Cause:</strong> The download was truncated, modified by a captive portal/proxy, or corrupted during transfer. Photorium discards unverified weights automatically for your safety.</p>
+              <ol class="ts-steps"><li>Check that you are not behind a Wi-Fi captive portal or HTTPS-intercepting proxy.</li><li>Verify sufficient free disk space (at least 2&times; the model size).</li><li>Click <strong>Retry</strong> to re-download the clean file from scratch.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UPDATE_UNREACHABLE" data-search="github releases update check unreachable timeout tls proxy refresh status">
+            <div class="ts-head"><h3 class="ts-title">GitHub Releases Update Check Unreachable</h3><div class="ts-badges"><span class="ts-code">ERR_UPDATE_UNREACHABLE</span><span class="ts-origin">Network issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Software Updates cannot reach GitHub Releases and asks you to retry.</p>
+              <p><strong>Likely Cause:</strong> Temporary GitHub outage, DNS/TLS proxy interception, or firewall rules blocking <code>api.github.com</code> and fallback mirrors.</p>
+              <ol class="ts-steps"><li>Click <strong>Refresh Status</strong> (bypasses stale cache and tries GitHub API, redirect probe, raw GitHub, and jsDelivr mirrors).</li><li>Confirm your system clock/date is accurate (wrong clocks break HTTPS/TLS verification).</li><li>All Photorium editing features remain usable offline; download the latest installer directly from this Landing Page anytime.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_UPDATE_RATE_LIMIT" data-search="rate limit 403 github api update">
+            <div class="ts-head"><h3 class="ts-title">Update Check Rate-Limited (HTTP 403)</h3><div class="ts-badges"><span class="ts-code">ERR_UPDATE_RATE_LIMIT</span><span class="ts-origin">Remote API limit</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Software Updates reports HTTP 403 / rate-limit exceeded from GitHub API.</p>
+              <p><strong>Likely Cause:</strong> Shared office/VPN IP addresses hit GitHub's anonymous hourly API quota.</p>
+              <ol class="ts-steps"><li>Wait a moment — Photorium automatically switches to non-rate-limited redirect probes and jsDelivr mirrors.</li><li>Click <strong>Refresh Status</strong> after a short wait or download updates manually from the <a href="#downloads" style="color:var(--accent);text-decoration:underline">Downloads section</a>.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_NETWORK_OFFLINE" data-search="offline internet disconnected network failed to fetch">
+            <div class="ts-head"><h3 class="ts-title">No Internet Connection (Offline Mode)</h3><div class="ts-badges"><span class="ts-code">ERR_NETWORK_OFFLINE</span><span class="ts-origin">Network issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Cloud AI, update checks, or model downloads report you are offline.</p>
+              <p><strong>Likely Cause:</strong> Wi-Fi/Ethernet is disconnected, Airplane mode is enabled, or a VPN blocked outbound requests.</p>
+              <ol class="ts-steps"><li>Continue editing freely using Photorium's <strong>Built-in Offline AI Engine</strong> and local darkroom tools.</li><li>Reconnect to the internet to run update checks, download local model packs, or use Gemini/ChatGPT cloud engines.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_DELETE_FAILED" data-search="delete remove trash recycle bin accidental deletion missing photos">
+            <div class="ts-head"><h3 class="ts-title">Delete Failed or Accidental Deletion Recovery</h3><div class="ts-badges"><span class="ts-code">ERR_DELETE_FAILED</span><span class="ts-origin">File / Catalog issue</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> Deleting a photo fails, or photos seem missing after deleting/filtering.</p>
+              <p><strong>Likely Cause:</strong> A file was locked by another program when moving to Trash/permanent delete — or active search/flag filters are hiding photos.</p>
+              <ol class="ts-steps"><li>If photos look missing, click <strong>Show all</strong> in the Library sidebar to reset all filters and search queries.</li><li>If you chose <strong>Remove from Library only</strong>, your original files remain untouched on disk and can be re-imported anytime.</li><li>If you chose <strong>Move to Recycle Bin / Trash</strong> (desktop), restore the files directly from your OS Trash/Recycle Bin and re-import.</li><li>If deletion failed with a lock error, close apps viewing the file and retry Delete.</li></ol>
+            </div>
+          </article>
+
+          <article class="ts-card" id="troubleshoot-ERR_APP_INTERNAL" data-search="unexpected app error crash bug report internal support">
+            <div class="ts-head"><h3 class="ts-title">Unexpected App Error (Report to Support)</h3><div class="ts-badges"><span class="ts-code">ERR_APP_INTERNAL</span><span class="ts-origin">App issue (on our side)</span></div></div>
+            <div class="ts-grid">
+              <p><strong>Symptoms:</strong> A toast notification displays <code>ERR_APP_INTERNAL</code> for an unexpected script or server failure.</p>
+              <p><strong>Likely Cause:</strong> An unhandled exception inside Photorium rather than a problem with your photos or device.</p>
+              <ol class="ts-steps"><li>Click <strong>Copy Error Details</strong> on the notification card so you have the exact code, version, and stack trace.</li><li>Reload the app/tab and verify you are running the latest version (<code>v1.86.6</code>).</li><li>Email the copied error details to <a href="mailto:photorium.app.help@gmail.com" style="color:var(--accent);text-decoration:underline">photorium.app.help@gmail.com</a> so we can fix it fast.</li></ol>
+            </div>
+          </article>
+        </div>
+
+        <script>
+          (function(){
+            const inp = document.getElementById('ts-search');
+            const cards = Array.from(document.querySelectorAll('.ts-card'));
+            if (inp) {
+              inp.addEventListener('input', () => {
+                const q = inp.value.trim().toLowerCase();
+                for (const c of cards) {
+                  const hay = (c.id + ' ' + (c.dataset.search || '') + ' ' + c.textContent).toLowerCase();
+                  c.hidden = Boolean(q && !hay.includes(q));
+                }
+              });
+            }
+            function highlightHash() {
+              const id = (location.hash || '').replace(/^#/, '');
+              if (!id || !id.startsWith('troubleshoot-')) return;
+              cards.forEach(c => c.classList.remove('is-target'));
+              const el = document.getElementById(id);
+              if (el) {
+                el.hidden = false;
+                el.classList.add('is-target');
+                setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+              }
+            }
+            highlightHash();
+            window.addEventListener('hashchange', highlightHash);
+          })();
+        </script>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -2409,6 +2594,7 @@
         <div class="footer-col">
           <h4>Support</h4>
           <ul>
+            <li><a href="#troubleshooting">Troubleshooting &amp; Error Codes</a></li>
             <li><a href="mailto:photorium.app.help@gmail.com">photorium.app.help@gmail.com</a></li>
           </ul>
         </div>
@@ -2888,7 +3074,7 @@
             winLink.rel = 'noopener noreferrer';
             if (winStatus && winArt.sizeBytes) winStatus.textContent = 'Verified installer ready (' + fmtSize(winArt.sizeBytes) + ')';
           } else {
-            winLink.href = data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases';
+            winLink.href = data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases';
             winLink.target = '_blank';
             winLink.rel = 'noopener noreferrer';
             if (winStatus) winStatus.textContent = 'Use Portable Bundle (.zip) for instant local run, or open Releases archive.';
@@ -2901,7 +3087,7 @@
             macLink.href = macArt.releaseUrl;
             if (macStatus && macArt.sizeBytes) macStatus.textContent = 'Universal .dmg ready (' + fmtSize(macArt.sizeBytes) + ')';
           } else {
-            macLink.href = data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases';
+            macLink.href = data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases';
             if (macStatus) macStatus.textContent = 'Available via GitHub Releases or Portable Bundle (.zip).';
           }
         }
@@ -2909,10 +3095,10 @@
         const lnxApp = byId['linux-appimage'];
         const lnxDeb = byId['linux-deb'];
         if (linuxAppLink && lnxApp) {
-          linuxAppLink.href = lnxApp.releaseAssetConfirmed ? lnxApp.releaseUrl : (data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases');
+          linuxAppLink.href = lnxApp.releaseAssetConfirmed ? lnxApp.releaseUrl : (data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases');
         }
         if (linuxDebLink && lnxDeb) {
-          linuxDebLink.href = lnxDeb.releaseAssetConfirmed ? lnxDeb.releaseUrl : (data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases');
+          linuxDebLink.href = lnxDeb.releaseAssetConfirmed ? lnxDeb.releaseUrl : (data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases');
         }
         if (linuxStatus && lnxApp) {
           linuxStatus.textContent = lnxApp.releaseAssetConfirmed && lnxApp.sizeBytes

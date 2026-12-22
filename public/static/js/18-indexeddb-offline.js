@@ -6,183 +6,213 @@
   const DB_NAME = 'ShutterGlassOfflineDB';
   const DB_VERSION = 1;
   let dbInstance = null;
+  let openPromise = null;
+
+  function isClosingError(err) {
+    if (!err) return false;
+    const name = String(err.name || '');
+    const msg = String(err.message || err || '');
+    return name === 'InvalidStateError' || /closing|closed|database connection is closing/i.test(msg);
+  }
+
+  function resetDB() {
+    if (dbInstance) {
+      try { dbInstance.close(); } catch (_) {}
+    }
+    dbInstance = null;
+    openPromise = null;
+  }
 
   function openDB() {
     if (dbInstance) return Promise.resolve(dbInstance);
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => {
-        dbInstance = req.result;
-        resolve(dbInstance);
-      };
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains('photos')) {
-          db.createObjectStore('photos', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('edits')) {
-          db.createObjectStore('edits', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('blobs')) {
-          db.createObjectStore('blobs', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('syncQueue')) {
-          db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
-        }
-      };
+    if (openPromise) return openPromise;
+    openPromise = new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onerror = () => {
+          openPromise = null;
+          reject(req.error || new Error('IndexedDB open failed'));
+        };
+        req.onblocked = () => {
+          openPromise = null;
+          reject(new Error('IndexedDB blocked'));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          dbInstance = db;
+          openPromise = null;
+          db.onclose = () => {
+            if (dbInstance === db) dbInstance = null;
+            openPromise = null;
+          };
+          db.onversionchange = () => {
+            try { db.close(); } catch (_) {}
+            if (dbInstance === db) dbInstance = null;
+            openPromise = null;
+          };
+          db.onerror = () => {};
+          resolve(db);
+        };
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('photos')) {
+            db.createObjectStore('photos', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('edits')) {
+            db.createObjectStore('edits', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('blobs')) {
+            db.createObjectStore('blobs', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('syncQueue')) {
+            db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
+          }
+        };
+      } catch (err) {
+        openPromise = null;
+        reject(err);
+      }
     });
+    return openPromise;
+  }
+
+  async function runIdbOp(storeNames, mode, executor, fallback = undefined) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const db = await openDB();
+        const result = await new Promise((resolve, reject) => {
+          let tx;
+          try {
+            tx = db.transaction(storeNames, mode);
+          } catch (txErr) {
+            reject(txErr);
+            return;
+          }
+          let settled = false;
+          let value = fallback;
+          const finish = (ok, payload) => {
+            if (settled) return;
+            settled = true;
+            if (ok) resolve(payload);
+            else reject(payload);
+          };
+          tx.oncomplete = () => finish(true, value);
+          tx.onerror = () => finish(false, tx.error || new Error('IndexedDB transaction error'));
+          tx.onabort = () => finish(false, tx.error || new Error('IndexedDB transaction aborted'));
+          try {
+            const ret = executor(tx, (v) => { value = v; });
+            if (ret && typeof ret.then === 'function') {
+              ret.then((v) => { value = v; }).catch((e) => finish(false, e));
+            }
+          } catch (execErr) {
+            finish(false, execErr);
+          }
+        });
+        return result;
+      } catch (err) {
+        if (attempt === 0 && isClosingError(err)) {
+          resetDB();
+          continue;
+        }
+        return fallback;
+      }
+    }
+    return fallback;
   }
 
   const sgIDB = {
     async savePhotos(photos) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('photos', 'readwrite');
+      if (!Array.isArray(photos) || !photos.length) return true;
+      return Boolean(await runIdbOp('photos', 'readwrite', (tx, setVal) => {
         const store = tx.objectStore('photos');
         for (const p of photos) {
-          store.put(p);
+          if (p && p.id != null) store.put(p);
         }
-        return new Promise((res, rej) => {
-          tx.oncomplete = () => res(true);
-          tx.onerror = () => rej(tx.error);
-        });
-      } catch (err) {
-        console.warn('IDB savePhotos error:', err);
-      }
+        setVal(true);
+      }, false));
     },
     async loadPhotos() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('photos', 'readonly');
-        const store = tx.objectStore('photos');
-        const req = store.getAll();
-        return new Promise((res, rej) => {
-          req.onsuccess = () => res(req.result || []);
-          req.onerror = () => rej(req.error);
-        });
-      } catch (err) {
-        console.warn('IDB loadPhotos error:', err);
-        return [];
-      }
+      return await runIdbOp('photos', 'readonly', (tx, setVal) => {
+        const req = tx.objectStore('photos').getAll();
+        req.onsuccess = () => setVal(req.result || []);
+        req.onerror = () => setVal([]);
+      }, []);
     },
     async savePhotoEdit(id, editStr) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('edits', 'readwrite');
+      return Boolean(await runIdbOp('edits', 'readwrite', (tx, setVal) => {
         tx.objectStore('edits').put({ id, edit: editStr, updatedAt: Date.now() });
-        return new Promise((res) => { tx.oncomplete = () => res(true); });
-      } catch (err) {
-        console.warn('IDB savePhotoEdit error:', err);
-      }
+        setVal(true);
+      }, false));
     },
     async loadPhotoEdit(id) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('edits', 'readonly');
+      return await runIdbOp('edits', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('edits').get(id);
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result ? req.result.edit : null);
-          req.onerror = () => res(null);
-        });
-      } catch (err) {
-        return null;
-      }
+        req.onsuccess = () => setVal(req.result ? req.result.edit : null);
+        req.onerror = () => setVal(null);
+      }, null);
     },
     async enqueueSync(method, url, body) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readwrite');
+      const ok = await runIdbOp('syncQueue', 'readwrite', (tx, setVal) => {
         tx.objectStore('syncQueue').add({ method, url, body, time: Date.now() });
-        tx.oncomplete = () => {
-          if (typeof window.__refreshSyncIndicator === 'function') {
-            window.__refreshSyncIndicator();
-          }
-        };
-      } catch (err) {
-        console.warn('IDB enqueueSync error:', err);
+        setVal(true);
+      }, false);
+      if (ok && typeof window.__refreshSyncIndicator === 'function') {
+        window.__refreshSyncIndicator();
       }
+      return Boolean(ok);
     },
     async processSyncQueue() {
       if (!navigator.onLine) return;
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readwrite');
-        const store = tx.objectStore('syncQueue');
-        const req = store.getAll();
-        req.onsuccess = async () => {
-          const items = req.result || [];
-          for (const item of items) {
-            try {
-              const res = await fetch(item.url, {
-                method: item.method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(item.body)
-              });
-              if (res.ok) {
-                const delTx = db.transaction('syncQueue', 'readwrite');
-                delTx.objectStore('syncQueue').delete(item.id);
-                delTx.oncomplete = () => {
-                  if (typeof window.__refreshSyncIndicator === 'function') {
-                    window.__refreshSyncIndicator();
-                  }
-                };
-              }
-            } catch (_) {}
+      const items = await this.getPendingItems();
+      if (!items.length) return;
+      for (const item of items) {
+        try {
+          const res = await fetch(item.url, {
+            method: item.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item.body),
+          });
+          if (res.ok) {
+            await runIdbOp('syncQueue', 'readwrite', (tx, setVal) => {
+              tx.objectStore('syncQueue').delete(item.id);
+              setVal(true);
+            }, false);
+            if (typeof window.__refreshSyncIndicator === 'function') {
+              window.__refreshSyncIndicator();
+            }
           }
-        };
-      } catch (_) {}
+        } catch (_) {}
+      }
     },
     async getPendingCount() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readonly');
+      return await runIdbOp('syncQueue', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('syncQueue').count();
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result || 0);
-          req.onerror = () => res(0);
-        });
-      } catch (_) {
-        return 0;
-      }
+        req.onsuccess = () => setVal(req.result || 0);
+        req.onerror = () => setVal(0);
+      }, 0);
     },
     async getPendingItems() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readonly');
+      return await runIdbOp('syncQueue', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('syncQueue').getAll();
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result || []);
-          req.onerror = () => res([]);
-        });
-      } catch (_) {
-        return [];
-      }
+        req.onsuccess = () => setVal(req.result || []);
+        req.onerror = () => setVal([]);
+      }, []);
     },
     async getStats() {
-      try {
-        const db = await openDB();
-        const [photos, edits, pending] = await Promise.all([
-          new Promise((res) => {
-            try {
-              const req = db.transaction('photos', 'readonly').objectStore('photos').count();
-              req.onsuccess = () => res(req.result || 0);
-              req.onerror = () => res(0);
-            } catch (_) { res(0); }
-          }),
-          new Promise((res) => {
-            try {
-              const req = db.transaction('edits', 'readonly').objectStore('edits').count();
-              req.onsuccess = () => res(req.result || 0);
-              req.onerror = () => res(0);
-            } catch (_) { res(0); }
-          }),
-          this.getPendingCount()
-        ]);
-        return { photos, edits, pending };
-      } catch (_) {
-        return { photos: 0, edits: 0, pending: 0 };
-      }
+      const [photos, edits, pending] = await Promise.all([
+        runIdbOp('photos', 'readonly', (tx, setVal) => {
+          const req = tx.objectStore('photos').count();
+          req.onsuccess = () => setVal(req.result || 0);
+          req.onerror = () => setVal(0);
+        }, 0),
+        runIdbOp('edits', 'readonly', (tx, setVal) => {
+          const req = tx.objectStore('edits').count();
+          req.onsuccess = () => setVal(req.result || 0);
+          req.onerror = () => setVal(0);
+        }, 0),
+        this.getPendingCount(),
+      ]);
+      return { photos, edits, pending };
     }
   };
   window.sgIDB = sgIDB;
@@ -280,10 +310,12 @@
       if (res.ok) {
         if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Synced', 'synced');
       }
-      if (res.ok && method === 'GET' && url.includes('/photos')) {
+      if (res.ok && method === 'GET' && url.includes('/photos') && !window.__SG_IMPORT_ACTIVE__) {
         const clone = res.clone();
         clone.json().then(data => {
-          if (Array.isArray(data)) sgIDB.savePhotos(data);
+          if (Array.isArray(data) && data.length <= 1000) {
+            sgIDB.savePhotos(data).catch(() => {});
+          }
         }).catch(() => {});
       }
       return res;
@@ -976,7 +1008,7 @@
 
     // 2. Desktop fallback to GitHub releases / full installer when delta isn't available
     if (isDesktop && typeof window.__PHOTORIUM_DESKTOP__.openExternal === 'function') {
-      const targetUrl = (latestCheck && latestCheck.releaseUrl) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest';
+      const targetUrl = (latestCheck && latestCheck.releaseUrl) || 'https://github.com/photorium-app/Photorium-Studio/releases/latest';
       window.__PHOTORIUM_DESKTOP__.openExternal(targetUrl);
       updateBanner.hidden = true;
       return;
@@ -993,8 +1025,8 @@
         !window.Capacitor?.isNativePlatform?.()
       );
       if (!hasWebOnlyDelta) {
-        const apkUrl = (latestCheck && (latestCheck.platformAssets?.androidApk || latestCheck.apkDownloadUrl)) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk';
-        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.8'})...`;
+        const apkUrl = (latestCheck && (latestCheck.platformAssets?.androidApk || latestCheck.apkDownloadUrl)) || 'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/photorium.apk';
+        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.11'})...`;
         if (window.Capacitor && typeof window.Capacitor.openExternal === 'function') {
           window.Capacitor.openExternal(apkUrl);
         } else {
@@ -1116,7 +1148,7 @@
   }
 
   function sgFormatUpdateError(c, curVer) {
-    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
     if (c && (c.offline || c.errorCode === 'offline')) {
       return `Offline (v${ver}) — no internet connection or host unreachable.`;
     }
@@ -1138,9 +1170,9 @@
 
   window.sgFormatUpdateDiagnostics = function(c, curVer) {
     const d = c || window.__SG_LAST_UPDATE_CHECK__ || {};
-    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
     const src = d.source || 'unavailable';
-    const target = d.targetLabel || (src === 'custom-feed' ? (getStoredCustomFeed() || 'custom-feed') : 'Kirollos000/ShutterGlass-Studio');
+    const target = d.targetLabel || (src === 'custom-feed' ? (getStoredCustomFeed() || 'custom-feed') : 'photorium-app/Photorium-Studio');
     const lines = [
       'Photorium Update Diagnostics',
       `Version: v${ver}`,
@@ -1162,7 +1194,7 @@
   }
 
   async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
-    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
     const cleanFeed = String(feedUrl || '').trim();
     const qp = [];
     if (forceFresh) qp.push('force=1');
@@ -1213,7 +1245,7 @@
     }
 
     // Direct GitHub Releases check + Tags + jsDelivr mirror fallback
-    const REPO = 'Kirollos000/ShutterGlass-Studio';
+    const REPO = 'photorium-app/Photorium-Studio';
     const ghHeaders = { 'Cache-Control': 'no-cache, no-store', 'Accept': 'application/vnd.github+json' };
     let rateLimited = false;
     let errorCode = 'offline';
@@ -1297,10 +1329,41 @@
       } catch (e) { noteErr(e); }
     }
 
-    // Mirror fallback: raw GitHub + jsDelivr CDN
+    if (!rateLimited) {
+      try {
+        const tagsRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/tags?per_page=20&_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 6500);
+        if (tagsRes.ok) {
+          const tags = await tagsRes.json();
+          const semverTags = (Array.isArray(tags) ? tags : [])
+            .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+            .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+            .sort((a, b) => compareSemver(b.ver, a.ver));
+          if (semverTags[0]) {
+            return {
+              currentVersion: curFallback,
+              latestVersion: semverTags[0].ver,
+              hasUpdate: compareSemver(semverTags[0].ver, curFallback) > 0,
+              releaseUrl: `https://github.com/${REPO}/releases/tag/${semverTags[0].name}`,
+              source: 'github-tags',
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Mirror fallback: raw GitHub + jsDelivr CDN across main/master
     for (const [mSrc, verUrl] of [
       ['github-raw-main', `https://raw.githubusercontent.com/${REPO}/main/VERSION?_t=${Date.now()}`],
       ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO}@main/VERSION?_t=${Date.now()}`],
+      ['github-raw-master', `https://raw.githubusercontent.com/${REPO}/master/VERSION?_t=${Date.now()}`],
+      ['jsdelivr-master', `https://cdn.jsdelivr.net/gh/${REPO}@master/VERSION?_t=${Date.now()}`],
     ]) {
       try {
         const res = await fetchUpdateWithTimeout(verUrl, {
@@ -1326,6 +1389,19 @@
       } catch (e) { if (!errorDetail) noteErr(e); }
     }
 
+    if (httpStatus === 404 && !rateLimited) {
+      try {
+        const repoRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 5000);
+        if (repoRes.ok) {
+          errorCode = 'no_releases';
+          errorDetail = `Repository ${REPO} is online, but no GitHub Release or tag has been published yet. Publish a release or click Custom Feed.`;
+        }
+      } catch (_) {}
+    }
+
     return {
       ok: false,
       currentVersion: curFallback,
@@ -1344,7 +1420,7 @@
   }
 
   async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
-    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
     const doForce = Boolean(forceFresh || isManual);
     const activeFeed = String(feedUrl !== undefined && feedUrl !== '' ? feedUrl : getStoredCustomFeed()).trim();
     if (!navigator.onLine && !activeFeed) {
@@ -1356,7 +1432,7 @@
         latestVersion: curVer,
         hasUpdate: false,
         source: 'offline',
-        targetLabel: 'Kirollos000/ShutterGlass-Studio',
+        targetLabel: 'photorium-app/Photorium-Studio',
         checkedAt: new Date().toISOString(),
       };
       window.__SG_LAST_UPDATE_CHECK__ = offRes;

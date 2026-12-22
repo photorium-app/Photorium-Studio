@@ -1829,7 +1829,7 @@ export function registerPublishRoutes(app: Express): void {
     else res.status(404).send('Not found');
   };
 
-  const GITHUB_REPO_SLUG = 'Kirollos000/ShutterGlass-Studio';
+  const GITHUB_REPO_SLUG = 'photorium-app/Photorium-Studio';
   const GITHUB_LATEST_RELEASE_PAGE_URL = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest`;
   const GITHUB_LATEST_RELEASE_DOWNLOAD_BASE = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download`;
 
@@ -4607,7 +4607,7 @@ export function registerPublishRoutes(app: Express): void {
     } catch {}
   }
 
-  type UpdateErrorCode = 'offline' | 'timeout' | 'tls_proxy' | 'rate_limited' | 'not_found' | 'http_error' | 'invalid_response' | 'unknown';
+  type UpdateErrorCode = 'offline' | 'timeout' | 'tls_proxy' | 'rate_limited' | 'not_found' | 'no_releases' | 'http_error' | 'invalid_response' | 'unknown';
 
   function classifyUpdateFetchError(err: any, httpStatus?: number): { errorCode: UpdateErrorCode; errorDetail: string } {
     if (httpStatus === 403 || httpStatus === 429) {
@@ -4715,12 +4715,13 @@ export function registerPublishRoutes(app: Express): void {
 
     // Build GitHub headers (optional token prevents 60/hr IP rate limits)
     const ghHeaders: Record<string, string> = {
-      'User-Agent': 'Photorium-Studio-Updater/1.86.8',
+      'User-Agent': 'Photorium-Studio-Updater/1.86.9',
       Accept: 'application/vnd.github+json',
       'Cache-Control': 'no-cache, no-store',
       Pragma: 'no-cache',
     };
-    if (process.env.GITHUB_TOKEN) ghHeaders.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const envGhToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (envGhToken) ghHeaders.Authorization = `Bearer ${envGhToken}`;
 
     let rateLimited = false;
     let lastErrorCode: UpdateErrorCode = 'unknown';
@@ -4831,10 +4832,10 @@ export function registerPublishRoutes(app: Express): void {
       return await loadManifestForTag(chosen, 'github-releases');
     }
 
-    // 2b. Fallback to GitHub API /tags?per_page=5 (succeeds even when tags exist without Release notes)
+    // 2b. Fallback to GitHub API /tags?per_page=20 (succeeds even when tags exist without Release notes)
     if (!rateLimited) {
       try {
-        const tagsRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/tags?per_page=5&_t=${Date.now()}`, {
+        const tagsRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
           cache: 'no-store',
           headers: ghHeaders,
         });
@@ -4866,7 +4867,7 @@ export function registerPublishRoutes(app: Express): void {
       const redirRes = await fetchWithUpdateTimeout(`https://github.com/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
         redirect: 'manual',
         cache: 'no-store',
-        headers: { 'User-Agent': 'Photorium-Studio-Updater/1.86.8', 'Cache-Control': 'no-cache, no-store' },
+        headers: { 'User-Agent': 'Photorium-Studio-Updater/1.86.9', 'Cache-Control': 'no-cache, no-store' },
       }, 6000);
       const loc = redirRes.headers.get('location') || '';
       const tagMatch = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -4885,7 +4886,7 @@ export function registerPublishRoutes(app: Express): void {
       if (!lastErrorDetail) recordErr(err);
     }
 
-    // 4. Independent CDN & raw mirror fallbacks (bypass api.github.com rate limits)
+    // 4. Independent CDN & raw mirror fallbacks across main/master (bypass api.github.com rate limits)
     const mirrorPairs = [
       {
         source: 'github-raw-main',
@@ -4898,6 +4899,18 @@ export function registerPublishRoutes(app: Express): void {
         versionUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/VERSION${cacheBust}`,
         manifestUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/public/static/data/delta-manifest.json${cacheBust}`,
         feedBaseUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main`,
+      },
+      {
+        source: 'github-raw-master',
+        versionUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/master/VERSION${cacheBust}`,
+        manifestUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/master/public/static/data/delta-manifest.json${cacheBust}`,
+        feedBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/master`,
+      },
+      {
+        source: 'jsdelivr-master',
+        versionUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@master/VERSION${cacheBust}`,
+        manifestUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@master/public/static/data/delta-manifest.json${cacheBust}`,
+        feedBaseUrl: `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@master`,
       },
     ];
     for (const mp of mirrorPairs) {
@@ -4935,6 +4948,19 @@ export function registerPublishRoutes(app: Express): void {
       } catch (err: any) {
         if (!lastErrorDetail) recordErr(err);
       }
+    }
+
+    if (lastHttpStatus === 404 && !rateLimited) {
+      try {
+        const repoProbe = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}${cacheBust}`, {
+          cache: 'no-store',
+          headers: ghHeaders,
+        }, 5000);
+        if (repoProbe.ok) {
+          lastErrorCode = 'no_releases' as UpdateErrorCode;
+          lastErrorDetail = `Repository ${GITHUB_REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`;
+        }
+      } catch {}
     }
 
     if (customFeedErr) {
@@ -5090,7 +5116,7 @@ export function registerPublishRoutes(app: Express): void {
         releaseUrl,
         feedBaseUrl,
         platformAssets: remote.platformAssets || {},
-        apkDownloadUrl: remote.platformAssets?.androidApk || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk',
+        apkDownloadUrl: remote.platformAssets?.androidApk || `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/photorium.apk`,
         offlineOrUnavailable: true,
         error: remote.errorDetail || remote.error || 'Unable to verify latest GitHub release right now.',
       };
@@ -5123,7 +5149,7 @@ export function registerPublishRoutes(app: Express): void {
       releaseUrl,
       feedBaseUrl,
       platformAssets: remote.platformAssets || {},
-      apkDownloadUrl: remote.platformAssets?.androidApk || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk',
+      apkDownloadUrl: remote.platformAssets?.androidApk || `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/photorium.apk`,
       offlineOrUnavailable: false,
       requiresNativeRebuild: diff.changedFiles.some((f) => f.nativeCritical),
     };

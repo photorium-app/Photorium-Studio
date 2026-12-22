@@ -807,12 +807,14 @@ try {
             try { return await fetch(url, { ...init, signal: ac.signal }); } finally { clearTimeout(t); }
           };
           const ghHeaders = {
-            'User-Agent': 'Photorium-Studio-Desktop/1.86.8',
+            'User-Agent': 'Photorium-Studio-Desktop/1.86.9',
             Accept: 'application/vnd.github+json',
             'Cache-Control': 'no-cache, no-store',
             Pragma: 'no-cache',
           };
-          const REPO_SLUG = 'Kirollos000/ShutterGlass-Studio';
+          const envGhToken = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+          if (envGhToken) ghHeaders.Authorization = `Bearer ${envGhToken}`;
+          const REPO_SLUG = 'photorium-app/Photorium-Studio';
           let data = null;
           let source = 'github-releases';
           let targetLabel = REPO_SLUG;
@@ -901,7 +903,7 @@ try {
           }
           if (!data && !rateLimited) {
             try {
-              const tagsRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/tags?per_page=5&_t=${Date.now()}`, {
+              const tagsRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
                 cache: 'no-store',
                 headers: ghHeaders,
               });
@@ -924,7 +926,7 @@ try {
               const redir = await fetchTimed(`https://github.com/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
                 redirect: 'manual',
                 cache: 'no-store',
-                headers: { 'User-Agent': 'Photorium-Studio-Desktop/1.86.8', 'Cache-Control': 'no-cache, no-store' },
+                headers: { 'User-Agent': 'Photorium-Studio-Desktop/1.86.9', 'Cache-Control': 'no-cache, no-store' },
               }, 6000);
               const loc = redir.headers.get('location') || '';
               const m = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -937,10 +939,12 @@ try {
             }
           }
           if (!data) {
-            // Raw GitHub & jsDelivr mirror fallbacks
+            // Raw GitHub & jsDelivr mirror fallbacks across main/master
             for (const [mSrc, verUrl] of [
               ['github-raw-main', `https://raw.githubusercontent.com/${REPO_SLUG}/main/VERSION?_t=${Date.now()}`],
               ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/VERSION?_t=${Date.now()}`],
+              ['github-raw-master', `https://raw.githubusercontent.com/${REPO_SLUG}/master/VERSION?_t=${Date.now()}`],
+              ['jsdelivr-master', `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@master/VERSION?_t=${Date.now()}`],
             ]) {
               try {
                 const vr = await fetchTimed(verUrl, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache, no-store' } }, 6000);
@@ -956,6 +960,20 @@ try {
                 if (!lastCls.errorDetail) lastCls = classifyErr(e);
               }
             }
+          }
+          if (!data && lastStatus === 404) {
+            try {
+              const repoRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}?_t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: ghHeaders,
+              }, 5000);
+              if (repoRes.ok) {
+                lastCls = {
+                  errorCode: 'no_releases',
+                  errorDetail: `Repository ${REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`,
+                };
+              }
+            } catch {}
           }
           if (data) {
             const latestVer = String(data.tag_name || '').replace(/^v/i, '');
@@ -1086,7 +1104,7 @@ try {
             error: e && e.message ? e.message : String(e),
             checkedAt: new Date().toISOString(),
             source: 'unavailable',
-            targetLabel: explicitFeed || 'Kirollos000/ShutterGlass-Studio',
+            targetLabel: explicitFeed || 'photorium-app/Photorium-Studio',
             currentVersion: curVer,
             latestVersion: curVer,
             hasUpdate: false,

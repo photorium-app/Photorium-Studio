@@ -6,183 +6,213 @@
   const DB_NAME = 'ShutterGlassOfflineDB';
   const DB_VERSION = 1;
   let dbInstance = null;
+  let openPromise = null;
+
+  function isClosingError(err) {
+    if (!err) return false;
+    const name = String(err.name || '');
+    const msg = String(err.message || err || '');
+    return name === 'InvalidStateError' || /closing|closed|database connection is closing/i.test(msg);
+  }
+
+  function resetDB() {
+    if (dbInstance) {
+      try { dbInstance.close(); } catch (_) {}
+    }
+    dbInstance = null;
+    openPromise = null;
+  }
 
   function openDB() {
     if (dbInstance) return Promise.resolve(dbInstance);
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VERSION);
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => {
-        dbInstance = req.result;
-        resolve(dbInstance);
-      };
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains('photos')) {
-          db.createObjectStore('photos', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('edits')) {
-          db.createObjectStore('edits', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('blobs')) {
-          db.createObjectStore('blobs', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('syncQueue')) {
-          db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
-        }
-      };
+    if (openPromise) return openPromise;
+    openPromise = new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onerror = () => {
+          openPromise = null;
+          reject(req.error || new Error('IndexedDB open failed'));
+        };
+        req.onblocked = () => {
+          openPromise = null;
+          reject(new Error('IndexedDB blocked'));
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          dbInstance = db;
+          openPromise = null;
+          db.onclose = () => {
+            if (dbInstance === db) dbInstance = null;
+            openPromise = null;
+          };
+          db.onversionchange = () => {
+            try { db.close(); } catch (_) {}
+            if (dbInstance === db) dbInstance = null;
+            openPromise = null;
+          };
+          db.onerror = () => {};
+          resolve(db);
+        };
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('photos')) {
+            db.createObjectStore('photos', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('edits')) {
+            db.createObjectStore('edits', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('blobs')) {
+            db.createObjectStore('blobs', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('syncQueue')) {
+            db.createObjectStore('syncQueue', { keyPath: 'id', autoIncrement: true });
+          }
+        };
+      } catch (err) {
+        openPromise = null;
+        reject(err);
+      }
     });
+    return openPromise;
+  }
+
+  async function runIdbOp(storeNames, mode, executor, fallback = undefined) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const db = await openDB();
+        const result = await new Promise((resolve, reject) => {
+          let tx;
+          try {
+            tx = db.transaction(storeNames, mode);
+          } catch (txErr) {
+            reject(txErr);
+            return;
+          }
+          let settled = false;
+          let value = fallback;
+          const finish = (ok, payload) => {
+            if (settled) return;
+            settled = true;
+            if (ok) resolve(payload);
+            else reject(payload);
+          };
+          tx.oncomplete = () => finish(true, value);
+          tx.onerror = () => finish(false, tx.error || new Error('IndexedDB transaction error'));
+          tx.onabort = () => finish(false, tx.error || new Error('IndexedDB transaction aborted'));
+          try {
+            const ret = executor(tx, (v) => { value = v; });
+            if (ret && typeof ret.then === 'function') {
+              ret.then((v) => { value = v; }).catch((e) => finish(false, e));
+            }
+          } catch (execErr) {
+            finish(false, execErr);
+          }
+        });
+        return result;
+      } catch (err) {
+        if (attempt === 0 && isClosingError(err)) {
+          resetDB();
+          continue;
+        }
+        return fallback;
+      }
+    }
+    return fallback;
   }
 
   const sgIDB = {
     async savePhotos(photos) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('photos', 'readwrite');
+      if (!Array.isArray(photos) || !photos.length) return true;
+      return Boolean(await runIdbOp('photos', 'readwrite', (tx, setVal) => {
         const store = tx.objectStore('photos');
         for (const p of photos) {
-          store.put(p);
+          if (p && p.id != null) store.put(p);
         }
-        return new Promise((res, rej) => {
-          tx.oncomplete = () => res(true);
-          tx.onerror = () => rej(tx.error);
-        });
-      } catch (err) {
-        console.warn('IDB savePhotos error:', err);
-      }
+        setVal(true);
+      }, false));
     },
     async loadPhotos() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('photos', 'readonly');
-        const store = tx.objectStore('photos');
-        const req = store.getAll();
-        return new Promise((res, rej) => {
-          req.onsuccess = () => res(req.result || []);
-          req.onerror = () => rej(req.error);
-        });
-      } catch (err) {
-        console.warn('IDB loadPhotos error:', err);
-        return [];
-      }
+      return await runIdbOp('photos', 'readonly', (tx, setVal) => {
+        const req = tx.objectStore('photos').getAll();
+        req.onsuccess = () => setVal(req.result || []);
+        req.onerror = () => setVal([]);
+      }, []);
     },
     async savePhotoEdit(id, editStr) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('edits', 'readwrite');
+      return Boolean(await runIdbOp('edits', 'readwrite', (tx, setVal) => {
         tx.objectStore('edits').put({ id, edit: editStr, updatedAt: Date.now() });
-        return new Promise((res) => { tx.oncomplete = () => res(true); });
-      } catch (err) {
-        console.warn('IDB savePhotoEdit error:', err);
-      }
+        setVal(true);
+      }, false));
     },
     async loadPhotoEdit(id) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('edits', 'readonly');
+      return await runIdbOp('edits', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('edits').get(id);
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result ? req.result.edit : null);
-          req.onerror = () => res(null);
-        });
-      } catch (err) {
-        return null;
-      }
+        req.onsuccess = () => setVal(req.result ? req.result.edit : null);
+        req.onerror = () => setVal(null);
+      }, null);
     },
     async enqueueSync(method, url, body) {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readwrite');
+      const ok = await runIdbOp('syncQueue', 'readwrite', (tx, setVal) => {
         tx.objectStore('syncQueue').add({ method, url, body, time: Date.now() });
-        tx.oncomplete = () => {
-          if (typeof window.__refreshSyncIndicator === 'function') {
-            window.__refreshSyncIndicator();
-          }
-        };
-      } catch (err) {
-        console.warn('IDB enqueueSync error:', err);
+        setVal(true);
+      }, false);
+      if (ok && typeof window.__refreshSyncIndicator === 'function') {
+        window.__refreshSyncIndicator();
       }
+      return Boolean(ok);
     },
     async processSyncQueue() {
       if (!navigator.onLine) return;
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readwrite');
-        const store = tx.objectStore('syncQueue');
-        const req = store.getAll();
-        req.onsuccess = async () => {
-          const items = req.result || [];
-          for (const item of items) {
-            try {
-              const res = await fetch(item.url, {
-                method: item.method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(item.body)
-              });
-              if (res.ok) {
-                const delTx = db.transaction('syncQueue', 'readwrite');
-                delTx.objectStore('syncQueue').delete(item.id);
-                delTx.oncomplete = () => {
-                  if (typeof window.__refreshSyncIndicator === 'function') {
-                    window.__refreshSyncIndicator();
-                  }
-                };
-              }
-            } catch (_) {}
+      const items = await this.getPendingItems();
+      if (!items.length) return;
+      for (const item of items) {
+        try {
+          const res = await fetch(item.url, {
+            method: item.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item.body),
+          });
+          if (res.ok) {
+            await runIdbOp('syncQueue', 'readwrite', (tx, setVal) => {
+              tx.objectStore('syncQueue').delete(item.id);
+              setVal(true);
+            }, false);
+            if (typeof window.__refreshSyncIndicator === 'function') {
+              window.__refreshSyncIndicator();
+            }
           }
-        };
-      } catch (_) {}
+        } catch (_) {}
+      }
     },
     async getPendingCount() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readonly');
+      return await runIdbOp('syncQueue', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('syncQueue').count();
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result || 0);
-          req.onerror = () => res(0);
-        });
-      } catch (_) {
-        return 0;
-      }
+        req.onsuccess = () => setVal(req.result || 0);
+        req.onerror = () => setVal(0);
+      }, 0);
     },
     async getPendingItems() {
-      try {
-        const db = await openDB();
-        const tx = db.transaction('syncQueue', 'readonly');
+      return await runIdbOp('syncQueue', 'readonly', (tx, setVal) => {
         const req = tx.objectStore('syncQueue').getAll();
-        return new Promise((res) => {
-          req.onsuccess = () => res(req.result || []);
-          req.onerror = () => res([]);
-        });
-      } catch (_) {
-        return [];
-      }
+        req.onsuccess = () => setVal(req.result || []);
+        req.onerror = () => setVal([]);
+      }, []);
     },
     async getStats() {
-      try {
-        const db = await openDB();
-        const [photos, edits, pending] = await Promise.all([
-          new Promise((res) => {
-            try {
-              const req = db.transaction('photos', 'readonly').objectStore('photos').count();
-              req.onsuccess = () => res(req.result || 0);
-              req.onerror = () => res(0);
-            } catch (_) { res(0); }
-          }),
-          new Promise((res) => {
-            try {
-              const req = db.transaction('edits', 'readonly').objectStore('edits').count();
-              req.onsuccess = () => res(req.result || 0);
-              req.onerror = () => res(0);
-            } catch (_) { res(0); }
-          }),
-          this.getPendingCount()
-        ]);
-        return { photos, edits, pending };
-      } catch (_) {
-        return { photos: 0, edits: 0, pending: 0 };
-      }
+      const [photos, edits, pending] = await Promise.all([
+        runIdbOp('photos', 'readonly', (tx, setVal) => {
+          const req = tx.objectStore('photos').count();
+          req.onsuccess = () => setVal(req.result || 0);
+          req.onerror = () => setVal(0);
+        }, 0),
+        runIdbOp('edits', 'readonly', (tx, setVal) => {
+          const req = tx.objectStore('edits').count();
+          req.onsuccess = () => setVal(req.result || 0);
+          req.onerror = () => setVal(0);
+        }, 0),
+        this.getPendingCount(),
+      ]);
+      return { photos, edits, pending };
     }
   };
   window.sgIDB = sgIDB;
@@ -280,10 +310,12 @@
       if (res.ok) {
         if (typeof window.setSyncStatus === 'function') window.setSyncStatus('Synced', 'synced');
       }
-      if (res.ok && method === 'GET' && url.includes('/photos')) {
+      if (res.ok && method === 'GET' && url.includes('/photos') && !window.__SG_IMPORT_ACTIVE__) {
         const clone = res.clone();
         clone.json().then(data => {
-          if (Array.isArray(data)) sgIDB.savePhotos(data);
+          if (Array.isArray(data) && data.length <= 1000) {
+            sgIDB.savePhotos(data).catch(() => {});
+          }
         }).catch(() => {});
       }
       return res;
@@ -932,8 +964,16 @@
       if (typeof window.__PHOTORIUM_DESKTOP__.onUpdateProgress === 'function') {
         unsubUpdateProgress = window.__PHOTORIUM_DESKTOP__.onUpdateProgress((p) => {
           if (!p) return;
-          const label = p.currentFile ? `${p.index || 0}/${p.total || 0}: ${p.currentFile}` : 'Updating...';
-          setProgressUI(true, p.percent || 0, label);
+          const pct = Math.max(0, Math.min(100, Number(p.percent || 0)));
+          const bytesTxt = (p.downloadedBytes && p.totalBytes)
+            ? ` · ${formatBytesShort(p.downloadedBytes)} / ${formatBytesShort(p.totalBytes)}`
+            : (p.downloadedBytes ? ` · ${formatBytesShort(p.downloadedBytes)}` : '');
+          const speedTxt = p.bytesPerSec ? ` · ${formatBytesShort(p.bytesPerSec)}/s` : '';
+          const phaseTxt = p.phase === 'verify' ? 'Verifying SHA-256: ' : p.phase === 'prune' ? 'Cleaning old backups...' : '';
+          const label = p.currentFile
+            ? `${phaseTxt}${p.index || 0}/${p.total || 0}: ${p.currentFile} (${Math.round(pct)}%${bytesTxt}${speedTxt})`
+            : (phaseTxt || `Updating... ${Math.round(pct)}%${bytesTxt}${speedTxt}`);
+          setProgressUI(true, pct, label);
         });
       }
       try {
@@ -948,10 +988,11 @@
         }
         if (res && res.ok) {
           readyToRestart = Boolean(res.requiresRestart);
-          setProgressUI(true, 100, `Verified ${res.changedCount} changed files (${formatBytesShort(res.deltaBytes)}).`);
+          setProgressUI(true, 100, `Verified ${res.changedCount} changed files (${formatBytesShort(res.deltaBytes)})${res.removedCount ? ` · pruned ${res.removedCount} old backup(s)` : ''}.`);
           if (desc) desc.textContent = `Delta v${res.appliedVersion} staged cleanly without touching your library or database.`;
           if (btn) {
             btn.disabled = false;
+            btn.hidden = false;
             btn.textContent = res.requiresRestart ? 'Restart & Apply' : 'Done';
           }
           window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'staged', result: res } }));
@@ -967,7 +1008,7 @@
 
     // 2. Desktop fallback to GitHub releases / full installer when delta isn't available
     if (isDesktop && typeof window.__PHOTORIUM_DESKTOP__.openExternal === 'function') {
-      const targetUrl = (latestCheck && latestCheck.releaseUrl) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest';
+      const targetUrl = (latestCheck && latestCheck.releaseUrl) || 'https://github.com/photorium-app/Photorium-Studio/releases/latest';
       window.__PHOTORIUM_DESKTOP__.openExternal(targetUrl);
       updateBanner.hidden = true;
       return;
@@ -984,8 +1025,8 @@
         !window.Capacitor?.isNativePlatform?.()
       );
       if (!hasWebOnlyDelta) {
-        const apkUrl = (latestCheck && latestCheck.apkDownloadUrl) || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk';
-        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.2'})...`;
+        const apkUrl = (latestCheck && (latestCheck.platformAssets?.androidApk || latestCheck.apkDownloadUrl)) || 'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/photorium.apk';
+        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.11'})...`;
         if (window.Capacitor && typeof window.Capacitor.openExternal === 'function') {
           window.Capacitor.openExternal(apkUrl);
         } else {
@@ -1022,7 +1063,26 @@
           setTimeout(() => window.location.reload(), 650);
           return;
         }
-      } catch (_) {}
+        if (window.sgNotifyError) {
+          window.sgNotifyError({
+            code: 'ERR_UPDATE_APPLY',
+            title: 'Update apply failed',
+            message: (res && res.error) || 'Differential update could not be applied.',
+            retryLabel: 'Retry Update',
+            onRetry: () => performAppUpdate(),
+          });
+        }
+      } catch (err) {
+        if (window.sgNotifyError) {
+          window.sgNotifyError({
+            code: 'ERR_UPDATE_APPLY',
+            title: 'Update apply failed',
+            message: (err && err.message) || 'Network interruption while applying differential update.',
+            retryLabel: 'Retry Update',
+            onRetry: () => performAppUpdate(),
+          });
+        }
+      }
     }
 
     // 5. Web/PWA targeted shell cache refresh (preserves IndexedDB & user data)
@@ -1075,83 +1135,384 @@
   // Track currently active version loaded in this session
   let activeAppVersion = sessionStorage.getItem('sg_active_version') || localStorage.getItem('sg_app_version') || '';
 
-  async function queryRemoteVersion() {
+  const CUSTOM_FEED_KEY = 'sg_custom_update_feed';
+  function getStoredCustomFeed() {
+    try { return String(localStorage.getItem(CUSTOM_FEED_KEY) || '').trim(); } catch (_) { return ''; }
+  }
+  function setStoredCustomFeed(url) {
     try {
-      const res = await fetch('/api/updates/check?_t=' + Date.now(), {
-        cache: 'no-cache',
-        headers: { 'Cache-Control': 'no-cache' }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.latestVersion) return data;
-      }
+      const clean = String(url || '').trim();
+      if (clean) localStorage.setItem(CUSTOM_FEED_KEY, clean);
+      else localStorage.removeItem(CUSTOM_FEED_KEY);
     } catch (_) {}
-
-    try {
-      const res = await fetch('https://api.github.com/repos/Kirollos000/ShutterGlass-Studio/releases/latest?_t=' + Date.now(), {
-        cache: 'no-cache',
-        headers: { 'Cache-Control': 'no-cache', 'Accept': 'application/vnd.github+json' }
-      });
-      if (res.ok) {
-        const gh = await res.json();
-        const tag = (gh.tag_name || '').replace(/^v/i, '');
-        if (tag) return { latestVersion: String(tag), releaseNotes: gh.body || '', releaseUrl: gh.html_url || '' };
-      }
-    } catch (_) {}
-
-    try {
-      const res = await fetch('/manifest.webmanifest?_t=' + Date.now(), {
-        cache: 'no-cache',
-        headers: { 'Cache-Control': 'no-cache' }
-      });
-      if (res.ok) {
-        const mf = await res.json();
-        if (mf && mf.version) return { latestVersion: String(mf.version) };
-      }
-    } catch (_) {}
-
-    try {
-      const res = await fetch('/api/version?_t=' + Date.now(), {
-        cache: 'no-cache',
-        headers: { 'Cache-Control': 'no-cache' }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.version) return { latestVersion: String(data.version) };
-      }
-    } catch (_) {}
-
-    return null;
   }
 
-  async function checkForUpdates(isManual = false, feedUrl = '') {
-    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
-    if (!navigator.onLine && !feedUrl) {
-      const offRes = { ok: false, offline: true, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
+  function sgFormatUpdateError(c, curVer) {
+    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    if (c && (c.offline || c.errorCode === 'offline')) {
+      return `Offline (v${ver}) — no internet connection or host unreachable.`;
+    }
+    if (c && (c.rateLimited || c.errorCode === 'rate_limited')) {
+      return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Click Retry Check in a minute.`;
+    }
+    if (c && c.errorCode === 'timeout') {
+      return `Connection timed out checking releases (v${ver}). Click Retry Check.`;
+    }
+    if (c && c.errorCode === 'tls_proxy') {
+      return `TLS / proxy blocked update check (v${ver}). Check firewall or proxy settings.`;
+    }
+    if (c && c.errorDetail) {
+      return `${c.errorDetail} (v${ver})`;
+    }
+    return `Could not verify latest release online (v${ver}). Click Retry Check.`;
+  }
+  window.sgFormatUpdateError = sgFormatUpdateError;
+
+  window.sgFormatUpdateDiagnostics = function(c, curVer) {
+    const d = c || window.__SG_LAST_UPDATE_CHECK__ || {};
+    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const src = d.source || 'unavailable';
+    const target = d.targetLabel || (src === 'custom-feed' ? (getStoredCustomFeed() || 'custom-feed') : 'photorium-app/Photorium-Studio');
+    const lines = [
+      'Photorium Update Diagnostics',
+      `Version: v${ver}`,
+      src === 'custom-feed' ? `Feed: ${target}` : `Repo: ${target}`,
+      `Error Code: ${d.errorCode || (d.offlineOrUnavailable ? 'unavailable' : 'none')}`,
+      `HTTP Status: ${d.httpStatus != null ? d.httpStatus : 'N/A'}`,
+      `Detail: ${sgFormatUpdateError(d, ver)}`,
+      `Source: ${src}`,
+    ];
+    if (d.customFeedWarning) lines.push(`Custom Feed Warning: ${d.customFeedWarning}`);
+    lines.push(`Checked At: ${d.checkedAt || new Date().toISOString()}`);
+    return lines.join('\n');
+  };
+
+  async function fetchUpdateWithTimeout(url, opts, ms = 7500) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), ms);
+    try { return await fetch(url, { ...opts, signal: ac.signal }); } finally { clearTimeout(timer); }
+  }
+
+  async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
+    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const cleanFeed = String(feedUrl || '').trim();
+    const qp = [];
+    if (forceFresh) qp.push('force=1');
+    if (cleanFeed) qp.push('feed=' + encodeURIComponent(cleanFeed));
+    qp.push('_t=' + Date.now());
+    try {
+      const res = await fetchUpdateWithTimeout('/api/updates/check?' + qp.join('&'), {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache, no-store' }
+      }, 15000);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && (data.latestVersion || data.offlineOrUnavailable || data.rateLimited)) {
+          return data;
+        }
+      }
+    } catch (_) {}
+
+    let customFeedWarn = '';
+    if (cleanFeed) {
+      try {
+        const cfRes = await fetchUpdateWithTimeout(cleanFeed.replace(/\/+$/, '') + (cleanFeed.endsWith('.json') ? '' : '/api/updates/delta-manifest') + '?_t=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' },
+        }, 7000);
+        if (cfRes.ok) {
+          const mf = await cfRes.json();
+          if (mf && mf.files && typeof mf.files === 'object') {
+            const v = String(mf.version || curFallback).replace(/^v/i, '');
+            return {
+              currentVersion: curFallback,
+              latestVersion: v,
+              hasUpdate: compareSemver(v, curFallback) > 0,
+              source: 'custom-feed',
+              targetLabel: cleanFeed,
+              feedBaseUrl: cleanFeed.replace(/\/(?:api\/updates\/delta-manifest|delta-manifest\.json)$/i, '').replace(/\/+$/, ''),
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+          customFeedWarn = `Custom feed (${cleanFeed}) returned invalid JSON.`;
+        } else {
+          customFeedWarn = `Custom feed (${cleanFeed}) returned HTTP ${cfRes.status}.`;
+        }
+      } catch (e) {
+        customFeedWarn = `Custom feed (${cleanFeed}) failed (${(e && e.message) || 'network error'}).`;
+      }
+    }
+
+    // Direct GitHub Releases check + Tags + jsDelivr mirror fallback
+    const REPO = 'photorium-app/Photorium-Studio';
+    const ghHeaders = { 'Cache-Control': 'no-cache, no-store', 'Accept': 'application/vnd.github+json' };
+    let rateLimited = false;
+    let errorCode = 'offline';
+    let errorDetail = '';
+    let httpStatus = null;
+    const noteErr = (err, status) => {
+      if (status === 403 || status === 429) { rateLimited = true; errorCode = 'rate_limited'; httpStatus = status; errorDetail = `GitHub API rate limit reached (HTTP ${status}).`; return; }
+      if (status === 404) { errorCode = 'not_found'; httpStatus = status; errorDetail = `Release endpoint for ${REPO} returned HTTP 404 (no published release found, or repo is private).`; return; }
+      if (status && status >= 400) { errorCode = 'http_error'; httpStatus = status; errorDetail = `Release endpoint returned HTTP ${status}.`; return; }
+      if (err && err.name === 'AbortError') { errorCode = 'timeout'; errorDetail = 'Connection timed out while checking GitHub Releases.'; return; }
+      const m = String((err && err.message) || '');
+      if (/tls|ssl|cert|proxy/i.test(m)) { errorCode = 'tls_proxy'; errorDetail = 'TLS / proxy blocked direct GitHub check.'; return; }
+      errorCode = 'offline';
+      errorDetail = m ? m.slice(0, 120) : 'Network unreachable.';
+    };
+
+    try {
+      const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases/latest?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: ghHeaders
+      }, 7500);
+      if (res.ok) {
+        const gh = await res.json();
+        const tag = String(gh.tag_name || '').replace(/^v/i, '');
+        if (tag) {
+          const assets = Array.isArray(gh.assets) ? gh.assets : [];
+          const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
+          return {
+            currentVersion: curFallback,
+            latestVersion: tag,
+            hasUpdate: compareSemver(tag, curFallback) > 0,
+            releaseNotes: gh.body || '',
+            releaseUrl: gh.html_url || '',
+            apkDownloadUrl: apk?.browser_download_url || '',
+            platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
+            source: 'github-latest',
+            targetLabel: REPO,
+            customFeedWarning: customFeedWarn || undefined,
+            checkedAt: new Date().toISOString(),
+            offlineOrUnavailable: false,
+          };
+        }
+      } else {
+        noteErr(null, res.status);
+      }
+    } catch (e) { noteErr(e); }
+
+    if (!rateLimited) {
+      try {
+        const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases?per_page=10&_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 7500);
+        if (res.ok) {
+          const list = await res.json();
+          const valid = Array.isArray(list) ? list.filter((r) => r && !r.draft && !r.prerelease && r.tag_name) : [];
+          valid.sort((a, b) => compareSemver(String(b.tag_name || '').replace(/^v/i, ''), String(a.tag_name || '').replace(/^v/i, '')));
+          const top = valid[0];
+          if (top) {
+            const tag = String(top.tag_name || '').replace(/^v/i, '');
+            const assets = Array.isArray(top.assets) ? top.assets : [];
+            const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
+            return {
+              currentVersion: curFallback,
+              latestVersion: tag,
+              hasUpdate: compareSemver(tag, curFallback) > 0,
+              releaseNotes: top.body || '',
+              releaseUrl: top.html_url || '',
+              apkDownloadUrl: apk?.browser_download_url || '',
+              platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
+              source: 'github-releases-list',
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        } else {
+          noteErr(null, res.status);
+        }
+      } catch (e) { noteErr(e); }
+    }
+
+    if (!rateLimited) {
+      try {
+        const tagsRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/tags?per_page=20&_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 6500);
+        if (tagsRes.ok) {
+          const tags = await tagsRes.json();
+          const semverTags = (Array.isArray(tags) ? tags : [])
+            .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+            .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+            .sort((a, b) => compareSemver(b.ver, a.ver));
+          if (semverTags[0]) {
+            return {
+              currentVersion: curFallback,
+              latestVersion: semverTags[0].ver,
+              hasUpdate: compareSemver(semverTags[0].ver, curFallback) > 0,
+              releaseUrl: `https://github.com/${REPO}/releases/tag/${semverTags[0].name}`,
+              source: 'github-tags',
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Mirror fallback: raw GitHub + jsDelivr CDN across main/master
+    for (const [mSrc, verUrl] of [
+      ['github-raw-main', `https://raw.githubusercontent.com/${REPO}/main/VERSION?_t=${Date.now()}`],
+      ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO}@main/VERSION?_t=${Date.now()}`],
+      ['github-raw-master', `https://raw.githubusercontent.com/${REPO}/master/VERSION?_t=${Date.now()}`],
+      ['jsdelivr-master', `https://cdn.jsdelivr.net/gh/${REPO}@master/VERSION?_t=${Date.now()}`],
+    ]) {
+      try {
+        const res = await fetchUpdateWithTimeout(verUrl, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store' }
+        }, 6000);
+        if (res.ok) {
+          const v = (await res.text()).trim().replace(/^v/i, '');
+          if (/^\d+\.\d+\.\d+/.test(v)) {
+            return {
+              currentVersion: curFallback,
+              latestVersion: v,
+              hasUpdate: compareSemver(v, curFallback) > 0,
+              releaseUrl: `https://github.com/${REPO}/releases/latest`,
+              source: mSrc,
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        }
+      } catch (e) { if (!errorDetail) noteErr(e); }
+    }
+
+    if (httpStatus === 404 && !rateLimited) {
+      try {
+        const repoRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: ghHeaders
+        }, 5000);
+        if (repoRes.ok) {
+          errorCode = 'no_releases';
+          errorDetail = `Repository ${REPO} is online, but no GitHub Release or tag has been published yet. Publish a release or click Custom Feed.`;
+        }
+      } catch (_) {}
+    }
+
+    return {
+      ok: false,
+      currentVersion: curFallback,
+      latestVersion: curFallback,
+      hasUpdate: false,
+      offlineOrUnavailable: true,
+      rateLimited,
+      errorCode,
+      errorDetail: customFeedWarn ? `${customFeedWarn} Fallback check for ${REPO} also failed (${errorDetail}).` : (errorDetail || `Could not reach ${REPO} GitHub Releases or fallback mirrors.`),
+      httpStatus,
+      source: customFeedWarn ? 'custom-feed' : (rateLimited ? 'github-rate-limited' : 'offline-unavailable'),
+      targetLabel: customFeedWarn ? cleanFeed : REPO,
+      customFeedWarning: customFeedWarn || undefined,
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
+    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const doForce = Boolean(forceFresh || isManual);
+    const activeFeed = String(feedUrl !== undefined && feedUrl !== '' ? feedUrl : getStoredCustomFeed()).trim();
+    if (!navigator.onLine && !activeFeed) {
+      const offRes = {
+        ok: false,
+        offline: true,
+        offlineOrUnavailable: true,
+        currentVersion: curVer,
+        latestVersion: curVer,
+        hasUpdate: false,
+        source: 'offline',
+        targetLabel: 'photorium-app/Photorium-Studio',
+        checkedAt: new Date().toISOString(),
+      };
+      window.__SG_LAST_UPDATE_CHECK__ = offRes;
       window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: offRes } }));
+      if (isManual && window.sgNotifyError) {
+        window.sgNotifyError({
+          code: 'ERR_NETWORK_OFFLINE',
+          severity: 'warn',
+          title: 'Update check skipped (offline)',
+          message: 'No internet connection detected. Offline studio tools continue working normally.',
+          retryLabel: 'Retry Check',
+          onRetry: () => checkForUpdates(true, activeFeed, true),
+        });
+      }
       return offRes;
     }
     try {
       let checkData = null;
       if (window.__PHOTORIUM_DESKTOP__ && typeof window.__PHOTORIUM_DESKTOP__.checkForUpdates === 'function') {
-        const desktopRes = await window.__PHOTORIUM_DESKTOP__.checkForUpdates(feedUrl ? { feedUrl } : {});
-        if (desktopRes && (desktopRes.success || desktopRes.ok) && desktopRes.latestVersion) {
+        const opts = activeFeed ? { feedUrl: activeFeed, force: doForce } : { force: doForce };
+        const desktopRes = await window.__PHOTORIUM_DESKTOP__.checkForUpdates(opts);
+        if (desktopRes && (desktopRes.success || desktopRes.ok || desktopRes.latestVersion || desktopRes.offlineOrUnavailable)) {
           checkData = desktopRes;
         }
       }
       if (!checkData) {
-        checkData = await queryRemoteVersion();
+        checkData = await queryRemoteVersion(doForce, activeFeed);
       }
-      if (!checkData || !checkData.latestVersion) {
-        const errRes = { ok: false, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
-        if (isManual) window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: errRes } }));
+      if (!checkData || checkData.offlineOrUnavailable || !checkData.latestVersion) {
+        const errRes = {
+          ...(checkData || {}),
+          ok: false,
+          offlineOrUnavailable: true,
+          currentVersion: String((checkData && checkData.currentVersion) || curVer).replace(/^v/i, ''),
+          latestVersion: String((checkData && checkData.latestVersion) || curVer).replace(/^v/i, ''),
+          hasUpdate: false,
+          checkedAt: (checkData && checkData.checkedAt) || new Date().toISOString(),
+        };
+        window.__SG_LAST_UPDATE_CHECK__ = errRes;
+        window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: errRes } }));
+        if (isManual) {
+          const desc = document.getElementById('sg-upd-desc-text');
+          const notes = document.getElementById('sg-upd-notes');
+          const btn = document.getElementById('sg-apply-update-btn');
+          if (btn) btn.hidden = true;
+          if (notes) notes.hidden = true;
+          setProgressUI(false, 0, '');
+          if (desc) {
+            desc.textContent = sgFormatUpdateError(errRes, curVer);
+            updateBanner.hidden = false;
+            setTimeout(() => { updateBanner.hidden = true; }, 4500);
+          }
+          if (window.sgNotifyError) {
+            window.sgNotifyError({
+              code: 'ERR_UPDATE_CHECK',
+              severity: 'warn',
+              title: 'Software update check failed',
+              message: sgFormatUpdateError(errRes, curVer),
+              detail: window.sgFormatUpdateDiagnostics(errRes, curVer),
+              retryLabel: 'Retry Check',
+              onRetry: () => checkForUpdates(true, activeFeed, true),
+            });
+          }
+        }
         return errRes;
       }
 
       const effectiveCur = String(checkData.currentVersion || curVer).replace(/^v/i, '');
       const latestVer = String(checkData.latestVersion).replace(/^v/i, '');
-      const isNewer = Boolean(checkData.hasUpdate) || compareSemver(latestVer, effectiveCur) > 0;
-      const mergedCheck = { ...checkData, currentVersion: effectiveCur, latestVersion: latestVer, hasUpdate: isNewer };
+      const isNewer = Boolean(checkData.hasUpdate) && compareSemver(latestVer, effectiveCur) > 0
+        ? true
+        : compareSemver(latestVer, effectiveCur) > 0;
+      const mergedCheck = {
+        ...checkData,
+        currentVersion: effectiveCur,
+        latestVersion: latestVer,
+        hasUpdate: isNewer,
+        offlineOrUnavailable: false,
+        checkedAt: checkData.checkedAt || new Date().toISOString(),
+      };
       window.__SG_LAST_UPDATE_CHECK__ = mergedCheck;
       window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: isNewer ? 'available' : 'current', check: mergedCheck } }));
 
@@ -1161,11 +1522,11 @@
         localStorage.setItem('sg_app_version', effectiveCur);
       }
 
+      const btn = document.getElementById('sg-apply-update-btn');
       if (isNewer && latestVer !== activeAppVersion) {
         window.__LATEST_DETECTED_VERSION__ = latestVer;
         const desc = document.getElementById('sg-upd-desc-text');
         const notes = document.getElementById('sg-upd-notes');
-        const btn = document.getElementById('sg-apply-update-btn');
         const isDesktop = Boolean(window.__PHOTORIUM_DESKTOP__);
         const isAndroid = /Android/i.test(navigator.userAgent) || Boolean(window.Capacitor);
         const platformName = isDesktop ? 'Desktop App' : isAndroid ? 'Android APK' : 'Web App';
@@ -1186,6 +1547,7 @@
           }
         }
         if (btn) {
+          btn.hidden = false;
           btn.disabled = false;
           btn.textContent = readyToRestart
             ? 'Restart & Apply'
@@ -1199,29 +1561,43 @@
         }
         setProgressUI(false, 0, '');
         updateBanner.hidden = false;
-      } else if (isManual) {
-        const desc = document.getElementById('sg-upd-desc-text');
-        const notes = document.getElementById('sg-upd-notes');
-        if (notes) notes.hidden = true;
-        setProgressUI(false, 0, '');
-        if (desc) {
-          const old = desc.textContent;
-          desc.textContent = `Photorium is currently up to date (v${effectiveCur}).`;
-          updateBanner.hidden = false;
-          setTimeout(() => { updateBanner.hidden = true; desc.textContent = old; }, 3500);
+      } else {
+        if (btn) btn.hidden = true;
+        if (isManual) {
+          const desc = document.getElementById('sg-upd-desc-text');
+          const notes = document.getElementById('sg-upd-notes');
+          if (notes) notes.hidden = true;
+          setProgressUI(false, 0, '');
+          if (desc) {
+            const old = desc.textContent;
+            desc.textContent = `Photorium is currently up to date (v${effectiveCur}).`;
+            updateBanner.hidden = false;
+            setTimeout(() => { updateBanner.hidden = true; desc.textContent = old; }, 3500);
+          }
         }
       }
       return mergedCheck;
     } catch (_) {
-      return { ok: false, currentVersion: curVer, latestVersion: curVer, hasUpdate: false };
+      const errRes = {
+        ok: false,
+        offlineOrUnavailable: true,
+        currentVersion: curVer,
+        latestVersion: curVer,
+        hasUpdate: false,
+        checkedAt: new Date().toISOString(),
+      };
+      window.__SG_LAST_UPDATE_CHECK__ = errRes;
+      window.dispatchEvent(new CustomEvent('sg:update-status-changed', { detail: { state: 'error', check: errRes } }));
+      return errRes;
     }
   }
 
-  // Inject Check for update & Update now UI across Topbar, Diagnostics (#cfgPaneDiag), and Help (#sk)
+  // Inject Refresh Status & Update now UI across Topbar, Diagnostics (#cfgPaneDiag), and Help (#sk)
   function syncGlobalUpdateSurfaces(detail) {
     const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
-    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
-    const hasUpd = Boolean(c && c.hasUpdate);
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
+    const isOfflineErr = Boolean(c && c.offlineOrUnavailable);
     const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length);
 
     const topBtn = document.getElementById('sg-top-upd-btn');
@@ -1229,33 +1605,60 @@
       topBtn.textContent = hasUpd ? `Update v${c.latestVersion}` : `v${curVer}`;
       topBtn.title = hasUpd
         ? `Update v${c.latestVersion} available — click to review or apply`
-        : `Photorium v${curVer} · Check for update`;
+        : isOfflineErr
+          ? `Photorium v${curVer} · Update check offline (click to retry)`
+          : `Photorium v${curVer} · Refresh update status`;
       topBtn.classList.toggle('on', hasUpd);
     }
 
     const diagStatus = document.getElementById('sg-diag-upd-status');
     const diagApply = document.getElementById('sg-diag-apply-upd');
+    const diagCheck = document.getElementById('sg-diag-check-upd');
     if (diagStatus) {
       if (hasUpd) {
         const kb = Math.max(1, Math.round(Number(c.deltaBytes || 0) / 1024));
         diagStatus.textContent = hasDelta
           ? `v${c.latestVersion} available (${c.changedFiles.length} changed files · ${kb} KB differential delta, ${c.savingsPct || 0}% saved).`
           : `v${c.latestVersion} available (currently v${curVer}).`;
+      } else if (isOfflineErr) {
+        diagStatus.textContent = sgFormatUpdateError(c, curVer);
       } else {
-        diagStatus.textContent = `Current version: v${curVer} · Differential SHA-256 sync ready.`;
+        diagStatus.textContent = `Current version: v${curVer} (up to date) · Differential SHA-256 sync ready.`;
       }
+    }
+    if (diagCheck && !diagCheck.disabled) {
+      diagCheck.textContent = isOfflineErr ? 'Retry Check' : 'Refresh Status';
     }
     if (diagApply) {
       diagApply.hidden = !hasUpd;
-      diagApply.textContent = readyToRestart ? 'Restart & Apply' : (hasDelta ? 'Update now' : 'Update now');
+      diagApply.disabled = !hasUpd;
+      if (hasUpd) {
+        diagApply.textContent = readyToRestart ? 'Restart & Apply' : 'Update now';
+      }
     }
 
     const skStatus = document.getElementById('sg-sk-upd-status');
     const skApply = document.getElementById('sg-sk-apply-upd');
+    const skCheck = document.getElementById('sg-sk-check-upd');
     if (skStatus) {
-      skStatus.textContent = hasUpd ? `Update v${c.latestVersion} available` : `Photorium v${curVer} (up to date)`;
+      skStatus.textContent = hasUpd
+        ? `Update v${c.latestVersion} available`
+        : isOfflineErr
+          ? sgFormatUpdateError(c, curVer)
+          : `Photorium v${curVer} (up to date)`;
     }
-    if (skApply) skApply.hidden = !hasUpd;
+    if (skCheck && !skCheck.disabled) {
+      skCheck.textContent = isOfflineErr ? 'Retry Check' : 'Refresh Status';
+    }
+    if (skApply) {
+      skApply.hidden = !hasUpd;
+      skApply.disabled = !hasUpd;
+    }
+
+    const bannerApply = document.getElementById('sg-apply-update-btn');
+    if (bannerApply && !hasUpd) {
+      bannerApply.hidden = true;
+    }
   }
 
   function injectUpdateSurfaces() {
@@ -1265,14 +1668,14 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.id = 'sg-top-upd-btn';
-      b.setAttribute('aria-label', 'Check for update');
-      b.title = 'Check for update';
-      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.2').replace(/^v/i, '');
+      b.setAttribute('aria-label', 'Refresh update status');
+      b.title = 'Refresh update status';
+      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
       b.onclick = async () => {
         b.disabled = true;
         b.textContent = 'Checking…';
         try {
-          await checkForUpdates(true);
+          await checkForUpdates(true, getStoredCustomFeed(), true);
         } finally {
           b.disabled = false;
           syncGlobalUpdateSurfaces();
@@ -1292,13 +1695,13 @@
         <b class="hd" style="margin-top:0">Software Updates &amp; Differential Sync</b>
         <p id="sg-diag-upd-status" class="muted" role="status" style="margin:4px 0 8px">Checking version status...</p>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" id="sg-diag-check-upd">Check for update</button>
+          <button type="button" id="sg-diag-check-upd">Refresh Status</button>
           <button type="button" id="sg-diag-apply-upd" hidden>Update now</button>
         </div>
       `;
       diagPane.appendChild(card);
       card.querySelector('#sg-diag-check-upd')?.addEventListener('click', async () => {
-        await checkForUpdates(true);
+        await checkForUpdates(true, getStoredCustomFeed(), true);
         syncGlobalUpdateSurfaces();
       });
       card.querySelector('#sg-diag-apply-upd')?.addEventListener('click', () => performAppUpdate());
@@ -1310,13 +1713,13 @@
       bar.id = 'sg-sk-update-bar';
       bar.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);font-size:12px;';
       bar.innerHTML = `
-        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.2</span>
-        <button type="button" id="sg-sk-check-upd">Check for update</button>
+        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.8</span>
+        <button type="button" id="sg-sk-check-upd">Refresh Status</button>
         <button type="button" id="sg-sk-apply-upd" hidden>Update now</button>
       `;
       skDlg.appendChild(bar);
       bar.querySelector('#sg-sk-check-upd')?.addEventListener('click', async () => {
-        await checkForUpdates(true);
+        await checkForUpdates(true, getStoredCustomFeed(), true);
         syncGlobalUpdateSurfaces();
       });
       bar.querySelector('#sg-sk-apply-upd')?.addEventListener('click', () => performAppUpdate());
@@ -1325,35 +1728,39 @@
   }
 
   window.addEventListener('sg:update-status-changed', (ev) => syncGlobalUpdateSurfaces(ev?.detail));
-  window.checkForAppUpdates = (feedUrl = '') => checkForUpdates(true, feedUrl);
+  window.checkForAppUpdates = (feedUrl, forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh);
   window.applyAppDeltaUpdate = () => performAppUpdate();
   window.sgUpdater = {
-    check: (feedUrl = '') => checkForUpdates(true, feedUrl),
-    checkQuiet: (feedUrl = '') => checkForUpdates(false, feedUrl),
+    check: (feedUrl, forceFresh = true) => checkForUpdates(true, feedUrl, forceFresh),
+    checkQuiet: (feedUrl, forceFresh = false) => checkForUpdates(false, feedUrl, forceFresh),
     apply: () => performAppUpdate(),
     getStatus: () => window.__SG_LAST_UPDATE_CHECK__ || null,
+    getCustomFeed: getStoredCustomFeed,
+    setCustomFeed: (u) => setStoredCustomFeed(u),
     setProgress: setProgressUI,
   };
-  window.simulateUpdateAvailable = (testVer = '1.86.3') => {
+  window.simulateUpdateAvailable = (testVer = '1.86.8') => {
     window.__LATEST_DETECTED_VERSION__ = testVer;
     window.__SG_LAST_UPDATE_CHECK__ = {
-      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.2'),
+      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.8'),
       latestVersion: testVer,
       hasUpdate: true,
       deltaSupported: false,
       changedFiles: [],
     };
     const desc = document.getElementById('sg-upd-desc-text');
+    const btn = document.getElementById('sg-apply-update-btn');
     if (desc) {
       desc.textContent = `A newer version of Photorium (v${testVer}) is ready. Refresh now to get the latest features.`;
     }
+    if (btn) btn.hidden = false;
     updateBanner.hidden = false;
     syncGlobalUpdateSurfaces({ check: window.__SG_LAST_UPDATE_CHECK__ });
   };
 
   injectUpdateSurfaces();
   setTimeout(() => checkForUpdates(false), 800);
-  setInterval(() => checkForUpdates(false), 30 * 1000);
+  setInterval(() => checkForUpdates(false), 30 * 60 * 1000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdates(false);
   });

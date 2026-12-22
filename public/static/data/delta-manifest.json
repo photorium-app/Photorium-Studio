@@ -1,18 +1,14 @@
 {
   "schema": 1,
   "app": "Photorium Studio",
-  "version": "1.86.8",
-  "title": "v1.86.8 Canon CR3 Decoder, Drag & Drop, Universal Retry, Android APK & Windows Installer Fix",
+  "version": "1.86.11",
+  "title": "v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience",
   "releaseNotes": [
-    "Added Canon .CR3 ISO-BMFF preview box decoder, symlink-safe recursive folder collection, and WASM SQLite statement finalization to eliminate HTTP 500 and buffer decode errors on 300+ RAW batches.",
-    "Added full-window Drag & Drop for photos, nested folders, and presets/LCP profiles plus one-click Retry buttons on every failed import, catalog query, AI request, and update check.",
-    "Fixed Android APK manifest/SDK parsing (minSdkVersion 24, targetSdkVersion 34, persistent signing key & WebSettings file access), Windows NSIS direct executable launch hook, and accurate update feed diagnostics.",
-    "Added Custom Feed / Clear Feed, Copy Error, and Retry Check controls with automatic fallback through GitHub Releases, Tags, and CDN mirrors.",
-    "Excluded OS metadata folders and sidecar junk files during recursive folder import."
+    "Canon .CR3 ISO-BMFF Decoder & Import Throughput (server/imageOps.ts): :"
   ],
-  "generatedAt": "2026-12-21T22:29:09.946Z",
+  "generatedAt": "2026-12-22T10:17:09.667Z",
   "fileCount": 230,
-  "totalBytes": 32468503,
+  "totalBytes": 32668141,
   "preservedUserPaths": [
     "library/",
     "library/library.db",
@@ -21,13 +17,13 @@
   ],
   "files": {
     "VERSION": {
-      "sha256": "624933efd328bbac7957fa51025cdbb433809ad39df8fab8d74f284c2a5ebba9",
-      "size": 7,
+      "sha256": "062636a8684877baa3ed8fdffece4ff95766c523de98abd404b0d34a81a077db",
+      "size": 8,
       "nativeCritical": false
     },
     "dist-server/server.cjs": {
-      "sha256": "abcb7fdeea23b94adb1f2dc089aaf7352186668f9b8608767c0acdd0cdeff171",
-      "size": 4853116,
+      "sha256": "f155633a4f17021f586afa5e1785893a30940cee0b5474abf1557aa5430e7958",
+      "size": 4869620,
       "nativeCritical": false
     },
     "dist/apple-touch-icon.png": {
@@ -35,14 +31,14 @@
       "size": 41794,
       "nativeCritical": false
     },
-    "dist/assets/index-B1Zva3eU.js": {
-      "sha256": "121fa9c3698d0d90fbad508f141bbaf47bc591a900aa0e019f30691b4d29b29a",
-      "size": 469191,
+    "dist/assets/index-DB2shQkm.js": {
+      "sha256": "63d8c975ad4d1d49e526e79fd4b5f43407ba98a299351860f224e9c35cd97b2f",
+      "size": 623574,
       "nativeCritical": false
     },
-    "dist/assets/index-BtsVWqzH.css": {
-      "sha256": "9f12aeaa512fe9292b7ef196efaf37dd0030fd6db506ccda5afff14a450e92fb",
-      "size": 32766,
+    "dist/assets/index-DTWoPGj1.css": {
+      "sha256": "e31ae87c9289017ea16ed172fb27d97d126143e3fda8a15d83ef124251054f2c",
+      "size": 41006,
       "nativeCritical": false
     },
     "dist/assets/samples/architecture_wide.jpg": {
@@ -121,13 +117,13 @@
       "nativeCritical": false
     },
     "dist/index.html": {
-      "sha256": "af89b6898a82ea66b60061205b8a2e69833a74afedd03e771021bf76b0404287",
-      "size": 196994,
+      "sha256": "f3a60f2f2f6b65166ca5a7ec1c5f20d2ac1849429bd667ea0aac025ca5922096",
+      "size": 199410,
       "nativeCritical": false
     },
     "dist/landing.html": {
-      "sha256": "782a446b4e8dc30e28614b3dee849c927c91a819f2c7e187f8ac96a3901f68c2",
-      "size": 136273,
+      "sha256": "4afe5f2524cf3b04778937ebb2ddb83a69736081c73cff2c96603c3ecd48066f",
+      "size": 136265,
       "nativeCritical": false
     },
     "dist/legal/privacy-policy.html": {
@@ -286,13 +282,13 @@
       "nativeCritical": false
     },
     "dist/static/data/delta-manifest.json": {
-      "sha256": "0467cd9d3c74ee542b96784d3d345fe2e9de83cdd5fe8e474a1a0d1931ae960a",
-      "size": 44167,
+      "sha256": "60b1eac6f5bff858b6c13a94e7f2cfa15316873380f52228da6c68a791d7b19f",
+      "size": 43396,
       "nativeCritical": false
     },
     "dist/static/data/releases.json": {
-      "sha256": "ccd49e84f95a7f0acb74eeebd08940fce564cafd294a4bad7b5227a23b5ae22a",
-      "size": 52501,
+      "sha256": "7322e7e76a2545abe7e53c3b511c3739cb97f7e5f045d3c951f8e422db4bcb95",
+      "size": 53842,
       "nativeCritical": false
     },
     "dist/static/js/01-layers.js": {
@@ -301,8 +297,8 @@
       "nativeCritical": false
     },
     "dist/static/js/02-masks.js": {
-      "sha256": "558954ca438a72fd6f10d45d254fcf775dd4373336eb674436cf792d730e6e87",
-      "size": 60022,
+      "sha256": "8837beca88209561b750bb5ec66b8b8218bef5d2558f20364d71dd44b0658513",
+      "size": 62703,
       "nativeCritical": false
     },
     "dist/static/js/03-autoedit-pure.js": {
@@ -381,8 +377,8 @@
       "nativeCritical": false
     },
     "dist/static/js/18-indexeddb-offline.js": {
-      "sha256": "65a94ff9b011d034f8b9ec515df9903e3667285e324d37a3480f35fc9dbd2cb0",
-      "size": 66123,
+      "sha256": "815b84001bfd9b8729f9daf485ccb13e0e14dc5e9cd6e8f1ec26a913e9720683",
+      "size": 69321,
       "nativeCritical": false
     },
     "dist/static/js/19-voice-navigation.js": {
@@ -556,8 +552,8 @@
       "nativeCritical": false
     },
     "dist/static/js/53-drag-drop.js": {
-      "sha256": "a0d0c2115fbc2cc5d5d787f5622343a6c2376cb04d7e9a6924e5591826dc306c",
-      "size": 12896,
+      "sha256": "9e4282f08df208449e5ca850090f36e2ad2e4681fd0c5862c6ca3060acdc2f1b",
+      "size": 13790,
       "nativeCritical": false
     },
     "dist/static/js/worker-compute.js": {
@@ -601,13 +597,13 @@
       "nativeCritical": true
     },
     "electron/main.cjs": {
-      "sha256": "ed13adc3c606a1df0afaa61347d712cd5134b81c126f64e3678cbad8a981ebd6",
-      "size": 58690,
+      "sha256": "ac96c2e4329bfd3a89a9687d7cf6481863197c5dcd3db79078e5b6f46b73d8ea",
+      "size": 59702,
       "nativeCritical": true
     },
     "electron/preload.cjs": {
-      "sha256": "f85586e1392b262e10459f94137fe82e72719108133293b5ee00b40815291153",
-      "size": 3112,
+      "sha256": "7ea101878849ee68da967159e181a99ecf3e95e3cd26b9d56a71993b1fe74021",
+      "size": 3411,
       "nativeCritical": true
     },
     "firebase-applet-config.json": {
@@ -621,8 +617,8 @@
       "nativeCritical": false
     },
     "package.json": {
-      "sha256": "e787189851bbb39386dc94ad55b307b1981bd9b47533a45b218141a793c346cb",
-      "size": 2422,
+      "sha256": "44a00cc8a33f0b112377c58410cb6ec701c2071d816eade30892816f34f9db3d",
+      "size": 2423,
       "nativeCritical": false
     },
     "public/apple-touch-icon.png": {
@@ -701,8 +697,8 @@
       "nativeCritical": false
     },
     "public/landing.html": {
-      "sha256": "782a446b4e8dc30e28614b3dee849c927c91a819f2c7e187f8ac96a3901f68c2",
-      "size": 136273,
+      "sha256": "4afe5f2524cf3b04778937ebb2ddb83a69736081c73cff2c96603c3ecd48066f",
+      "size": 136265,
       "nativeCritical": false
     },
     "public/legal/privacy-policy.html": {
@@ -861,8 +857,8 @@
       "nativeCritical": false
     },
     "public/static/data/releases.json": {
-      "sha256": "ccd49e84f95a7f0acb74eeebd08940fce564cafd294a4bad7b5227a23b5ae22a",
-      "size": 52501,
+      "sha256": "7322e7e76a2545abe7e53c3b511c3739cb97f7e5f045d3c951f8e422db4bcb95",
+      "size": 53842,
       "nativeCritical": false
     },
     "public/static/js/01-layers.js": {
@@ -871,8 +867,8 @@
       "nativeCritical": false
     },
     "public/static/js/02-masks.js": {
-      "sha256": "558954ca438a72fd6f10d45d254fcf775dd4373336eb674436cf792d730e6e87",
-      "size": 60022,
+      "sha256": "8837beca88209561b750bb5ec66b8b8218bef5d2558f20364d71dd44b0658513",
+      "size": 62703,
       "nativeCritical": false
     },
     "public/static/js/03-autoedit-pure.js": {
@@ -951,8 +947,8 @@
       "nativeCritical": false
     },
     "public/static/js/18-indexeddb-offline.js": {
-      "sha256": "65a94ff9b011d034f8b9ec515df9903e3667285e324d37a3480f35fc9dbd2cb0",
-      "size": 66123,
+      "sha256": "0082e557284b7b4dccec75c281703121fe790424265ef06562247269c0de2ab7",
+      "size": 69321,
       "nativeCritical": false
     },
     "public/static/js/19-voice-navigation.js": {
@@ -1126,8 +1122,8 @@
       "nativeCritical": false
     },
     "public/static/js/53-drag-drop.js": {
-      "sha256": "a0d0c2115fbc2cc5d5d787f5622343a6c2376cb04d7e9a6924e5591826dc306c",
-      "size": 12896,
+      "sha256": "9e4282f08df208449e5ca850090f36e2ad2e4681fd0c5862c6ca3060acdc2f1b",
+      "size": 13790,
       "nativeCritical": false
     },
     "public/static/js/worker-compute.js": {
@@ -1166,8 +1162,8 @@
       "nativeCritical": false
     },
     "releases.json": {
-      "sha256": "ccd49e84f95a7f0acb74eeebd08940fce564cafd294a4bad7b5227a23b5ae22a",
-      "size": 52501,
+      "sha256": "7322e7e76a2545abe7e53c3b511c3739cb97f7e5f045d3c951f8e422db4bcb95",
+      "size": 53842,
       "nativeCritical": false
     }
   }

@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import sharp from './sharpCompat.js';
-import { db, getPhotoRow, libPath, type PhotoRow } from './db.js';
+import { db, getPhotoRow, libPath, resolveOriginalPath, type PhotoRow } from './db.js';
 import { addPhotoToLibrary } from './imageOps.js';
 
 interface SortJob {
@@ -326,7 +326,7 @@ export function registerSorterRoutes(app: Express): void {
               if (idx >= todo.length) return;
               const p = todo[idx];
               const tp = libPath('thumbs', p.id);
-              const op = libPath('originals', p.id, p.ext);
+              const op = resolveOriginalPath(p);
               const hasThumb = fs.existsSync(tp);
               const raw = hasThumb ? fs.readFileSync(tp) : fs.existsSync(op) ? fs.readFileSync(op) : null;
               if (raw) {

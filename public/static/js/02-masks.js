@@ -321,14 +321,26 @@ async function runBatchFileImport(rawFileList,opts={}){
  const isMobile=/Android|iPhone|iPad/i.test(navigator.userAgent||'');
  const isDesktop=Boolean(window.__PHOTORIUM_DESKTOP__);
  const hwCores=Math.max(1,(navigator.hardwareConcurrency||4));
- // Use single serialized upload worker on mobile / large batches to avoid memory pressure and write contention; 2 workers otherwise (server mutex guarantees zero SQLite drops)
- const workers=isMobile?1:(rawCount>=40?2:Math.max(1,Math.min(2,Math.floor(hwCores/2)||2)));
- const estSecInitial=Math.max(1,Math.round((rawCount*0.42+jpgCount*0.14+(totalBytes/(1024*1024))*0.015)/workers));
+ // Fast zero-copy path import on Electron desktop when file handles expose native disk paths
+ if(isDesktop&&!opts.isRetry&&typeof window.runDesktopFolderPaths==='function'&&typeof window.__PHOTORIUM_DESKTOP__.getPathForFile==='function'){
+  const nativePaths=[];
+  for(const x of files){
+   const p=window.__PHOTORIUM_DESKTOP__.getPathForFile(x);
+   if(p)nativePaths.push(p);
+  }
+  if(nativePaths.length===files.length&&nativePaths.length>0){
+   await window.runDesktopFolderPaths(nativePaths);
+   return;
+  }
+ }
+ // Use 1 worker on mobile / low-core machines; up to 3 on 64-bit desktop for faster preview extraction + zero-copy rename
+ const workers=isMobile?1:Math.max(2,Math.min(isDesktop?3:2,Math.floor(hwCores/2)||2));
+ const estSecInitial=Math.max(1,Math.round((rawCount*0.28+jpgCount*0.10+(totalBytes/(1024*1024))*0.008)/workers));
  const webNotice=(!isDesktop&&rawCount>=120)?' Browser note: large RAW batches upload in safe chunks so memory stays stable.':'';
  const noticeMsg=`Import queued: ${files.length} files (${rawCount} RAW, ${jpgCount} image · ${IMP_FMT_BYTES(totalBytes)}) — est. ${IMP_FMT_TIME(estSecInitial)} with ${workers} worker${workers>1?'s':''}.${webNotice}`;
  if(files.length>=25||totalBytes>200*1024*1024){st.textContent=noticeMsg}
 
- let stop=false,paused=false;
+ let stop=false,paused=false,diskFullStop=false;
  const activeControllers=new Set();
  const pauseWaiters=[];
  const resumeAll=()=>{while(pauseWaiters.length)pauseWaiters.shift()()};
@@ -345,7 +357,7 @@ async function runBatchFileImport(rawFileList,opts={}){
    if(curBatch.length){chunks.push(curBatch);curBatch=[];curBytes=0}
    chunks.push([file]);
   }else{
-   if(curBatch.length>=6||curBytes+(file.size||0)>20*1024*1024){chunks.push(curBatch);curBatch=[];curBytes=0}
+   if(curBatch.length>=8||curBytes+(file.size||0)>24*1024*1024){chunks.push(curBatch);curBatch=[];curBytes=0}
    curBatch.push(file);curBytes+=(file.size||0);
   }
  }
@@ -362,7 +374,25 @@ async function runBatchFileImport(rawFileList,opts={}){
  }
  const tStart=Date.now();
  let doneCount=0,doneBytes=0,chunkCursor=0,lastRefreshAt=0,lastFile='';
+ window.__SG_IMPORT_ACTIVE__=true;
  try{
+  const triggerDiskFullStop=(reasonMsg,startedChunk)=>{
+   if(!diskFullStop){
+    diskFullStop=true;
+    stop=true;
+    paused=false;
+    resumeAll();
+    for(const ac of activeControllers){try{ac.abort()}catch(_){}}
+   }
+   const remReason=reasonMsg||'Storage is full — free disk space and click Retry.';
+   if(Array.isArray(startedChunk)){
+    for(const x of startedChunk){
+     if(!all.retryFiles.includes(x))all.retryFiles.push(x);
+    }
+   }
+   return remReason;
+  };
+  let diskFullMsg='';
   const runWorker=async()=>{
    while(!stop){
     await waitIfPaused();
@@ -376,8 +406,9 @@ async function runBatchFileImport(rawFileList,opts={}){
     try{
      const fd=new FormData();
      if(kwVal)fd.append('keywords',kwVal);
+     fd.append('skipBackup','1');
      for(const x of chunk)fd.append('file',x);
-     const r=await fetch('/import',{method:'POST',body:fd,signal:ac.signal});
+     const r=await fetch('/import?batch=1',{method:'POST',body:fd,signal:ac.signal});
      const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch(_){}
      if(!r.ok){
       const errMsg=(j&&Array.isArray(j.errors)&&j.errors.length)?j.errors.join('; '):('server error '+r.status);
@@ -385,7 +416,10 @@ async function runBatchFileImport(rawFileList,opts={}){
       for(const x of chunk){
        all.errors.push(x.name+': '+errMsg);
        all.errorItems.push({filename:x.name,code:errCode,reason:errMsg,retryable:true});
-       all.retryFiles.push(x);
+       if(!all.retryFiles.includes(x))all.retryFiles.push(x);
+      }
+      if(r.status===507||errCode==='ERR_DISK_FULL'||(j&&j.stoppedEarly)){
+       diskFullMsg=triggerDiskFullStop(j?.stoppedReason||errMsg,chunk);
       }
      }else if(j){
       all.ids.push(...(j.ids||[]));
@@ -399,7 +433,11 @@ async function runBatchFileImport(rawFileList,opts={}){
       for(const ei of items){
        all.errorItems.push(ei);
        const matched=consumeFileByName(ei.filename)||chunk.find(x=>x.name===ei.filename);
-       if(matched)all.retryFiles.push(matched);
+       if(matched&&!all.retryFiles.includes(matched))all.retryFiles.push(matched);
+      }
+      if(j.stoppedEarly||items.some(ei=>ei.code==='ERR_DISK_FULL')){
+       const firstDisk=items.find(ei=>ei.code==='ERR_DISK_FULL');
+       diskFullMsg=triggerDiskFullStop(j.stoppedReason||firstDisk?.reason||'Storage is full — free disk space and click Retry.',[]);
       }
      }
     }catch(err){
@@ -409,7 +447,7 @@ async function runBatchFileImport(rawFileList,opts={}){
      for(const x of chunk){
       all.errors.push(x.name+': '+em);
       all.errorItems.push({filename:x.name,code:ec,reason:em,retryable:true});
-      all.retryFiles.push(x);
+      if(!all.retryFiles.includes(x))all.retryFiles.push(x);
      }
     }finally{
      activeControllers.delete(ac);
@@ -424,10 +462,21 @@ async function runBatchFileImport(rawFileList,opts={}){
     const meta=`${liveOk} new · ${liveDup} dup · ${liveBad} failed · ${rate.toFixed(1)}/s · ${mbps.toFixed(1)} MB/s · ETA ${IMP_FMT_TIME(eta)}${paused?' · Paused':''}`;
     IMPUI.set(`Processing ${doneCount} / ${files.length}`,lastFile,doneCount/files.length,meta);
     st.textContent=`Importing ${doneCount}/${files.length} (${meta}): ${lastFile}`;
-    if(all.new.length&&Date.now()-lastRefreshAt>1800){lastRefreshAt=Date.now();refresh().catch(()=>{})}
+    if(all.new.length&&Date.now()-lastRefreshAt>4000){lastRefreshAt=Date.now();refresh().catch(()=>{})}
    }
   };
   await Promise.all(Array.from({length:Math.min(workers,chunks.length)},()=>runWorker()));
+  if(diskFullStop&&chunkCursor<chunks.length){
+   for(let rem=chunkCursor;rem<chunks.length;rem++){
+    for(const x of chunks[rem]){
+     if(!all.retryFiles.includes(x)){
+      all.retryFiles.push(x);
+      all.errors.push(`${x.name}: Stopped because storage is full (${diskFullMsg||'ENOSPC'})`);
+      all.errorItems.push({filename:x.name,code:'ERR_DISK_FULL',reason:diskFullMsg||'Storage is full — free disk space and click Retry.',retryable:true});
+     }
+    }
+   }
+  }
   IMPUI.set('Finalizing catalog...','',1,'Refreshing library & saving defaults');
   const dm=await importDefaults(all.new);
   await refresh();if(typeof loadFacets==='function')loadFacets();
@@ -445,7 +494,7 @@ async function runBatchFileImport(rawFileList,opts={}){
    else{mark();renderTh(true)}
    if(dm)st.textContent=dm;
   }
-  const summary=`${stop?'Stopped: ':'Imported '}${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
+  const summary=`${diskFullStop?'Paused (Storage Full): ':stop?'Stopped: ':'Imported '}${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
   const retryableFiles=[...all.retryFiles];
   const runRetryFn=retryableFiles.length?(()=>runBatchFileImport(retryableFiles,{isRetry:true})):(()=>openImportSummaryDrawer(summaryObj));
   IMPUI.done(summary,`Completed in ${totalSec}s · ${allInput.length} total selected`,{
@@ -458,12 +507,12 @@ async function runBatchFileImport(rawFileList,opts={}){
    st.textContent=`${summary} — click "Retry" or "Details / Retry" to inspect failed files.`;
    openImportSummaryDrawer(summaryObj);
    if(window.sgNotifyError){
-    const primaryCode=all.errorItems[0]?.code||'ERR_IMPORT_PARTIAL';
+    const primaryCode=diskFullStop?'ERR_DISK_FULL':(all.errorItems[0]?.code||'ERR_IMPORT_PARTIAL');
     window.sgNotifyError({
-     code:failedCount===allInput.length?primaryCode:'ERR_IMPORT_PARTIAL',
+     code:diskFullStop?'ERR_DISK_FULL':(failedCount===allInput.length?primaryCode:'ERR_IMPORT_PARTIAL'),
      severity:importedCount>0?'warn':'error',
-     title:importedCount>0?`Partial import: ${failedCount} of ${allInput.length} failed`:`Import failed (${failedCount} file${failedCount===1?'':'s'})`,
-     message:`Imported ${importedCount} new, skipped ${skippedDuplicates} duplicates, failed ${failedCount}. First error: ${all.errorItems[0]?.filename}: ${all.errorItems[0]?.reason}`,
+     title:diskFullStop?`Storage full — paused with ${retryableFiles.length} file${retryableFiles.length===1?'':'s'} waiting`:(importedCount>0?`Partial import: ${failedCount} of ${allInput.length} failed`:`Import failed (${failedCount} file${failedCount===1?'':'s'})`),
+     message:diskFullStop?(diskFullMsg||'Your drive ran out of space. Free up disk space, then click Retry to continue.'):`Imported ${importedCount} new, skipped ${skippedDuplicates} duplicates, failed ${failedCount}. First error: ${all.errorItems[0]?.filename}: ${all.errorItems[0]?.reason}`,
      details:all.errorItems.slice(0,25),
      retryLabel:retryableFiles.length?`Retry Failed (${retryableFiles.length})`:'Review Failed',
      onRetry:runRetryFn,
@@ -477,6 +526,8 @@ async function runBatchFileImport(rawFileList,opts={}){
   const em=location.protocol=='file:'?'Run server first (do not open index.html directly).':'Import error: '+err.message;
   st.textContent=em;
   if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,retryLabel:'Retry Import',onRetry:()=>runBatchFileImport(allInput,{isRetry:true})});
+ }finally{
+  window.__SG_IMPORT_ACTIVE__=false;
  }
 }
 window.runBatchFileImport=runBatchFileImport;
@@ -486,41 +537,44 @@ f.onchange=async()=>{if(!f.files.length)return;const list=[...f.files];f.value='
  const dirInp=document.getElementById('fdir');
  if(dirInp)dirInp.onchange=async()=>{if(!dirInp.files.length)return;const list=[...dirInp.files];dirInp.value='';await runBatchFileImport(list)};
  async function runDesktopFolderPaths(paths){
-  try{
-   const estRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,dryRun:true})});
-   const est=await estRes.json().catch(()=>({}));
-   if(!estRes.ok||!est.count){st.textContent=est.error||'No supported photos found in selected folder.';return}
-   IMPUI.show();IMPUI.cancel.disabled=true;IMPUI.pause.hidden=true;
-   IMPUI.set(`Importing ${est.count} photos from folder...`,`${est.rawCount} RAW, ${est.jpegCount} image · ${IMP_FMT_BYTES(est.totalBytes)}`,0.12,`Est. ${IMP_FMT_TIME(est.estimatedSeconds)} · ${est.workers||2} parallel workers (zero-copy)`);
-   const t0=Date.now();
-   const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
-   const impRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,keywords:kwVal})});
-   const j=await impRes.json().catch(()=>({}));
-   if(!impRes.ok)throw new Error(j.error||('HTTP '+impRes.status));
-   await importDefaults(j.new||[]);
-   await refresh();if(typeof loadFacets==='function')loadFacets();
-   const importedCount=typeof j.importedCount==='number'?j.importedCount:(j.new||[]).length;
-   const skippedDuplicates=typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0);
-   const errorItems=Array.isArray(j.errorItems)?j.errorItems:(j.errors||[]).map(m=>({filename:String(m).split(':')[0]||'file',code:'ERR_IMPORT_DECODE_FAILED',reason:String(m),retryable:false}));
-   const failedCount=errorItems.length;
-   const elapsed=((Date.now()-t0)/1000).toFixed(1);
-   const selList=(j.new&&j.new.length)?j.new:(j.ids||[]);
-   if(selList.length){selSet=new Set(selList);selId=selList[0];mark();renderTh(true)}
-   const msg=`Imported ${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
-   const summaryObj={importedCount,skippedDuplicates,failedCount,total:j.processed||est.count,errorItems,retryFiles:[]};
-   const retryFolder=()=>runDesktopFolderPaths(paths);
-   IMPUI.done(msg,`Completed in ${elapsed}s`,{hasErrors:failedCount>0,retryLabel:'Retry Folder',onRetry:failedCount>0?retryFolder:undefined,onViewErrors:()=>openImportSummaryDrawer(summaryObj)});
-   st.textContent=`${msg} in ${elapsed}s.`;
-   if(failedCount>0){
-    openImportSummaryDrawer(summaryObj);
-    if(window.sgNotifyError)window.sgNotifyError({code:importedCount>0?'ERR_IMPORT_PARTIAL':(errorItems[0]?.code||'ERR_IMPORT_DECODE_FAILED'),severity:importedCount>0?'warn':'error',message:`${msg}. First error: ${errorItems[0]?.filename}: ${errorItems[0]?.reason}`,retryLabel:'Retry Folder Import',onRetry:retryFolder});
+   window.__SG_IMPORT_ACTIVE__=true;
+   try{
+    const estRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,dryRun:true})});
+    const est=await estRes.json().catch(()=>({}));
+    if(!estRes.ok||!est.count){st.textContent=est.error||'No supported photos found in selected folder.';return}
+    IMPUI.show();IMPUI.cancel.disabled=true;IMPUI.pause.hidden=true;
+    IMPUI.set(`Importing ${est.count} photos from folder...`,`${est.rawCount} RAW, ${est.jpegCount} image · ${IMP_FMT_BYTES(est.totalBytes)}`,0.12,`Est. ${IMP_FMT_TIME(est.estimatedSeconds)} · ${est.workers||3} parallel workers (zero-copy linked)`);
+    const t0=Date.now();
+    const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
+    const impRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,keywords:kwVal})});
+    const j=await impRes.json().catch(()=>({}));
+    if(!impRes.ok)throw new Error(j.error||('HTTP '+impRes.status));
+    await importDefaults(j.new||[]);
+    await refresh();if(typeof loadFacets==='function')loadFacets();
+    const importedCount=typeof j.importedCount==='number'?j.importedCount:(j.new||[]).length;
+    const skippedDuplicates=typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0);
+    const errorItems=Array.isArray(j.errorItems)?j.errorItems:(j.errors||[]).map(m=>({filename:String(m).split(':')[0]||'file',code:'ERR_IMPORT_DECODE_FAILED',reason:String(m),retryable:false}));
+    const failedCount=errorItems.length;
+    const elapsed=((Date.now()-t0)/1000).toFixed(1);
+    const selList=(j.new&&j.new.length)?j.new:(j.ids||[]);
+    if(selList.length){selSet=new Set(selList);selId=selList[0];mark();renderTh(true)}
+    const msg=`${j.stoppedEarly?'Paused (Storage Full): ':'Imported '}${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
+    const summaryObj={importedCount,skippedDuplicates,failedCount,total:j.processed||est.count,errorItems,retryFiles:[]};
+    const retryFolder=()=>runDesktopFolderPaths(paths);
+    IMPUI.done(msg,`Completed in ${elapsed}s${j.linkedMode?' · Zero-copy linked':''}`,{hasErrors:failedCount>0,retryLabel:'Retry Folder',onRetry:failedCount>0?retryFolder:undefined,onViewErrors:()=>openImportSummaryDrawer(summaryObj)});
+    st.textContent=`${msg} in ${elapsed}s.`;
+    if(failedCount>0){
+     openImportSummaryDrawer(summaryObj);
+     if(window.sgNotifyError)window.sgNotifyError({code:j.stoppedEarly?'ERR_DISK_FULL':(importedCount>0?'ERR_IMPORT_PARTIAL':(errorItems[0]?.code||'ERR_IMPORT_DECODE_FAILED')),severity:importedCount>0?'warn':'error',message:`${msg}. First error: ${errorItems[0]?.filename}: ${errorItems[0]?.reason}`,retryLabel:'Retry Folder Import',onRetry:retryFolder});
+    }
+   }catch(err){
+    IMPUI.hide();
+    const em='Folder import failed: '+(err&&err.message||err);
+    st.textContent=em;
+    if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,retryLabel:'Retry Folder Import',onRetry:()=>runDesktopFolderPaths(paths)});
+   }finally{
+    window.__SG_IMPORT_ACTIVE__=false;
    }
-  }catch(err){
-   IMPUI.hide();
-   const em='Folder import failed: '+(err&&err.message||err);
-   st.textContent=em;
-   if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,retryLabel:'Retry Folder Import',onRetry:()=>runDesktopFolderPaths(paths)});
-  }
  }
  window.runDesktopFolderPaths=runDesktopFolderPaths;
  if(dirBtn)dirBtn.onclick=async()=>{

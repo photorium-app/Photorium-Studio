@@ -5,7 +5,7 @@ import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import sharp from './sharpCompat.js';
-import { CLOUD_VAULT_DIR, PUBLIC_DIR, db, getPhotoRow, libPath, sourceId } from './db.js';
+import { CLOUD_VAULT_DIR, PUBLIC_DIR, db, getPhotoRow, libPath, resolveOriginalPath, sourceId } from './db.js';
 import { getLicenseSecret, verifyFirebaseIdToken } from './defender.js';
 import {
   RAW_EXTS,
@@ -685,7 +685,7 @@ export function registerCloudRoutes(app: Express): void {
       res.status(404).json({ error: 'Workspace photo not found.' });
       return;
     }
-    const origPath = libPath('originals', sourceId(row), row.ext);
+    const origPath = resolveOriginalPath(row);
     if (!fs.existsSync(origPath)) {
       res.status(404).json({ error: 'Original file missing in workspace.' });
       return;

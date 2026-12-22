@@ -650,7 +650,7 @@ async function runTests() {
     const manifestTmpl = fs.readFileSync('capacitor/android-AndroidManifest.xml.template', 'utf8');
     assert(manifestTmpl.includes('android:minSdkVersion="24"'), 'Manifest template enforces minSDK 24');
     assert(manifestTmpl.includes('android:targetSdkVersion="34"'), 'Manifest template enforces targetSDK 34');
-    assert(manifestTmpl.includes('android:versionCode="18608"'), 'Manifest template sets versionCode 18608 for v1.86.8');
+    assert(manifestTmpl.includes('android:versionCode="18611"'), 'Manifest template sets versionCode 18611 for v1.86.11');
     assert(!/<uses-sdk[^>]*maxSdkVersion/.test(manifestTmpl), 'Manifest template never caps <uses-sdk> maxSdkVersion');
     assert(manifestTmpl.includes('android:exported="true"'), 'Manifest template enforces android:exported="true" for Android 12+');
     assert(manifestTmpl.includes('android.permission.READ_MEDIA_IMAGES'), 'Manifest template includes scoped media images permission');
@@ -658,7 +658,7 @@ async function runTests() {
     const appManifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
     assert(appManifest.includes('android:minSdkVersion="24"'), 'App manifest enforces minSDK 24 (Android 7.0+)');
     assert(appManifest.includes('android:targetSdkVersion="34"'), 'App manifest enforces targetSDK 34');
-    assert(appManifest.includes('android:versionCode="18608"'), 'App manifest sets versionCode 18608 for v1.86.8');
+    assert(appManifest.includes('android:versionCode="18611"'), 'App manifest sets versionCode 18611 for v1.86.11');
     assert(!/<uses-sdk[^>]*maxSdkVersion/.test(appManifest), 'App manifest never caps <uses-sdk> maxSdkVersion');
     assert(fs.existsSync('android/app/src/main/res/values/styles.xml'), 'Android styles.xml defines AppTheme & AppTheme.NoActionBarFullscreen');
 
@@ -675,7 +675,7 @@ with zipfile.ZipFile('${apkPath}') as zf:
     magic = struct.unpack('<H', manifest_bytes[:2])[0]
     assert magic == 0x0003, f'Expected 0x0003 AXML magic, got {hex(magic)}'
     assert not manifest_bytes.startswith(b'<?xml'), 'AndroidManifest.xml must NOT be raw ASCII text'
-    assert b'1.86.8' in manifest_bytes or '1.86.8'.encode('utf-16le') in manifest_bytes, 'AndroidManifest.xml binary embeds version 1.86.8'
+    assert b'1.86.11' in manifest_bytes or '1.86.11'.encode('utf-16le') in manifest_bytes, 'AndroidManifest.xml binary embeds version 1.86.11'
 
     arsc_bytes = zf.read('resources.arsc')
     arsc_type = struct.unpack('<H', arsc_bytes[:2])[0]
@@ -893,20 +893,20 @@ print('VERIFIED')
 
     const htmlLatest = fs.readFileSync('index.html', 'utf8');
     for (const relAsset of [
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x64.exe',
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x86.exe',
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-mac-universal.dmg',
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.AppImage',
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-linux-x64.deb',
-      'https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/photorium.apk',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-Setup-win-x64.exe',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-Setup-win-x86.exe',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-mac-universal.dmg',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-linux-x64.AppImage',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-linux-x64.deb',
+      'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/photorium.apk',
     ]) {
       assert(htmlLatest.includes(relAsset), `index.html links directly to GitHub latest release asset: ${relAsset}`);
     }
     const landingLatest = fs.readFileSync('landing.html', 'utf8');
     assert(
       !landingLatest.includes('v1.58.0') &&
-        landingLatest.includes('https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x64.exe') &&
-        landingLatest.includes('https://github.com/Kirollos000/ShutterGlass-Studio/releases/latest/download/Photorium-Setup-win-x86.exe'),
+        landingLatest.includes('https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-Setup-win-x64.exe') &&
+        landingLatest.includes('https://github.com/photorium-app/Photorium-Studio/releases/latest/download/Photorium-Setup-win-x86.exe'),
       'landing.html links directly to GitHub latest release without stale v1.58.0 URLs'
     );
     assert(
@@ -956,7 +956,7 @@ print('VERIFIED')
               const art = await fetch(base + "/api/desktop/artifacts");
               const aj = await art.json();
               if (!aj.ok || !Array.isArray(aj.artifacts) || aj.artifacts.length < 6) throw new Error("bad artifacts json");
-              if (!aj.releasePageUrl || !aj.releasePageUrl.startsWith("https://github.com/Kirollos000/ShutterGlass-Studio/releases/")) {
+              if (!aj.releasePageUrl || !aj.releasePageUrl.startsWith("https://github.com/photorium-app/Photorium-Studio/releases/")) {
                 throw new Error("bad releasePageUrl: " + aj.releasePageUrl);
               }
               const win64 = aj.artifacts.find((x) => x.id === "win-x64");
@@ -1102,19 +1102,187 @@ print('VERIFIED')
       'NSIS installer fixes "Run Photorium" SE_ERR_NOASSOC and CI caches Electron/npm builds cleanly without skipping platforms'
     );
 
-    // 21f. Update Diagnostics, Custom Feed Fallback & v1.86.8 parity
+    // 21f. Update Diagnostics, Custom Feed Fallback, Repo Migration & v1.86.11 parity
     const verTxt = fs.readFileSync('VERSION', 'utf8').trim();
     const electronMain = fs.readFileSync('electron/main.cjs', 'utf8');
     const offlineJs = fs.readFileSync('public/static/js/18-indexeddb-offline.js', 'utf8');
+    const pubTs = fs.readFileSync('server/publish.ts', 'utf8');
+    const pubLandingHtml = fs.readFileSync('public/landing.html', 'utf8');
     assert(
-      verTxt === '1.86.8' &&
+      verTxt === '1.86.11' &&
+        ebYml.includes('owner: photorium-app') &&
+        ebYml.includes('repo: Photorium-Studio') &&
+        electronMain.includes("REPO_SLUG = 'photorium-app/Photorium-Studio'") &&
         electronMain.includes('targetLabel') &&
         electronMain.includes('customFeedWarning') &&
+        electronMain.includes('no_releases') &&
+        pubTs.includes("GITHUB_REPO_SLUG = 'photorium-app/Photorium-Studio'") &&
+        offlineJs.includes("REPO = 'photorium-app/Photorium-Studio'") &&
         offlineJs.includes('sg_custom_update_feed') &&
+        pubLandingHtml.includes('photorium-app/Photorium-Studio') &&
+        !electronMain.includes('ShutterGlass-Studio') &&
+        !pubTs.includes('ShutterGlass-Studio') &&
+        !offlineJs.includes('ShutterGlass-Studio') &&
+        !indexHtml.includes('ShutterGlass-Studio') &&
+        !pubLandingHtml.includes('ShutterGlass-Studio') &&
         indexHtml.includes('id="dsk-custom-feed-row"') &&
         indexHtml.includes('id="dsk-copy-upd-err-btn"'),
-      'v1.86.8 update diagnostics, custom feed fallthrough, Copy Error, and Retry UI are wired end-to-end'
+      'v1.86.11 repo migration to photorium-app/Photorium-Studio, update diagnostics, custom feed fallthrough, Copy Error, and Retry UI are wired end-to-end'
     );
+
+    // 22. Canon CR3 Robustness (mdat false markers, CTBO/PRVW uuid, stco/stsz), Zero-Copy Linking, ENOSPC Early-Stop & IndexedDB Closing-Connection Fix
+    {
+      const { extractEmbeddedJpeg, addPhotosBatchToLibrary, classifyImportError, isIsoBmff } = await import('../server/imageOps.js');
+      const { resolveOriginalPath, db: testDb } = await import('../server/db.js');
+      const sharpMod = (await import('../server/sharpCompat.js')).default;
+      const osMod = await import('os');
+
+      const makeBox = (type: string, body: Buffer): Buffer => {
+        const hdr = Buffer.alloc(8);
+        hdr.writeUInt32BE(8 + body.length, 0);
+        hdr.write(type, 4, 4, 'ascii');
+        return Buffer.concat([hdr, body]);
+      };
+      const makeSampleJpeg = async (w: number, h: number, r: number, g: number, b: number) =>
+        sharpMod({ create: { width: w, height: h, channels: 3, background: { r, g, b } } })
+          .jpeg({ quality: 88 })
+          .toBuffer();
+
+      const ftypBox = makeBox('ftyp', Buffer.concat([Buffer.from('crx ', 'ascii'), Buffer.alloc(4), Buffer.from('isomcrx ', 'ascii')]));
+      const fullPreviewJpg = await makeSampleJpeg(640, 480, 28, 120, 210);
+      const smallThumbJpg = await makeSampleJpeg(160, 120, 210, 120, 28);
+
+      // Build noisy fake mdat containing 400 bogus FF D8 FF E0 markers (previously hit 256/24 scan caps and threw ERR_IMPORT_DECODE_FAILED!)
+      const noiseMdatBody = Buffer.alloc(400 * 64 + 256);
+      for (let i = 0; i < 400; i++) {
+        const p = i * 64;
+        noiseMdatBody[p] = 0xff;
+        noiseMdatBody[p + 1] = 0xd8;
+        noiseMdatBody[p + 2] = 0xff;
+        noiseMdatBody[p + 3] = 0xe0;
+        noiseMdatBody[p + 4] = 0x12; // non-valid segment length -> bogus marker
+      }
+      const noisyMdatBox = makeBox('mdat', noiseMdatBody);
+
+      // 22a. Canon PRVW UUID (eaf42b5e-...) with 8-byte wrapper + 12-byte PRVW header AFTER noisy mdat
+      const prvwHdr = Buffer.alloc(16);
+      prvwHdr.writeUInt16BE(640, 4);
+      prvwHdr.writeUInt16BE(480, 6);
+      prvwHdr.writeUInt32BE(fullPreviewJpg.length, 12);
+      const prvwBox = makeBox('PRVW', Buffer.concat([prvwHdr, fullPreviewJpg]));
+      const prvwUuidHex = 'eaf42b5e1c984b88b9fbb7dc406e4d16';
+      const prvwUuidBox = makeBox('uuid', Buffer.concat([Buffer.from(prvwUuidHex, 'hex'), Buffer.alloc(8), prvwBox]));
+      const cr3NoisyPrvw = Buffer.concat([ftypBox, noisyMdatBox, prvwUuidBox]);
+      assert(isIsoBmff(cr3NoisyPrvw), 'isIsoBmff detects ftyp/crx Canon .CR3 container');
+      const extractedPrvw = await extractEmbeddedJpeg(cr3NoisyPrvw);
+      const extractedPrvwMeta = await sharpMod(extractedPrvw).metadata();
+      assert(
+        extractedPrvwMeta.width === 640 && extractedPrvwMeta.height === 480,
+        'CR3 parser extracts 640x480 PRVW JPEG placed AFTER noisy mdat with 400 bogus SOI markers'
+      );
+
+      // 22b. Canon CTBO 64-bit offset table + THMB vs full PRVW prioritization
+      const thmbBox = makeBox('THMB', Buffer.concat([Buffer.alloc(16), smallThumbJpg]));
+      const prvwOffset = ftypBox.length + noisyMdatBox.length;
+      const ctboEntry = Buffer.alloc(24);
+      ctboEntry.writeUInt32BE(1, 0); // count = 1
+      ctboEntry.writeUInt32BE(4, 4); // index 4 = PRVW
+      ctboEntry.writeUInt32BE(0, 8);
+      ctboEntry.writeUInt32BE(prvwOffset, 12);
+      ctboEntry.writeUInt32BE(0, 16);
+      ctboEntry.writeUInt32BE(prvwUuidBox.length, 20);
+      const ctboBox = makeBox('CTBO', ctboEntry);
+      const metaUuidHex = '85c0b687820f11e08111f4ce462b6a48';
+      const metaUuidBox = makeBox('uuid', Buffer.concat([Buffer.from(metaUuidHex, 'hex'), ctboBox, thmbBox]));
+      const cr3Ctbo = Buffer.concat([ftypBox, metaUuidBox, noisyMdatBox, prvwUuidBox]);
+      const cr3CtboFixOff = prvwOffset + metaUuidBox.length;
+      cr3Ctbo.writeUInt32BE(cr3CtboFixOff, ftypBox.length + 8 + 16 + 8 + 12);
+      const extractedCtbo = await extractEmbeddedJpeg(cr3Ctbo);
+      const extractedCtboMeta = await sharpMod(extractedCtbo).metadata();
+      assert(
+        extractedCtboMeta.width === 640 && extractedCtboMeta.height === 480,
+        'CR3 CTBO 64-bit offset table resolves full PRVW over smaller THMB preview'
+      );
+
+      // 22c. ENOSPC / ERR_DISK_FULL classification + zero-copy linked source_path + safe delete
+      const enospcErr = Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+      const enospcCls = classifyImportError(enospcErr, 'cr3');
+      assert(
+        enospcCls.code === 'ERR_DISK_FULL' && enospcCls.retryable === true,
+        'classifyImportError classifies ENOSPC as retryable ERR_DISK_FULL'
+      );
+
+      const tmpLinkDir = fs.mkdtempSync(path.join(osMod.tmpdir(), 'photorium-link-test-'));
+      const tmpCr3Path = path.join(tmpLinkDir, 'LINKED_TEST_IMG.CR3');
+      const uniqueCr3 = Buffer.concat([cr3NoisyPrvw, Buffer.from(`UNIQUE-${Date.now()}-${Math.random()}`)]);
+      fs.writeFileSync(tmpCr3Path, uniqueCr3);
+      const linkedBatch = await addPhotosBatchToLibrary(
+        [{
+          filename: 'LINKED_TEST_IMG.CR3',
+          ext: 'cr3',
+          sourcePath: tmpCr3Path,
+          allowLinkedSource: true,
+          readBuffer: () => fs.promises.readFile(tmpCr3Path),
+        }],
+        2
+      );
+      assert(linkedBatch.newIds.length === 1, 'Zero-copy linked CR3 imports cleanly via addPhotosBatchToLibrary');
+      const linkedId = linkedBatch.newIds[0];
+      const linkedRow = testDb.prepare('SELECT id, ext, source_path FROM photos WHERE id = ?').get(linkedId) as any;
+      const managedCopyPath = path.join('library', 'originals', `${linkedId}.cr3`);
+      assert(
+        linkedRow?.source_path === tmpCr3Path && !fs.existsSync(managedCopyPath) && resolveOriginalPath(linkedRow) === tmpCr3Path,
+        'Zero-copy linked desktop import stores source_path with zero bytes copied into library/originals'
+      );
+      // Clean up test DB row & thumb; verify external file remains untouched
+      testDb.prepare('DELETE FROM photos WHERE id = ?').run(linkedId);
+      try { fs.unlinkSync(path.join('library', 'thumbs', `${linkedId}.jpg`)); } catch {}
+      assert(fs.existsSync(tmpCr3Path), 'Linked source file remains intact on disk after catalog removal');
+
+      // 22d. Fast 12-file synthetic CR3 throughput benchmark
+      const tBench = Date.now();
+      const benchItems = Array.from({ length: 12 }, (_, idx) => {
+        const buf = Buffer.concat([ftypBox, noisyMdatBox, prvwUuidBox, Buffer.from(`BENCH-${Date.now()}-${idx}-${Math.random()}`)]);
+        return {
+          filename: `BENCH_${idx}.CR3`,
+          ext: 'cr3',
+          sourcePath: tmpCr3Path,
+          allowLinkedSource: true,
+          readBuffer: async () => buf,
+        };
+      });
+      const benchRes = await addPhotosBatchToLibrary(benchItems, 3);
+      const benchMs = Date.now() - tBench;
+      for (const id of benchRes.newIds) {
+        testDb.prepare('DELETE FROM photos WHERE id = ?').run(id);
+        try { fs.unlinkSync(path.join('library', 'thumbs', `${id}.jpg`)); } catch {}
+      }
+      try { fs.rmSync(tmpLinkDir, { recursive: true, force: true }); } catch {}
+      assert(
+        benchRes.newIds.length === 12 && benchRes.failedCount === 0 && benchMs < 4000,
+        `12 noisy CR3 files imported in ${benchMs}ms (${(benchMs / 12).toFixed(0)}ms/file) with 0 failures`
+      );
+
+      // 22e. IndexedDB closing-connection resilience, ENOSPC early-stop, & Electron native drag-drop wiring
+      const masksJs = fs.readFileSync('public/static/js/02-masks.js', 'utf8');
+      const preloadCjs = fs.readFileSync('electron/preload.cjs', 'utf8');
+      const dragDropJs = fs.readFileSync('public/static/js/53-drag-drop.js', 'utf8');
+      assert(
+        offlineJs.includes('db.onclose') &&
+          offlineJs.includes('db.onversionchange') &&
+          offlineJs.includes('runIdbOp') &&
+          offlineJs.includes('isClosingError') &&
+          offlineJs.includes('window.__SG_IMPORT_ACTIVE__') &&
+          masksJs.includes('diskFullStop') &&
+          masksJs.includes('triggerDiskFullStop') &&
+          masksJs.includes('/import?batch=1') &&
+          masksJs.includes('window.__SG_IMPORT_ACTIVE__=true') &&
+          preloadCjs.includes('webUtils') &&
+          preloadCjs.includes('getPathForFile') &&
+          dragDropJs.includes('getPathForFile'),
+        'IndexedDB closing-connection retry, ENOSPC early-stop with Retry, batch backup throttle, and Electron zero-copy drag-drop are wired cleanly'
+      );
+    }
   }
 
   console.log(`\n==============================================`);

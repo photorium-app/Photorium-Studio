@@ -351,6 +351,27 @@
     const dt = ev.dataTransfer;
     hideOverlay();
     try {
+      const getNativePath = window.__PHOTORIUM_DESKTOP__ && typeof window.__PHOTORIUM_DESKTOP__.getPathForFile === 'function'
+        ? window.__PHOTORIUM_DESKTOP__.getPathForFile
+        : null;
+      if (getNativePath && typeof window.runDesktopFolderPaths === 'function' && dt && dt.files && dt.files.length) {
+        const nativePaths = [];
+        const rawDropped = Array.from(dt.files);
+        let hasPresetOrLcp = false;
+        for (const f of rawDropped) {
+          const n = String(f.name || '');
+          if (PRESET_EXT_RE.test(n) || LCP_EXT_RE.test(n)) {
+            hasPresetOrLcp = true;
+            break;
+          }
+          const p = getNativePath(f);
+          if (p) nativePaths.push(p);
+        }
+        if (!hasPresetOrLcp && nativePaths.length === rawDropped.length) {
+          await window.runDesktopFolderPaths(nativePaths);
+          return;
+        }
+      }
       const files = await collectDroppedFiles(dt);
       await handleDroppedFiles(files);
     } catch (err) {

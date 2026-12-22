@@ -10,12 +10,15 @@ import {
   LIB_ROOT,
   MODELS_DIR,
   db,
+  getFreeDiskBytes,
   getPhotoRow,
   getReleaseVersion,
+  isPathInsideLibrary,
   libPath,
   listBackups,
   makeBackup,
   autoBackup,
+  resolveOriginalPath,
   sourceId,
   type PhotoRow,
 } from './db.js';
@@ -51,11 +54,26 @@ function ensureImportTmpDir(): string {
   return IMPORT_TMP_DIR;
 }
 
+// Reclaim orphaned multer temp files left behind by interrupted or ENOSPC-aborted imports
+try {
+  if (fs.existsSync(IMPORT_TMP_DIR)) {
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    for (const entry of fs.readdirSync(IMPORT_TMP_DIR)) {
+      if (!entry.startsWith('imp-')) continue;
+      const full = path.join(IMPORT_TMP_DIR, entry);
+      try {
+        const st = fs.statSync(full);
+        if (st.isFile() && st.mtimeMs < cutoff) fs.unlinkSync(full);
+      } catch {}
+    }
+  }
+} catch {}
+
 function computeImportWorkerCount(hasHeavyRaw: boolean): number {
   const cpus = Math.max(1, os.cpus().length);
   const freeGb = os.freemem() / 1024 ** 3;
   if (process.arch === 'ia32' || freeGb < 1.2) return 1;
-  if (hasHeavyRaw) return Math.max(1, Math.min(3, Math.floor(cpus / 2) || 2));
+  if (hasHeavyRaw) return Math.max(2, Math.min(freeGb >= 3 ? 4 : 3, Math.floor(cpus / 2) || 2));
   return Math.max(2, Math.min(5, cpus - 1));
 }
 
@@ -506,16 +524,19 @@ self.addEventListener('fetch', (event) => {
       return;
     }
 
+    const copyOriginals = Boolean(req.body?.copyOriginals);
     const batchRes = await addPhotosBatchToLibrary(
       discovered.map((f) => ({
         filename: f.filename,
         ext: f.ext,
         keywords,
+        sourcePath: f.absPath,
+        allowLinkedSource: !copyOriginals,
         readBuffer: () => fs.promises.readFile(f.absPath),
       })),
       workers
     );
-    if (batchRes.newIds.length || batchRes.ids.length) autoBackup(300).catch(() => {});
+    if (batchRes.newIds.length || batchRes.ids.length) autoBackup(600).catch(() => {});
     res.json({
       ids: batchRes.ids,
       new: batchRes.newIds,
@@ -527,14 +548,38 @@ self.addEventListener('fetch', (event) => {
       totalReceived: batchRes.totalReceived,
       errors: batchRes.errors,
       errorItems: batchRes.errorItems,
+      stoppedEarly: Boolean(batchRes.stoppedEarly),
+      stoppedReason: batchRes.stoppedReason || undefined,
+      linkedMode: !copyOriginals,
       processed: discovered.length,
       workers,
       estimatedSeconds,
     });
   });
 
-  // Import & Library CRUD (disk-backed temp files, no 200-file cap, serialized SQLite batch transactions)
+  // Import & Library CRUD (disk-backed temp files with zero-copy rename, no 200-file cap, serialized SQLite batch transactions)
   app.post('/import', (req: Request, res: Response) => {
+    const freeBytes = getFreeDiskBytes(LIB_ROOT);
+    if (freeBytes !== null && freeBytes < 64 * 1024 * 1024) {
+      const freeMb = (freeBytes / (1024 * 1024)).toFixed(0);
+      const msg = `Storage is full (${freeMb} MB free). Free disk space and click Retry.`;
+      res.status(507).json({
+        ids: [],
+        new: [],
+        duplicateIds: [],
+        duplicates: 0,
+        importedCount: 0,
+        skippedDuplicates: 0,
+        failedCount: 0,
+        totalReceived: 0,
+        stoppedEarly: true,
+        stoppedReason: msg,
+        errors: [msg],
+        errorItems: [{ filename: 'storage', code: 'ERR_DISK_FULL', reason: msg, retryable: true }],
+      });
+      return;
+    }
+
     upload.any()(req, res, async (uploadErr: any) => {
       if (uploadErr) {
         const filesToClean = ((req.files as Express.Multer.File[]) || []);
@@ -543,7 +588,7 @@ self.addEventListener('fetch', (event) => {
         }
         const msg = uploadErr?.message || 'Upload size/format rejected by server';
         const code = /ENOSPC|no space/i.test(msg) ? 'ERR_DISK_FULL' : 'ERR_IMPORT_DECODE_FAILED';
-        res.status(400).json({
+        res.status(code === 'ERR_DISK_FULL' ? 507 : 400).json({
           ids: [],
           new: [],
           duplicateIds: [],
@@ -552,6 +597,8 @@ self.addEventListener('fetch', (event) => {
           skippedDuplicates: 0,
           failedCount: Math.max(1, filesToClean.length),
           totalReceived: filesToClean.length,
+          stoppedEarly: code === 'ERR_DISK_FULL',
+          stoppedReason: code === 'ERR_DISK_FULL' ? msg : undefined,
           errors: [msg],
           errorItems: [{ filename: 'upload', code, reason: msg, retryable: true }],
         });
@@ -559,6 +606,7 @@ self.addEventListener('fetch', (event) => {
       }
       const files = ((req.files as Express.Multer.File[]) || []).filter((f) => f && (Buffer.isBuffer(f.buffer) || f.path));
       const keywords = String(req.body?.keywords || '').trim().slice(0, 400);
+      const skipBackup = req.query?.batch === '1' || req.body?.skipBackup === '1';
       const hasHeavyRaw = files.some((f) => {
         const ext = (path.extname(f.originalname || '').slice(1) || '').toLowerCase();
         return RAW_EXTS.has(ext) || (f.size || 0) > 8 * 1024 * 1024;
@@ -574,6 +622,7 @@ self.addEventListener('fetch', (event) => {
               filename,
               ext,
               keywords,
+              tempPath: f.path || undefined,
               readBuffer: async () => {
                 if (Buffer.isBuffer(f.buffer)) return f.buffer;
                 return fs.promises.readFile(f.path);
@@ -582,8 +631,8 @@ self.addEventListener('fetch', (event) => {
           }),
           concurrency
         );
-        if (batchRes.newIds.length || batchRes.ids.length) {
-          autoBackup(300).catch(() => {});
+        if (!skipBackup && (batchRes.newIds.length || batchRes.ids.length)) {
+          autoBackup(600).catch(() => {});
         }
         res.json({
           ids: batchRes.ids,
@@ -596,12 +645,14 @@ self.addEventListener('fetch', (event) => {
           skippedDuplicates: batchRes.skippedDuplicates,
           failedCount: batchRes.failedCount,
           totalReceived: batchRes.totalReceived,
+          stoppedEarly: Boolean(batchRes.stoppedEarly),
+          stoppedReason: batchRes.stoppedReason || undefined,
           workers: concurrency,
         });
       } catch (err: any) {
         const msg = err?.message || 'Batch import failed';
         const code = /ENOSPC|no space/i.test(msg) ? 'ERR_DISK_FULL' : /locked|busy/i.test(msg) ? 'ERR_DB_LOCKED' : 'ERR_APP_INTERNAL';
-        res.status(500).json({
+        res.status(code === 'ERR_DISK_FULL' ? 507 : 500).json({
           ids: [],
           new: [],
           duplicateIds: [],
@@ -610,6 +661,8 @@ self.addEventListener('fetch', (event) => {
           skippedDuplicates: 0,
           failedCount: files.length,
           totalReceived: files.length,
+          stoppedEarly: code === 'ERR_DISK_FULL',
+          stoppedReason: code === 'ERR_DISK_FULL' ? msg : undefined,
           errors: [msg],
           errorItems: files.map((f) => ({
             filename: f.originalname || 'photo',
@@ -620,7 +673,7 @@ self.addEventListener('fetch', (event) => {
         });
       } finally {
         for (const f of files) {
-          if (f.path) {
+          if (f.path && fs.existsSync(f.path)) {
             try { await fs.promises.unlink(f.path); } catch {}
           }
         }
@@ -776,7 +829,7 @@ self.addEventListener('fetch', (event) => {
       return;
     }
     const sid = sourceId(r);
-    const origPath = libPath('originals', sid, r.ext);
+    const origPath = resolveOriginalPath(r);
     const thumbPath = libPath('thumbs', sid);
     let fileSize = 0;
     let existsOnDisk = false;
@@ -857,19 +910,20 @@ self.addEventListener('fetch', (event) => {
     for (const r of masterRows) {
       const origP = libPath('originals', r.id, r.ext);
       const thumbP = libPath('thumbs', r.id);
+      const canTouchOrig = isPathInsideLibrary(origP) && fs.existsSync(origP);
       if (mode === 'library') {
         // Keep original file intact on disk; only remove catalog entry & derived thumbnail
         if (fs.existsSync(thumbP)) {
           try { fs.unlinkSync(thumbP); } catch {}
         }
       } else if (mode === 'trash') {
-        // Return paths so Electron shell.trashItem can move to OS Recycle Bin / Trash; remove derived thumbnail
-        if (fs.existsSync(origP)) filePathsForTrash.push(origP);
+        // Only trash library-managed copies (never remove linked external user source files)
+        if (canTouchOrig) filePathsForTrash.push(origP);
         if (fs.existsSync(thumbP)) {
           try { fs.unlinkSync(thumbP); } catch {}
         }
       } else {
-        for (const p of [thumbP, origP]) {
+        for (const p of [thumbP, ...(canTouchOrig ? [origP] : [])]) {
           if (fs.existsSync(p)) {
             try {
               fs.unlinkSync(p);
@@ -965,7 +1019,7 @@ self.addEventListener('fetch', (event) => {
       res.status(404).send('not found');
       return;
     }
-    const origPath = libPath('originals', sourceId(r), r.ext);
+    const origPath = resolveOriginalPath(r);
     if (!fs.existsSync(origPath)) {
       res.status(404).send('not found');
       return;
@@ -1111,7 +1165,7 @@ self.addEventListener('fetch', (event) => {
     let out = jpg;
     try {
       if (opts.meta !== 'none') {
-        const origPath = libPath('originals', sourceId(r), r.ext);
+        const origPath = resolveOriginalPath(r);
         let srcMeta: SourceMetadataInfo | null = null;
         if (fs.existsSync(origPath)) {
           srcMeta = await extractSourceMetadata(fs.readFileSync(origPath), r.ext);
@@ -1200,7 +1254,7 @@ self.addEventListener('fetch', (event) => {
       res.status(404).json({ error: 'Photo not found' });
       return;
     }
-    const origPath = libPath('originals', sourceId(r), r.ext);
+    const origPath = resolveOriginalPath(r);
     if (!fs.existsSync(origPath)) {
       res.status(404).json({ error: 'Original file not found' });
       return;
@@ -1293,7 +1347,7 @@ self.addEventListener('fetch', (event) => {
       res.status(404).json({ error: 'Photo not found' });
       return;
     }
-    const origPath = libPath('originals', sourceId(r), r.ext);
+    const origPath = resolveOriginalPath(r);
     if (!fs.existsSync(origPath)) {
       res.status(404).json({ error: 'Original file missing' });
       return;
@@ -1345,7 +1399,7 @@ self.addEventListener('fetch', (event) => {
       res.status(404).json({ error: 'Photo not found' });
       return;
     }
-    const origPath = libPath('originals', sourceId(r), r.ext);
+    const origPath = resolveOriginalPath(r);
     if (!fs.existsSync(origPath)) {
       res.status(404).json({ error: 'Original file missing' });
       return;
@@ -1426,7 +1480,7 @@ self.addEventListener('fetch', (event) => {
 
     (async () => {
       try {
-        const origPath = libPath('originals', sourceId(r), r.ext);
+        const origPath = resolveOriginalPath(r);
         const { prepareSourceBuffer } = await import('./imageOps.js');
         const src = await prepareSourceBuffer(fs.readFileSync(origPath), r.ext);
         const meta = await sharp(src).rotate().metadata();
@@ -1506,7 +1560,7 @@ self.addEventListener('fetch', (event) => {
     let failed = 0;
     for (const r of rows) {
       try {
-        const data = fs.readFileSync(libPath('originals', r.id, r.ext));
+        const data = fs.readFileSync(resolveOriginalPath(r));
         const { sharpScore } = await generateThumbAndScore(data, r.ext);
         const x = await readExifFields(data, r.ext);
         db.prepare('UPDATE photos SET taken=?, camera=?, lens=?, focal=?, fnum=?, shutter=?, iso=?, sharp=? WHERE id=?').run(
@@ -1531,8 +1585,8 @@ self.addEventListener('fetch', (event) => {
   app.get('/integrity', (_req: Request, res: Response) => {
     const check = db.pragma('integrity_check') as { integrity_check: string }[];
     const ok = check[0]?.integrity_check || 'ok';
-    const ms = db.prepare('SELECT id, ext FROM photos WHERE master IS NULL').all() as { id: number; ext: string }[];
-    const missingOriginals = ms.filter((m) => !fs.existsSync(libPath('originals', m.id, m.ext))).length;
+    const ms = db.prepare('SELECT id, ext, source_path FROM photos WHERE master IS NULL').all() as { id: number; ext: string; source_path?: string | null }[];
+    const missingOriginals = ms.filter((m) => !fs.existsSync(resolveOriginalPath(m))).length;
     const missingThumbs = ms.filter((m) => !fs.existsSync(libPath('thumbs', m.id))).length;
     let freeGb = 50;
     try {
@@ -1678,7 +1732,7 @@ self.addEventListener('fetch', (event) => {
       res.status(404).json({ error: 'Photo not found' });
       return;
     }
-    const origPath = libPath('originals', sourceId(r), r.ext);
+    const origPath = resolveOriginalPath(r);
     let srcMeta: SourceMetadataInfo | null = null;
     if (fs.existsSync(origPath)) {
       srcMeta = await extractSourceMetadata(fs.readFileSync(origPath), r.ext);

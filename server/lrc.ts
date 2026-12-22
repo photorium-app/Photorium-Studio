@@ -10,6 +10,7 @@ import {
   db,
   getPhotoRow,
   libPath,
+  resolveOriginalPath,
   sourceId,
 } from './db.js';
 import {
@@ -616,7 +617,7 @@ export function registerLrcRoutes(app: Express): void {
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
         const sid = sourceId(r);
-        const data = fs.readFileSync(libPath('originals', sid, r.ext));
+        const data = fs.readFileSync(resolveOriginalPath(r));
         const dec = await decodeSrgbRgbBuffer(data, r.ext, maxEdge);
         let rawRgb = dec.rgb;
         let w = dec.width;
@@ -688,7 +689,7 @@ export function registerLrcRoutes(app: Express): void {
 
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i];
-        const data = fs.readFileSync(libPath('originals', sourceId(r), r.ext));
+        const data = fs.readFileSync(resolveOriginalPath(r));
         const dec = await decodeSrgbRgbBuffer(data, r.ext, maxEdge);
         if (i === 0) {
           baseH = dec.height;
@@ -853,7 +854,7 @@ export function registerLrcRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const data = fs.readFileSync(libPath('originals', sourceId(r), r.ext));
+      const data = fs.readFileSync(resolveOriginalPath(r));
       const dec = await decodeSrgbRgbBuffer(data, r.ext, 2000);
       const rw = Math.max(2, Math.min(4096, Math.round(dec.width * 2)));
       const rh = Math.max(2, Math.min(4096, Math.round(dec.height * 2)));
@@ -1009,8 +1010,8 @@ export function registerLrcRoutes(app: Express): void {
   });
 
   app.get('/api/lrc/integrity/missing', (_req: Request, res: Response) => {
-    const masters = db.prepare('SELECT id, filename, ext FROM photos WHERE master IS NULL').all() as { id: number; filename: string; ext: string }[];
-    const missing = masters.filter((m) => !fs.existsSync(libPath('originals', m.id, m.ext)));
+    const masters = db.prepare('SELECT id, filename, ext, source_path FROM photos WHERE master IS NULL').all() as { id: number; filename: string; ext: string; source_path?: string | null }[];
+    const missing = masters.filter((m) => !fs.existsSync(resolveOriginalPath(m)));
     res.json({ total: masters.length, missing });
   });
 
@@ -1078,7 +1079,7 @@ export function registerLrcRoutes(app: Express): void {
     if (photoId > 0) {
       const r = getPhotoRow(photoId);
       if (r) {
-        const origPath = libPath('originals', sourceId(r), r.ext);
+        const origPath = resolveOriginalPath(r);
         if (fs.existsSync(origPath)) {
           srcMeta = await extractSourceMetadata(fs.readFileSync(origPath), r.ext);
         } else {
@@ -1373,8 +1374,7 @@ export function registerLrcRoutes(app: Express): void {
 
     const items: { caption: string; exif: string; dataUri: string }[] = [];
     for (const r of rows.slice(0, 60)) {
-      const sid = r.master || r.id;
-      const p = libPath('originals', sid, r.ext);
+      const p = resolveOriginalPath({ id: Number(r.id), master: r.master, ext: r.ext, source_path: r.source_path });
       if (!fs.existsSync(p)) continue;
       try {
         const dec = await decodeSrgbRgbBuffer(fs.readFileSync(p), r.ext, 1200);
@@ -1429,7 +1429,7 @@ export function registerLrcRoutes(app: Express): void {
     for (const pid of ids) {
       const r = getPhotoRow(pid);
       if (!r) continue;
-      const p = libPath('originals', sourceId(r), r.ext);
+      const p = resolveOriginalPath(r);
       if (!fs.existsSync(p)) continue;
       const dec = await decodeSrgbRgbBuffer(fs.readFileSync(p), r.ext, 2400);
       const outName = `${String(r.filename || `photo-${pid}`).replace(/\.[^.]+$/, '')}-published.jpg`;

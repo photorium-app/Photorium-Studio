@@ -105,7 +105,7 @@ function histo(){if(HQ)return;const w0=90-(performance.now()-HT);if(w0>0){HQ=set
  hgx.globalCompositeOperation='source-over';hn.textContent='Shadows clipped '+(100*lo/n).toFixed(1)+'%  |  Highlights clipped '+(100*hi/n).toFixed(1)+'%'})}
 // history
 let hist=[],hx=-1;const snap=()=>JSON.stringify({V,pts,masks,layers});
-function syncHistUI(){const canUn=hx>0,canRe=hx>=0&&hx<hist.length-1;if(typeof un!=='undefined'&&un){un.setAttribute('aria-disabled',canUn?'false':'true');un.title=canUn?`Undo (step ${hx+1}/${hist.length})`:'Undo (at earliest edit state)';un.dataset.step=`${Math.max(0,hx+1)}/${hist.length}`}if(typeof re!=='undefined'&&re){re.setAttribute('aria-disabled',canRe?'false':'true');re.title=canRe?`Redo (step ${hx+2}/${hist.length})`:'Redo (at latest edit state)';re.dataset.step=`${Math.max(0,hx+1)}/${hist.length}`}}
+function syncHistUI(){const canUn=Boolean(typeof loaded!=='undefined'&&loaded&&hx>0),canRe=Boolean(typeof loaded!=='undefined'&&loaded&&hx>=0&&hx<hist.length-1);if(typeof un!=='undefined'&&un){un.disabled=!canUn;un.setAttribute('aria-disabled',canUn?'false':'true');un.title=canUn?`Undo (step ${hx+1}/${hist.length})`:'Undo (no earlier edit steps)';un.dataset.step=`${Math.max(0,hx+1)}/${hist.length}`}if(typeof re!=='undefined'&&re){re.disabled=!canRe;re.setAttribute('aria-disabled',canRe?'false':'true');re.title=canRe?`Redo (step ${hx+2}/${hist.length})`:'Redo (no later edit steps)';re.dataset.step=`${Math.max(0,hx+1)}/${hist.length}`}}
 function push(){const s=snap();if(hist[hx]===s){syncHistUI();return}hist=hist.slice(0,hx+1);hist.push(s);if(hist.length>150)hist=hist.slice(-150);hx=hist.length-1;syncHistUI();queueSave();window.dispatchEvent(new CustomEvent('sg:history-changed',{detail:{hx,length:hist.length}}))}
 function load(s){const o=JSON.parse(s);V=o.V;pts=o.pts;masks=o.masks;layers=lyFix(o.layers);sel=Math.min(sel,masks.length-1);masks.forEach(m=>m.t=='br'&&renderBrush(m));dnDirty=true;brushDirty=true;sync();ui();draw();syncHistUI();if(window.sgOnboardingAcademy&&typeof window.sgOnboardingAcademy.syncBeginnerPanelValues==='function')window.sgOnboardingAcademy.syncBeginnerPanelValues();window.dispatchEvent(new CustomEvent('sg:history-changed',{detail:{hx,length:hist.length}}))}
 function sync(){for(const k in EL){EL[k].value=V[k]*SC[k];paint(EL[k])}if(typeof cmSync=='function')cmSync();if(typeof ccSync=='function')ccSync();if(typeof apSync=='function')apSync();ifl.checked=V.fl>0;if(typeof ifv!=='undefined'&&ifv)ifv.checked=V.fv>0;lyRender()}
@@ -212,73 +212,381 @@ cv.ondblclick=e=>{const [x,y]=cp(e);const i=pts.findIndex(p=>Math.hypot(p[0]-x,p
 const IMPUI=(()=>{const css=document.createElement('style');css.textContent=`#impov{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:10000;min-width:300px;max-width:min(520px,92vw);padding:14px 16px;border-radius:14px;background:rgba(8,14,34,.92);border:1px solid rgba(61,214,255,.45);box-shadow:0 10px 40px rgba(0,0,0,.55),0 0 18px rgba(61,214,255,.18);color:#e6eefc;font:13px system-ui,sans-serif;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 #impov[hidden]{display:none}#impov .ir{display:flex;align-items:center;gap:10px}#impov .sp{width:20px;height:20px;border-radius:50%;border:3px solid rgba(61,214,255,.25);border-top-color:#3dd6ff;animation:impspin .8s linear infinite;flex:none}
 #impov.done .sp{animation:none;border-color:#3dd6ff;position:relative}#impov.done .sp:after{content:"\u2713";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:#3dd6ff}
-#impov .tx{flex:1;min-width:0}#impov .nm{opacity:.7;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-#impov .bar{height:7px;border-radius:5px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}#impov .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3dd6ff,#8b5cf6);transition:width .25s}
-#impov button{flex:none;padding:3px 10px}@keyframes impspin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#impov .sp{animation-duration:2.4s}}`;document.head.appendChild(css);
+#impov .tx{flex:1;min-width:0}#impov .nm{opacity:.75;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#impov .meta{opacity:.68;font-size:10.5px;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#impov .bar{height:7px;border-radius:5px;background:rgba(255,255,255,.1);margin-top:8px;overflow:hidden}#impov .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3dd6ff,#8b5cf6);transition:width .2s}
+#impov.has-err{border-color:rgba(255,95,109,.55);border-left:4px solid #ff5f6d}
+#impov.has-err .bar i{background:linear-gradient(90deg,#f5b942,#ff5f6d)}
+#impov button{flex:none;padding:3px 10px}@keyframes impspin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#impov .sp{animation-duration:2.4s}}
+#sg-imp-fail-dlg{width:min(640px,94vw);max-height:84vh;padding:18px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(15,19,30,.98);color:#f1f5f9}
+#sg-imp-fail-dlg::backdrop{background:rgba(4,7,15,.65);backdrop-filter:blur(4px)}
+.sg-if-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.sg-if-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px}
+.sg-if-pill{padding:3px 9px;border-radius:6px;background:rgba(255,255,255,.08);font-weight:600}
+.sg-if-pill.ok{background:rgba(52,211,153,.15);color:#6ee7b7}.sg-if-pill.dup{background:rgba(245,185,66,.15);color:#fcd34d}.sg-if-pill.err{background:rgba(255,95,109,.18);color:#ff9aa3}
+.sg-if-list{max-height:46vh;overflow:auto;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(0,0,0,.22);padding:6px;margin-top:8px}
+.sg-if-row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.07);font-size:12px;align-items:center}
+.sg-if-row:last-child{border-bottom:0}
+.sg-if-fn{font-weight:600;word-break:break-word;color:#fff}
+.sg-if-rs{font-size:11.5px;color:#cbd5e1;margin-top:2px;word-break:break-word}
+.sg-if-code{font:600 10.5px/1.2 ui-monospace,Consolas,monospace;padding:2px 6px;border-radius:4px;background:rgba(255,95,109,.16);color:#ff9aa3;border:1px solid rgba(255,95,109,.35)}
+.sg-if-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}`;document.head.appendChild(css);
  const el=document.createElement('div');el.id='impov';el.hidden=true;el.setAttribute('role','status');el.setAttribute('aria-live','polite');
- el.innerHTML='<div class=ir><div class=sp></div><div class=tx><b class=t1></b><div class=nm></div></div><button class=cx>Cancel</button></div><div class=bar><i></i></div>';document.body.appendChild(el);
- const q=x=>el.querySelector(x);return{el,show(){el.hidden=false;el.classList.remove('done')},set(t,n,p){q('.t1').textContent=t;q('.nm').textContent=n||'';q('.bar i').style.width=Math.round(p*100)+'%'},
-  done(t){el.classList.add('done');q('.t1').textContent=t;q('.nm').textContent='';q('.bar i').style.width='100%';q('.cx').hidden=true;setTimeout(()=>{el.hidden=true;q('.cx').hidden=false},2600)},hide(){el.hidden=true},cancel:q('.cx')}})();
+ el.innerHTML='<div class=ir><div class=sp></div><div class=tx><b class=t1></b><div class=nm></div></div><button type=button class=rt hidden>Retry</button><button type=button class=vf hidden>Details / Retry</button><button type=button class=ps>Pause</button><button type=button class=cx>Cancel</button><button type=button class=cl hidden>Close</button></div><div class=bar><i></i></div><div class=meta></div>';document.body.appendChild(el);
+ const q=x=>el.querySelector(x);let hideTimer=0;
+ q('.cl').onclick=()=>{clearTimeout(hideTimer);el.hidden=true};
+ return{el,show(){clearTimeout(hideTimer);el.hidden=false;el.classList.remove('done','has-err');q('.ps').hidden=false;q('.ps').textContent='Pause';q('.cx').hidden=false;q('.cx').disabled=false;q('.rt').hidden=true;q('.vf').hidden=true;q('.cl').hidden=true;q('.meta').textContent=''},
+  set(t,n,p,meta){q('.t1').textContent=t;q('.nm').textContent=n||'';q('.bar i').style.width=Math.max(0,Math.min(100,Math.round(p*100)))+'%';if(meta!==undefined)q('.meta').textContent=meta},
+  done(t,meta,opts={}){clearTimeout(hideTimer);el.classList.add('done');const hasErr=Boolean(opts.hasErrors);el.classList.toggle('has-err',hasErr);q('.t1').textContent=t;q('.nm').textContent='';q('.bar i').style.width='100%';q('.ps').hidden=true;q('.cx').hidden=true;q('.rt').hidden=!(hasErr&&typeof opts.onRetry==='function');q('.rt').textContent=opts.retryLabel||'Retry Failed';q('.vf').hidden=!hasErr;q('.cl').hidden=!hasErr;if(meta!==undefined)q('.meta').textContent=meta;if(opts.onRetry)q('.rt').onclick=opts.onRetry;if(opts.onViewErrors)q('.vf').onclick=opts.onViewErrors;if(!hasErr){hideTimer=setTimeout(()=>{el.hidden=true;q('.cx').hidden=false;q('.ps').hidden=false},3800)}},
+  hide(){clearTimeout(hideTimer);el.hidden=true},cancel:q('.cx'),pause:q('.ps'),viewFail:q('.vf'),retry:q('.rt')}})();
 (()=>{try{const savedSz=localStorage.getItem('sg.sz');if(savedSz&&[...sz.options].some(o=>o.value==savedSz))sz.value=savedSz;else if(window.matchMedia&&window.matchMedia('(max-width: 1024px)').matches)sz.value='1400'}catch(_){}sz.addEventListener('change',()=>{try{localStorage.setItem('sg.sz',sz.value)}catch(_){}})})();
-f.onchange=async()=>{if(!f.files.length)return;const files=[...f.files];f.value='';let stop=false,ac=null;
- IMPUI.cancel.onclick=()=>{stop=true;IMPUI.cancel.disabled=true;try{if(ac)ac.abort()}catch(_){}};IMPUI.cancel.disabled=false;
- const RAW_RE=/\.(cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw|tif|tiff)$/i;
- const chunks=[];
- let curBatch=[],curBytes=0;
+const IMP_FMT_TIME=s=>{s=Math.max(0,Math.round(s||0));if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;return r?`${m}m ${r}s`:`${m}m`};
+const IMP_RAW_RE=/\.(cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw|tif|tiff)$/i;
+const IMP_OK_RE=/\.(jpe?g|png|webp|gif|bmp|tiff?|avif|heic|heif|cr2|cr3|nef|arw|dng|raf|orf|rw2|pef|srw)$/i;
+const IMP_FMT_BYTES=b=>{if(!b)return '0 B';if(b<1024*1024)return (b/1024).toFixed(0)+' KB';if(b<1024*1024*1024)return (b/(1024*1024)).toFixed(1)+' MB';return (b/(1024*1024*1024)).toFixed(2)+' GB'};
+const IMP_ESC=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+window.__SG_FAILED_IMPORTS__=[];
+function openImportSummaryDrawer(summary){
+ const s=summary||{importedCount:0,skippedDuplicates:0,failedCount:0,total:0,errorItems:[],retryFiles:[]};
+ let dlg=document.getElementById('sg-imp-fail-dlg');
+ if(!dlg){
+  dlg=document.createElement('dialog');dlg.id='sg-imp-fail-dlg';
+  document.body.appendChild(dlg);
+ }
+ const solBase=typeof window.sgGetTroubleshootUrl==='function'?window.sgGetTroubleshootUrl:'';
+ const renderList=(filterText='')=>{
+  const q=filterText.trim().toLowerCase();
+  const rows=(s.errorItems||[]).filter(it=>!q||String(it.filename||'').toLowerCase().includes(q)||String(it.code||'').toLowerCase().includes(q)||String(it.reason||'').toLowerCase().includes(q));
+  const box=dlg.querySelector('#sg-if-list');if(!box)return;
+  if(!rows.length){box.innerHTML='<div style="padding:14px;text-align:center;color:#94a3b8;font-size:12px">'+(s.errorItems.length?'No matching failed files.':'No failures recorded.')+'</div>';return}
+  box.innerHTML=rows.map(it=>{
+   const code=it.code||'ERR_IMPORT_DECODE_FAILED';
+   const url=solBase?solBase(code):('/landing.html#troubleshoot-'+code);
+   return `<div class="sg-if-row"><div><div class="sg-if-fn">${IMP_ESC(it.filename)}</div><div class="sg-if-rs">${IMP_ESC(it.reason||'Import failed')}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="sg-if-code">${IMP_ESC(code)}</span><a href="${IMP_ESC(url)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:#7dd3fc;text-decoration:underline">Solutions &rarr;</a></div></div>`;
+  }).join('');
+ };
+ const canRetry=Array.isArray(s.retryFiles)&&s.retryFiles.length>0;
+ dlg.innerHTML=`
+  <div class="sg-if-head">
+   <h3 style="margin:0;font-size:15px">Import Summary (${s.failedCount?s.failedCount+' Failed':'Complete'})</h3>
+   <button type="button" id="sg-if-x" aria-label="Close summary">&times;</button>
+  </div>
+  <div class="sg-if-stats">
+   <span class="sg-if-pill ok">Imported: ${s.importedCount}</span>
+   <span class="sg-if-pill dup">Skipped (duplicates): ${s.skippedDuplicates}</span>
+   <span class="sg-if-pill err">Failed: ${s.failedCount}</span>
+   <span class="sg-if-pill">Total selected: ${s.total}</span>
+  </div>
+  <input type="search" id="sg-if-filter" placeholder="Filter failed files by name, error code, or reason..." style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.3);color:#fff;font-size:12px">
+  <div class="sg-if-list" id="sg-if-list"></div>
+  <div class="sg-if-acts">
+   <button type="button" id="sg-if-copy">Copy Error Report</button>
+   ${canRetry?`<button type="button" id="sg-if-retry" style="background:rgba(61,214,255,.22);border-color:rgba(61,214,255,.5);color:#fff;font-weight:700">Retry Failed (${s.retryFiles.length})</button>`:''}
+   <button type="button" id="sg-if-close">Close</button>
+  </div>
+ `;
+ renderList('');
+ dlg.querySelector('#sg-if-filter').oninput=e=>renderList(e.target.value||'');
+ dlg.querySelector('#sg-if-x').onclick=()=>dlg.close();
+ dlg.querySelector('#sg-if-close').onclick=()=>dlg.close();
+ dlg.querySelector('#sg-if-copy').onclick=async(ev)=>{
+  const txt=[`Photorium Import Report`,`Imported: ${s.importedCount}`,`Skipped duplicates: ${s.skippedDuplicates}`,`Failed: ${s.failedCount}`,`Total: ${s.total}`,'',...(s.errorItems||[]).map(it=>`- ${it.filename} [${it.code}]: ${it.reason}`)].join('\n');
+  const ok=window.sgCopyText?await window.sgCopyText(txt):false;
+  ev.target.textContent=ok?'Copied!':'Copy failed';
+  setTimeout(()=>{ev.target.textContent='Copy Error Report'},1800);
+ };
+ const retryBtn=dlg.querySelector('#sg-if-retry');
+ if(retryBtn){
+  retryBtn.onclick=()=>{
+   const retryList=[...s.retryFiles];
+   dlg.close();
+   runBatchFileImport(retryList,{isRetry:true});
+  };
+ }
+ try{if(!dlg.open)dlg.showModal()}catch(_){dlg.setAttribute('open','')}
+}
+window.openImportSummaryDrawer=openImportSummaryDrawer;
+async function runBatchFileImport(rawFileList,opts={}){
+ const allInput=[...(rawFileList||[])].filter(Boolean);
+ const skippedUnsupported=allInput.filter(x=>!(IMP_OK_RE.test(x.name||'')||(x.type&&x.type.startsWith('image/'))));
+ const files=allInput.filter(x=>IMP_OK_RE.test(x.name||'')||(x.type&&x.type.startsWith('image/')));
+ if(!files.length){
+  st.textContent='No supported image or RAW files found in selection.';
+  if(window.sgNotifyError)window.sgNotifyError({code:'ERR_UNSUPPORTED_RAW',title:'No supported photos found',message:'Selected files did not match supported JPEG, PNG, WebP, TIFF, HEIC, or RAW extensions.'});
+  return;
+ }
+ const rawCount=files.filter(x=>IMP_RAW_RE.test(x.name||'')).length;
+ const jpgCount=files.length-rawCount;
+ const totalBytes=files.reduce((s,x)=>s+(x.size||0),0);
+ const isMobile=/Android|iPhone|iPad/i.test(navigator.userAgent||'');
+ const isDesktop=Boolean(window.__PHOTORIUM_DESKTOP__);
+ const hwCores=Math.max(1,(navigator.hardwareConcurrency||4));
+ // Fast zero-copy path import on Electron desktop when file handles expose native disk paths
+ if(isDesktop&&!opts.isRetry&&typeof window.runDesktopFolderPaths==='function'&&typeof window.__PHOTORIUM_DESKTOP__.getPathForFile==='function'){
+  const nativePaths=[];
+  for(const x of files){
+   const p=window.__PHOTORIUM_DESKTOP__.getPathForFile(x);
+   if(p)nativePaths.push(p);
+  }
+  if(nativePaths.length===files.length&&nativePaths.length>0){
+   await window.runDesktopFolderPaths(nativePaths);
+   return;
+  }
+ }
+ // Use 1 worker on mobile / low-core machines; up to 3 on 64-bit desktop for faster preview extraction + zero-copy rename
+ const workers=isMobile?1:Math.max(2,Math.min(isDesktop?3:2,Math.floor(hwCores/2)||2));
+ const estSecInitial=Math.max(1,Math.round((rawCount*0.28+jpgCount*0.10+(totalBytes/(1024*1024))*0.008)/workers));
+ const webNotice=(!isDesktop&&rawCount>=120)?' Browser note: large RAW batches upload in safe chunks so memory stays stable.':'';
+ const noticeMsg=`Import queued: ${files.length} files (${rawCount} RAW, ${jpgCount} image · ${IMP_FMT_BYTES(totalBytes)}) — est. ${IMP_FMT_TIME(estSecInitial)} with ${workers} worker${workers>1?'s':''}.${webNotice}`;
+ if(files.length>=25||totalBytes>200*1024*1024){st.textContent=noticeMsg}
+
+ let stop=false,paused=false,diskFullStop=false;
+ const activeControllers=new Set();
+ const pauseWaiters=[];
+ const resumeAll=()=>{while(pauseWaiters.length)pauseWaiters.shift()()};
+ const waitIfPaused=()=>paused&&!stop?new Promise(r=>pauseWaiters.push(r)):Promise.resolve();
+ IMPUI.pause.onclick=()=>{paused=!paused;IMPUI.pause.textContent=paused?'Resume':'Pause';if(!paused)resumeAll()};
+ IMPUI.cancel.onclick=()=>{stop=true;paused=false;resumeAll();IMPUI.cancel.disabled=true;for(const ac of activeControllers){try{ac.abort()}catch(_){}}};
+ IMPUI.show();
+ IMPUI.set(`${opts.isRetry?'Retrying':'Preparing'} ${files.length} files...`,noticeMsg,0,`Est. ${IMP_FMT_TIME(estSecInitial)} · ${rawCount} RAW / ${jpgCount} image`);
+
+ const chunks=[];let curBatch=[],curBytes=0;
  for(const file of files){
-  const isHeavy=RAW_RE.test(file.name||'')||(file.size||0)>6*1024*1024;
+  const isHeavy=IMP_RAW_RE.test(file.name||'')||(file.size||0)>8*1024*1024;
   if(isHeavy){
    if(curBatch.length){chunks.push(curBatch);curBatch=[];curBytes=0}
    chunks.push([file]);
   }else{
-   if(curBatch.length>=3||curBytes+(file.size||0)>16*1024*1024){chunks.push(curBatch);curBatch=[];curBytes=0}
+   if(curBatch.length>=8||curBytes+(file.size||0)>24*1024*1024){chunks.push(curBatch);curBatch=[];curBytes=0}
    curBatch.push(file);curBytes+=(file.size||0);
   }
  }
  if(curBatch.length)chunks.push(curBatch);
- const all={ids:[],new:[],errors:[]};IMPUI.show();
+
+ const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
+ const all={ids:[],new:[],duplicateIds:[],duplicates:0,errors:[],errorItems:[],retryFiles:[]};
+ const fileByName=new Map();
+ for(const x of files){const k=x.name||'';if(!fileByName.has(k))fileByName.set(k,[]);fileByName.get(k).push(x)}
+ const consumeFileByName=name=>{const arr=fileByName.get(name||'');return arr&&arr.length?arr.shift():null};
+ for(const uf of skippedUnsupported){
+  all.errors.push(`${uf.name}: Unsupported file type`);
+  all.errorItems.push({filename:uf.name||'unknown',code:'ERR_UNSUPPORTED_RAW',reason:'File extension or MIME type is not supported.',retryable:false});
+ }
+ const tStart=Date.now();
+ let doneCount=0,doneBytes=0,chunkCursor=0,lastRefreshAt=0,lastFile='';
+ window.__SG_IMPORT_ACTIVE__=true;
  try{
-  let doneCount=0;
-  for(const chunk of chunks){
-   if(stop)break;
-   const labelIdx=Math.min(files.length,doneCount+chunk.length);
-   const names=chunk.map(x=>x.name).join(', ');
-   IMPUI.set(`Importing ${doneCount+1}${chunk.length>1?'-'+labelIdx:''} of ${files.length}`,names,doneCount/files.length);
-   st.textContent=`Importing ${doneCount+1}${chunk.length>1?'-'+labelIdx:''} of ${files.length}: ${names}...`;
-   try{
-    ac=new AbortController();
-    const fd=new FormData();for(const x of chunk)fd.append('file',x);
-    const r=await fetch('/import',{method:'POST',body:fd,signal:ac.signal});
-    const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch(_){}
-    if(!r.ok){
-     const errMsg=(j&&Array.isArray(j.errors)&&j.errors.length)?j.errors.join('; '):('server error '+r.status);
-     for(const x of chunk)all.errors.push(x.name+': '+errMsg);
-    }else if(j){
-     all.ids.push(...(j.ids||[]));all.new.push(...(j.new||[]));all.errors.push(...(j.errors||[]));
+  const triggerDiskFullStop=(reasonMsg,startedChunk)=>{
+   if(!diskFullStop){
+    diskFullStop=true;
+    stop=true;
+    paused=false;
+    resumeAll();
+    for(const ac of activeControllers){try{ac.abort()}catch(_){}}
+   }
+   const remReason=reasonMsg||'Storage is full — free disk space and click Retry.';
+   if(Array.isArray(startedChunk)){
+    for(const x of startedChunk){
+     if(!all.retryFiles.includes(x))all.retryFiles.push(x);
     }
-   }catch(err){
+   }
+   return remReason;
+  };
+  let diskFullMsg='';
+  const runWorker=async()=>{
+   while(!stop){
+    await waitIfPaused();
     if(stop)break;
-    for(const x of chunk)all.errors.push(x.name+': '+(err&&err.message||'upload failed'));
-   }finally{ac=null}
-   doneCount+=chunk.length;
-   IMPUI.set(`Imported ${all.ids.length} of ${files.length}`,chunk[chunk.length-1]?.name||'',doneCount/files.length);
-   if(all.ids.length&&(doneCount%2===0||chunks.length>2))await refresh();
+    const idx=chunkCursor++;
+    if(idx>=chunks.length)break;
+    const chunk=chunks[idx];
+    const chunkBytes=chunk.reduce((s,x)=>s+(x.size||0),0);
+    lastFile=chunk[0]?.name||'';
+    const ac=new AbortController();activeControllers.add(ac);
+    try{
+     const fd=new FormData();
+     if(kwVal)fd.append('keywords',kwVal);
+     fd.append('skipBackup','1');
+     for(const x of chunk)fd.append('file',x);
+     const r=await fetch('/import?batch=1',{method:'POST',body:fd,signal:ac.signal});
+     const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch(_){}
+     if(!r.ok){
+      const errMsg=(j&&Array.isArray(j.errors)&&j.errors.length)?j.errors.join('; '):('server error '+r.status);
+      const errCode=(j&&j.errorItems&&j.errorItems[0]?.code)||(window.sgClassifyError?window.sgClassifyError(errMsg,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL');
+      for(const x of chunk){
+       all.errors.push(x.name+': '+errMsg);
+       all.errorItems.push({filename:x.name,code:errCode,reason:errMsg,retryable:true});
+       if(!all.retryFiles.includes(x))all.retryFiles.push(x);
+      }
+      if(r.status===507||errCode==='ERR_DISK_FULL'||(j&&j.stoppedEarly)){
+       diskFullMsg=triggerDiskFullStop(j?.stoppedReason||errMsg,chunk);
+      }
+     }else if(j){
+      all.ids.push(...(j.ids||[]));
+      all.new.push(...(j.new||[]));
+      all.duplicateIds.push(...(j.duplicateIds||[]));
+      all.duplicates+=(typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0));
+      all.errors.push(...(j.errors||[]));
+      const items=Array.isArray(j.errorItems)&&j.errorItems.length
+       ? j.errorItems
+       : (j.errors||[]).map(msg=>({filename:String(msg).split(':')[0]||'file',code:window.sgClassifyError?window.sgClassifyError(msg,'ERR_IMPORT_DECODE_FAILED'):'ERR_IMPORT_DECODE_FAILED',reason:String(msg),retryable:true}));
+      for(const ei of items){
+       all.errorItems.push(ei);
+       const matched=consumeFileByName(ei.filename)||chunk.find(x=>x.name===ei.filename);
+       if(matched&&!all.retryFiles.includes(matched))all.retryFiles.push(matched);
+      }
+      if(j.stoppedEarly||items.some(ei=>ei.code==='ERR_DISK_FULL')){
+       const firstDisk=items.find(ei=>ei.code==='ERR_DISK_FULL');
+       diskFullMsg=triggerDiskFullStop(j.stoppedReason||firstDisk?.reason||'Storage is full — free disk space and click Retry.',[]);
+      }
+     }
+    }catch(err){
+     if(stop)break;
+     const em=err&&err.message||'upload failed';
+     const ec=window.sgClassifyError?window.sgClassifyError(em,'ERR_NETWORK_OFFLINE'):'ERR_NETWORK_OFFLINE';
+     for(const x of chunk){
+      all.errors.push(x.name+': '+em);
+      all.errorItems.push({filename:x.name,code:ec,reason:em,retryable:true});
+      if(!all.retryFiles.includes(x))all.retryFiles.push(x);
+     }
+    }finally{
+     activeControllers.delete(ac);
+    }
+    doneCount+=chunk.length;doneBytes+=chunkBytes;
+    const elapsed=Math.max(0.25,(Date.now()-tStart)/1000);
+    const rate=doneCount/elapsed;
+    const mbps=(doneBytes/(1024*1024))/elapsed;
+    const remain=Math.max(0,files.length-doneCount);
+    const eta=rate>0?remain/rate:estSecInitial;
+    const liveOk=all.new.length,liveDup=all.duplicates,liveBad=all.errorItems.length;
+    const meta=`${liveOk} new · ${liveDup} dup · ${liveBad} failed · ${rate.toFixed(1)}/s · ${mbps.toFixed(1)} MB/s · ETA ${IMP_FMT_TIME(eta)}${paused?' · Paused':''}`;
+    IMPUI.set(`Processing ${doneCount} / ${files.length}`,lastFile,doneCount/files.length,meta);
+    st.textContent=`Importing ${doneCount}/${files.length} (${meta}): ${lastFile}`;
+    if(all.new.length&&Date.now()-lastRefreshAt>4000){lastRefreshAt=Date.now();refresh().catch(()=>{})}
+   }
+  };
+  await Promise.all(Array.from({length:Math.min(workers,chunks.length)},()=>runWorker()));
+  if(diskFullStop&&chunkCursor<chunks.length){
+   for(let rem=chunkCursor;rem<chunks.length;rem++){
+    for(const x of chunks[rem]){
+     if(!all.retryFiles.includes(x)){
+      all.retryFiles.push(x);
+      all.errors.push(`${x.name}: Stopped because storage is full (${diskFullMsg||'ENOSPC'})`);
+      all.errorItems.push({filename:x.name,code:'ERR_DISK_FULL',reason:diskFullMsg||'Storage is full — free disk space and click Retry.',retryable:true});
+     }
+    }
+   }
   }
+  IMPUI.set('Finalizing catalog...','',1,'Refreshing library & saving defaults');
+  const dm=await importDefaults(all.new);
   await refresh();if(typeof loadFacets==='function')loadFacets();
-  IMPUI.set('Finishing...','',1);const dm=await importDefaults(all.new);
-  const ok=all.ids.length,bad=all.errors.length,dupCount=Math.max(0,ok-all.new.length);
-  if(ok){
-   selSet=new Set(all.ids);selId=all.ids[0];
-   if(files.length===1){await openPhoto(all.ids[0]);setMod('dev')}
-   else if(mod==='dev'){await openPhoto(all.ids[0]);renderTh(true)}
+  const importedCount=all.new.length;
+  const skippedDuplicates=all.duplicates;
+  const failedCount=all.errorItems.length;
+  const totalSec=((Date.now()-tStart)/1000).toFixed(1);
+  const summaryObj={importedCount,skippedDuplicates,failedCount,total:allInput.length,errorItems:all.errorItems,retryFiles:all.retryFiles};
+  window.__SG_FAILED_IMPORTS__=all.errorItems;
+  if(all.ids.length){
+   const selectTarget=all.new.length?all.new:all.ids;
+   selSet=new Set(selectTarget);selId=selectTarget[0];
+   if(allInput.length===1&&importedCount===1){await openPhoto(selectTarget[0]);setMod('dev')}
+   else if(mod==='dev'){await openPhoto(selectTarget[0]);renderTh(true)}
    else{mark();renderTh(true)}
    if(dm)st.textContent=dm;
   }
-  const summary=`${stop?'Stopped: ':'Done: '}${ok} photo${ok==1?'':'s'} imported`+(dupCount?` (${dupCount} already in library)`:'')+(bad?`, ${bad} failed`:'');
-  IMPUI.done(summary);
-  if(bad)st.textContent=summary+' — Errors: '+all.errors.join('; ');
-  else if(ok&&!dm)st.textContent=summary+'.';
- }catch(err){IMPUI.hide();st.textContent=location.protocol=='file:'?'Run server first (do not open index.html directly).':'Import error: '+err.message}};
+  const summary=`${diskFullStop?'Paused (Storage Full): ':stop?'Stopped: ':'Imported '}${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
+  const retryableFiles=[...all.retryFiles];
+  const runRetryFn=retryableFiles.length?(()=>runBatchFileImport(retryableFiles,{isRetry:true})):(()=>openImportSummaryDrawer(summaryObj));
+  IMPUI.done(summary,`Completed in ${totalSec}s · ${allInput.length} total selected`,{
+   hasErrors:failedCount>0,
+   retryLabel:retryableFiles.length?`Retry (${retryableFiles.length})`:undefined,
+   onRetry:retryableFiles.length?runRetryFn:undefined,
+   onViewErrors:()=>openImportSummaryDrawer(summaryObj),
+  });
+  if(failedCount>0){
+   st.textContent=`${summary} — click "Retry" or "Details / Retry" to inspect failed files.`;
+   openImportSummaryDrawer(summaryObj);
+   if(window.sgNotifyError){
+    const primaryCode=diskFullStop?'ERR_DISK_FULL':(all.errorItems[0]?.code||'ERR_IMPORT_PARTIAL');
+    window.sgNotifyError({
+     code:diskFullStop?'ERR_DISK_FULL':(failedCount===allInput.length?primaryCode:'ERR_IMPORT_PARTIAL'),
+     severity:importedCount>0?'warn':'error',
+     title:diskFullStop?`Storage full — paused with ${retryableFiles.length} file${retryableFiles.length===1?'':'s'} waiting`:(importedCount>0?`Partial import: ${failedCount} of ${allInput.length} failed`:`Import failed (${failedCount} file${failedCount===1?'':'s'})`),
+     message:diskFullStop?(diskFullMsg||'Your drive ran out of space. Free up disk space, then click Retry to continue.'):`Imported ${importedCount} new, skipped ${skippedDuplicates} duplicates, failed ${failedCount}. First error: ${all.errorItems[0]?.filename}: ${all.errorItems[0]?.reason}`,
+     details:all.errorItems.slice(0,25),
+     retryLabel:retryableFiles.length?`Retry Failed (${retryableFiles.length})`:'Review Failed',
+     onRetry:runRetryFn,
+    });
+   }
+  }else if((importedCount||skippedDuplicates)&&!dm){
+   st.textContent=`${summary} in ${totalSec}s.`;
+  }
+ }catch(err){
+  IMPUI.hide();
+  const em=location.protocol=='file:'?'Run server first (do not open index.html directly).':'Import error: '+err.message;
+  st.textContent=em;
+  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,retryLabel:'Retry Import',onRetry:()=>runBatchFileImport(allInput,{isRetry:true})});
+ }finally{
+  window.__SG_IMPORT_ACTIVE__=false;
+ }
+}
+window.runBatchFileImport=runBatchFileImport;
+f.onchange=async()=>{if(!f.files.length)return;const list=[...f.files];f.value='';await runBatchFileImport(list)};
+(()=>{
+ const dirBtn=document.getElementById('fdir-btn');
+ const dirInp=document.getElementById('fdir');
+ if(dirInp)dirInp.onchange=async()=>{if(!dirInp.files.length)return;const list=[...dirInp.files];dirInp.value='';await runBatchFileImport(list)};
+ async function runDesktopFolderPaths(paths){
+   window.__SG_IMPORT_ACTIVE__=true;
+   try{
+    const estRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,dryRun:true})});
+    const est=await estRes.json().catch(()=>({}));
+    if(!estRes.ok||!est.count){st.textContent=est.error||'No supported photos found in selected folder.';return}
+    IMPUI.show();IMPUI.cancel.disabled=true;IMPUI.pause.hidden=true;
+    IMPUI.set(`Importing ${est.count} photos from folder...`,`${est.rawCount} RAW, ${est.jpegCount} image · ${IMP_FMT_BYTES(est.totalBytes)}`,0.12,`Est. ${IMP_FMT_TIME(est.estimatedSeconds)} · ${est.workers||3} parallel workers (zero-copy linked)`);
+    const t0=Date.now();
+    const kwVal=(typeof ik!=='undefined'&&ik&&ik.value)?ik.value.trim():'';
+    const impRes=await fetch('/import/paths',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths,keywords:kwVal})});
+    const j=await impRes.json().catch(()=>({}));
+    if(!impRes.ok)throw new Error(j.error||('HTTP '+impRes.status));
+    await importDefaults(j.new||[]);
+    await refresh();if(typeof loadFacets==='function')loadFacets();
+    const importedCount=typeof j.importedCount==='number'?j.importedCount:(j.new||[]).length;
+    const skippedDuplicates=typeof j.skippedDuplicates==='number'?j.skippedDuplicates:(j.duplicates||0);
+    const errorItems=Array.isArray(j.errorItems)?j.errorItems:(j.errors||[]).map(m=>({filename:String(m).split(':')[0]||'file',code:'ERR_IMPORT_DECODE_FAILED',reason:String(m),retryable:false}));
+    const failedCount=errorItems.length;
+    const elapsed=((Date.now()-t0)/1000).toFixed(1);
+    const selList=(j.new&&j.new.length)?j.new:(j.ids||[]);
+    if(selList.length){selSet=new Set(selList);selId=selList[0];mark();renderTh(true)}
+    const msg=`${j.stoppedEarly?'Paused (Storage Full): ':'Imported '}${importedCount} new`+(skippedDuplicates?`, ${skippedDuplicates} skipped (duplicate)`:'')+(failedCount?`, ${failedCount} failed`:'');
+    const summaryObj={importedCount,skippedDuplicates,failedCount,total:j.processed||est.count,errorItems,retryFiles:[]};
+    const retryFolder=()=>runDesktopFolderPaths(paths);
+    IMPUI.done(msg,`Completed in ${elapsed}s${j.linkedMode?' · Zero-copy linked':''}`,{hasErrors:failedCount>0,retryLabel:'Retry Folder',onRetry:failedCount>0?retryFolder:undefined,onViewErrors:()=>openImportSummaryDrawer(summaryObj)});
+    st.textContent=`${msg} in ${elapsed}s.`;
+    if(failedCount>0){
+     openImportSummaryDrawer(summaryObj);
+     if(window.sgNotifyError)window.sgNotifyError({code:j.stoppedEarly?'ERR_DISK_FULL':(importedCount>0?'ERR_IMPORT_PARTIAL':(errorItems[0]?.code||'ERR_IMPORT_DECODE_FAILED')),severity:importedCount>0?'warn':'error',message:`${msg}. First error: ${errorItems[0]?.filename}: ${errorItems[0]?.reason}`,retryLabel:'Retry Folder Import',onRetry:retryFolder});
+    }
+   }catch(err){
+    IMPUI.hide();
+    const em='Folder import failed: '+(err&&err.message||err);
+    st.textContent=em;
+    if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(em,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',message:em,retryLabel:'Retry Folder Import',onRetry:()=>runDesktopFolderPaths(paths)});
+   }finally{
+    window.__SG_IMPORT_ACTIVE__=false;
+   }
+ }
+ window.runDesktopFolderPaths=runDesktopFolderPaths;
+ if(dirBtn)dirBtn.onclick=async()=>{
+  if(window.__PHOTORIUM_DESKTOP__&&typeof window.__PHOTORIUM_DESKTOP__.selectImportFolder==='function'){
+   const pick=await window.__PHOTORIUM_DESKTOP__.selectImportFolder();
+   if(!pick||pick.canceled||!Array.isArray(pick.paths)||!pick.paths.length)return;
+   await runDesktopFolderPaths(pick.paths);
+   return;
+  }
+  if(dirInp)dirInp.click();
+ };
+})();
 window.importSamplePhotos=async()=>{const samples=['golden_landscape.jpg','portrait_studio.jpg','architecture_wide.jpg'];IMPUI.show();IMPUI.set('Loading starter sample photos...',samples.join(', '),0.2);
  try{const fd=new FormData();for(const name of samples){const r=await fetch('/assets/samples/'+name);if(r.ok){const b=await r.blob();fd.append('file',b,name)}}
   IMPUI.set('Importing starter samples...','',0.6);
@@ -286,11 +594,18 @@ window.importSamplePhotos=async()=>{const samples=['golden_landscape.jpg','portr
   const j=await res.json();await refresh();await importDefaults(j.new||[]);
   if(j.ids&&j.ids.length){await openPhoto(j.ids[0]);selId=j.ids[0];setMod('dev')}
   IMPUI.done(`Loaded ${(j.ids||[]).length} starter photos`)}
- catch(err){IMPUI.hide();st.textContent='Sample import failed: '+err.message}};
+ catch(err){IMPUI.hide();st.textContent='Sample import failed: '+err.message;if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(err.message,'ERR_APP_INTERNAL'):'ERR_APP_INTERNAL',title:'Sample import failed',message:err.message,retryLabel:'Retry Samples',onRetry:()=>window.importSamplePhotos()})}};
 const rawLookQ=()=>{try{return localStorage.getItem('sg.rawLook')==='1'?'&look=1':''}catch(_){return ''}};
 async function openPhoto(id){const p=PH.find(x=>x.id==id);st.textContent='Loading...';curId=null;
- const res=await fetch('/decode/'+id+'?max='+sz.value+rawLookQ());if(!res.ok){st.textContent='Could not open this photo (server error '+res.status+')';return}
- await loadBuf(await res.arrayBuffer(),p&&p.edit);curId=id;selId=id;mark()}
+ try{
+  const res=await fetch('/decode/'+id+'?max='+sz.value+rawLookQ());if(!res.ok)throw new Error('Could not open this photo (server error '+res.status+')');
+  await loadBuf(await res.arrayBuffer(),p&&p.edit);curId=id;selId=id;mark();
+ }catch(err){
+  const msg=(err&&err.message)||'Could not open this photo.';
+  st.textContent=msg;
+  if(window.sgNotifyError)window.sgNotifyError({code:window.sgClassifyError?window.sgClassifyError(msg,'ERR_IMPORT_DECODE_FAILED'):'ERR_IMPORT_DECODE_FAILED',title:'Could not open photo',message:msg,retryLabel:'Retry Open',onRetry:()=>openPhoto(id)});
+ }
+}
 //ENDIMPORT
 async function loadBuf(b,edit){const [w,h]=new Uint32Array(b,0,2),d=new Uint16Array(b,8),
  px=new Float32Array(w*h*4);for(let i=0,j=0;i<w*h;i++){px[j++]=d[i*3]/65535;px[j++]=d[i*3+1]/65535;px[j++]=d[i*3+2]/65535;px[j++]=1}

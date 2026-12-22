@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 if (typeof globalThis.CSS === 'undefined' || !globalThis.CSS || typeof globalThis.CSS.escape !== 'function') {
   const escFn = function cssEscapePolyfill(value) {
@@ -51,6 +51,15 @@ contextBridge.exposeInMainWorld('__PHOTORIUM_DESKTOP__', {
   getDiskSpace: (targetDir) => ipcRenderer.invoke('photorium:get-disk-space', targetDir || ''),
   revealInFolder: (absPath) => ipcRenderer.invoke('photorium:reveal-in-folder', String(absPath || '')),
   trashFiles: (absPaths) => ipcRenderer.invoke('photorium:trash-files', Array.isArray(absPaths) ? absPaths : []),
+  getPathForFile: (file) => {
+    try {
+      if (webUtils && typeof webUtils.getPathForFile === 'function' && file) {
+        return String(webUtils.getPathForFile(file) || '');
+      }
+      if (file && typeof file.path === 'string') return file.path;
+    } catch {}
+    return '';
+  },
   onUpdateProgress: (cb) => {
     if (typeof cb !== 'function') return () => {};
     const listener = (_event, payload) => {

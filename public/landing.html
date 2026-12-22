@@ -2199,7 +2199,7 @@
               <p id="landing-win-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
             <div class="dl-sublinks">
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-win-dl" class="btn btn-primary btn-lg">Download for Windows</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-win-dl" class="btn btn-primary btn-lg">Download for Windows</a>
               <a href="/api/desktop/export.zip" download="Photorium-Local-Studio.zip" class="btn btn-ghost">Portable Bundle (.zip)</a>
             </div>
           </div>
@@ -2210,7 +2210,7 @@
               <p>Universal Apple Silicon (M1–M4) &amp; Intel <code>.dmg</code> application package.</p>
               <p id="landing-mac-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
-            <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-mac-dl" class="btn btn-ghost">Download macOS DMG</a>
+            <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-mac-dl" class="btn btn-ghost">Download macOS DMG</a>
           </div>
 
           <div class="dl-card spotlight" data-dl-os="linux">
@@ -2220,8 +2220,8 @@
               <p id="landing-linux-status" style="margin-top:8px;font-size:12.5px;color:var(--ink-dim)"></p>
             </div>
             <div class="dl-sublinks">
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-appimage-dl" class="btn btn-ghost">Download AppImage</a>
-              <a href="https://github.com/Kirollos000/ShutterGlass-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-deb-dl" class="btn btn-ghost">Download .deb</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-appimage-dl" class="btn btn-ghost">Download AppImage</a>
+              <a href="https://github.com/photorium-app/Photorium-Studio/releases" target="_blank" rel="noopener noreferrer" id="landing-linux-deb-dl" class="btn btn-ghost">Download .deb</a>
             </div>
           </div>
 
@@ -3074,7 +3074,7 @@
             winLink.rel = 'noopener noreferrer';
             if (winStatus && winArt.sizeBytes) winStatus.textContent = 'Verified installer ready (' + fmtSize(winArt.sizeBytes) + ')';
           } else {
-            winLink.href = data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases';
+            winLink.href = data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases';
             winLink.target = '_blank';
             winLink.rel = 'noopener noreferrer';
             if (winStatus) winStatus.textContent = 'Use Portable Bundle (.zip) for instant local run, or open Releases archive.';
@@ -3087,7 +3087,7 @@
             macLink.href = macArt.releaseUrl;
             if (macStatus && macArt.sizeBytes) macStatus.textContent = 'Universal .dmg ready (' + fmtSize(macArt.sizeBytes) + ')';
           } else {
-            macLink.href = data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases';
+            macLink.href = data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases';
             if (macStatus) macStatus.textContent = 'Available via GitHub Releases or Portable Bundle (.zip).';
           }
         }
@@ -3095,10 +3095,10 @@
         const lnxApp = byId['linux-appimage'];
         const lnxDeb = byId['linux-deb'];
         if (linuxAppLink && lnxApp) {
-          linuxAppLink.href = lnxApp.releaseAssetConfirmed ? lnxApp.releaseUrl : (data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases');
+          linuxAppLink.href = lnxApp.releaseAssetConfirmed ? lnxApp.releaseUrl : (data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases');
         }
         if (linuxDebLink && lnxDeb) {
-          linuxDebLink.href = lnxDeb.releaseAssetConfirmed ? lnxDeb.releaseUrl : (data.releasePageUrl || 'https://github.com/Kirollos000/ShutterGlass-Studio/releases');
+          linuxDebLink.href = lnxDeb.releaseAssetConfirmed ? lnxDeb.releaseUrl : (data.releasePageUrl || 'https://github.com/photorium-app/Photorium-Studio/releases');
         }
         if (linuxStatus && lnxApp) {
           linuxStatus.textContent = lnxApp.releaseAssetConfirmed && lnxApp.sizeBytes

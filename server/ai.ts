@@ -8,7 +8,7 @@ import os from 'os';
 import path from 'path';
 import sharp from './sharpCompat.js';
 import { ThinkingLevel, Type } from '@google/genai';
-import { MODELS_DIR, db, getPhotoRow, libPath, sourceId } from './db.js';
+import { MODELS_DIR, db, getPhotoRow, libPath, resolveOriginalPath, sourceId } from './db.js';
 import { addPhotoToLibrary, buildSkyOrSubjectMask, computeFocusScore, decodeSrgbRgbBuffer } from './imageOps.js';
 import { createGenAiClient, GEMINI_IMAGE_FALLBACK_MODELS, resolveGeminiApiKey } from './gemini.js';
 
@@ -4054,7 +4054,7 @@ export function registerAiRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const srcPath = libPath('originals', sourceId(r), r.ext);
+      const srcPath = resolveOriginalPath(r);
       if (!fs.existsSync(srcPath)) {
         res.status(404).json({ error: 'Original file not found' });
         return;
@@ -4127,7 +4127,7 @@ export function registerAiRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const srcPath = libPath('originals', sourceId(r), r.ext);
+      const srcPath = resolveOriginalPath(r);
       if (!fs.existsSync(srcPath)) {
         res.status(404).json({ error: 'Original file not found' });
         return;
@@ -4301,7 +4301,7 @@ export function registerAiRoutes(app: Express): void {
       let width = 0;
       let height = 0;
       if (r) {
-        const srcPath = libPath('originals', sourceId(r), r.ext);
+        const srcPath = resolveOriginalPath(r);
         if (!fs.existsSync(srcPath)) {
           res.status(404).json({ error: 'Original file not found' });
           return;
@@ -4379,7 +4379,7 @@ export function registerAiRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const srcPath = libPath('originals', sourceId(r), r.ext);
+      const srcPath = resolveOriginalPath(r);
       if (!fs.existsSync(srcPath)) {
         res.status(404).json({ error: 'Original file not found' });
         return;
@@ -4632,7 +4632,7 @@ export function registerAiRoutes(app: Express): void {
       }
 
       // Honest local pixel-telemetry Art Director analysis (no fabricated AI claim)
-      const srcPath = libPath('originals', sourceId(r), r.ext);
+      const srcPath = resolveOriginalPath(r);
       if (!fs.existsSync(srcPath)) {
         res.status(404).json({ error: 'Original file not found' });
         return;
@@ -4716,7 +4716,7 @@ export function registerAiRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const srcPath = libPath('originals', sourceId(r), r.ext);
+      const srcPath = resolveOriginalPath(r);
       if (!fs.existsSync(srcPath)) {
         res.status(404).json({ error: 'Original file not found' });
         return;
@@ -4810,7 +4810,7 @@ export function registerAiRoutes(app: Express): void {
       res.status(404).json({ error: 'Photo not found' });
       return;
     }
-    const srcPath = libPath('originals', sourceId(r), r.ext);
+    const srcPath = resolveOriginalPath(r);
     if (!fs.existsSync(srcPath)) {
       res.status(404).json({ error: 'Original photo file not found on disk' });
       return;
@@ -5070,7 +5070,7 @@ export function registerAiRoutes(app: Express): void {
         if (fs.existsSync(tp)) {
           thumbBuf = fs.readFileSync(tp);
         } else {
-          const origP = libPath('originals', sourceId(r), r.ext);
+          const origP = resolveOriginalPath(r);
           if (fs.existsSync(origP)) {
             try {
               const { rgb, width, height } = await decodeSrgbRgbBuffer(fs.readFileSync(origP), r.ext, 384);
@@ -5455,7 +5455,7 @@ export function registerAiRoutes(app: Express): void {
           return;
         }
         refLabel = r.filename || `Photo #${r.id}`;
-        const origP = libPath('originals', sourceId(r), r.ext);
+        const origP = resolveOriginalPath(r);
         const thumbP = libPath('thumbs', sourceId(r));
         if (fs.existsSync(origP)) {
           try {
@@ -5591,7 +5591,7 @@ export function registerAiRoutes(app: Express): void {
         res.status(404).json({ error: 'Photo not found' });
         return;
       }
-      const origP = libPath('originals', sourceId(r), r.ext);
+      const origP = resolveOriginalPath(r);
       if (!fs.existsSync(origP)) {
         res.status(404).json({ error: 'Original file missing' });
         return;

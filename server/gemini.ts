@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import crypto from 'crypto';
 import fs from 'fs';
-import { getPhotoRow, libPath, sourceId } from './db.js';
+import { getPhotoRow, resolveOriginalPath } from './db.js';
 import { decodeSrgbRgbBuffer } from './imageOps.js';
 import sharp from './sharpCompat.js';
 
@@ -143,7 +143,7 @@ async function computeMeanImageDiff(srcBytes: Buffer, outBytes: Buffer): Promise
 async function loadPhotoJpeg(photoId: number, maxEdge = 1280): Promise<{ mimeType: string; bytes: Buffer } | null> {
   const row = getPhotoRow(photoId);
   if (!row) return null;
-  const origPath = libPath('originals', sourceId(row), row.ext);
+  const origPath = resolveOriginalPath(row);
   if (!fs.existsSync(origPath)) return null;
   const raw = fs.readFileSync(origPath);
   const { rgb, width, height } = await decodeSrgbRgbBuffer(raw, row.ext, maxEdge);

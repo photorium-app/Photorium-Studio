@@ -4,8 +4,8 @@ copyright: Copyright © 2026 Photorium Studio (photorium.app.help@gmail.com)
 npmRebuild: false
 publish:
   provider: github
-  owner: Kirollos000
-  repo: ShutterGlass-Studio
+  owner: photorium-app
+  repo: Photorium-Studio
 directories:
   output: dist-native
 asar: true

@@ -127,7 +127,8 @@ export function ensureSchema(): void {
       fnum REAL,
       shutter REAL,
       iso INTEGER,
-      sharp REAL
+      sharp REAL,
+      source_path TEXT DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS collections(
       id INTEGER PRIMARY KEY,
@@ -425,6 +426,10 @@ export function ensureSchema(): void {
   if (!userCols.some((c) => c.name === 'whop_membership_id')) {
     db.exec("ALTER TABLE users ADD COLUMN whop_membership_id TEXT DEFAULT ''");
   }
+  const photoCols = db.prepare('PRAGMA table_info(photos)').all() as Array<{ name: string }>;
+  if (!photoCols.some((c) => c.name === 'source_path')) {
+    db.exec("ALTER TABLE photos ADD COLUMN source_path TEXT DEFAULT ''");
+  }
 }
 
 ensureSchema();
@@ -448,6 +453,7 @@ export interface PhotoRow {
   shutter: number | null;
   iso: number | null;
   sharp: number | null;
+  source_path?: string | null;
 }
 
 export function libPath(kind: 'originals' | 'thumbs' | 'backups' | 'exports' | 'models', id: number | string, ext?: string): string {
@@ -456,6 +462,43 @@ export function libPath(kind: 'originals' | 'thumbs' | 'backups' | 'exports' | '
 
 export function sourceId(row: { id: number; master?: number | null }): number {
   return row.master || row.id;
+}
+
+export function isPathInsideLibrary(filePath: string): boolean {
+  if (!filePath) return false;
+  const rel = path.relative(LIB_ROOT, path.resolve(filePath));
+  return Boolean(rel && !rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+export function resolveOriginalPath(row: { id: number; master?: number | null; ext?: string | null; source_path?: string | null }): string {
+  const sid = sourceId(row);
+  const managed = libPath('originals', sid, row.ext || 'jpg');
+  if (fs.existsSync(managed)) return managed;
+  const direct = String(row.source_path || '').trim();
+  if (direct && fs.existsSync(direct)) return direct;
+  if (row.master) {
+    const masterRow = db.prepare('SELECT id, ext, source_path FROM photos WHERE id = ?').get(row.master) as { id: number; ext: string; source_path?: string | null } | undefined;
+    const masterDirect = String(masterRow?.source_path || '').trim();
+    if (masterDirect && fs.existsSync(masterDirect)) return masterDirect;
+  }
+  return direct || managed;
+}
+
+export function getFreeDiskBytes(targetDir: string = LIB_ROOT): number | null {
+  try {
+    const statfs = (fs as any).statfsSync;
+    if (typeof statfs === 'function') {
+      const st = statfs(targetDir);
+      const bavail = Number(st?.bavail ?? st?.bfree);
+      const bsize = Number(st?.bsize);
+      if (Number.isFinite(bavail) && Number.isFinite(bsize) && bsize > 0 && bavail >= 0) {
+        return bavail * bsize;
+      }
+    }
+  } catch {
+    // ignore on platforms without statfsSync
+  }
+  return null;
 }
 
 export function getPhotoRow(id: number): PhotoRow | undefined {

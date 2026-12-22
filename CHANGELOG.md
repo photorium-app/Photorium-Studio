@@ -1,5 +1,20 @@
 # Changelog — Photorium
 
+## Part 47 — v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience
+- **Canon `.CR3` ISO-BMFF Decoder & Import Throughput (`server/imageOps.ts`)**:
+  - Added Canon `CTBO` 64-bit offset-table parsing, explicit `85c0b687-...` / `eaf42b5e-...` UUID handling, `PRVW`/`THMB` header parsing, and `mdat`-skipping during container/fallback scans (fixes `ERR_IMPORT_DECODE_FAILED` caused by `mdat` false-marker hits exhausting the scan cap).
+  - Skipped TIFF/DNG demosaic checks for ISO-BMFF containers (`.CR3`/`.HEIC`/`.HEIF`), added tail-first fallback scanning, and moved uploaded multer temp files via `rename` instead of writing duplicate copies.
+- **Zero-Copy Desktop Linking & `ENOSPC` Early-Stop (`server/db.ts`, `server/photos.ts`, `electron/preload.cjs`, `public/static/js/53-drag-drop.js`, `public/static/js/02-masks.js`)**:
+  - Added `source_path` column migration & `resolveOriginalPath()` across all server routes so native desktop folder imports and drag-and-drop link originals in place (`0` bytes of RAW duplicated onto `C:`), while preserving external source files on catalog deletion.
+  - Added stale import temp cleanup, `statfsSync` disk-space pre-checks, immediate `ENOSPC` early-stop with remaining files queued for **Retry**, `batch=1` auto-backup throttling, and 4s mid-import refresh throttling.
+- **IndexedDB `"Connection is closing."` Fix (`public/static/js/18-indexeddb-offline.js`)**:
+  - Added `db.onclose`/`onversionchange`/`onerror` reset handlers, deduplicated `openPromise`, a shared `runIdbOp` retry-once transaction helper with `onabort`/`onerror` handling, and paused `/photos` caching during active imports (`window.__SG_IMPORT_ACTIVE__`).
+
+## Part 46 — v1.86.9 Repository Migration (`photorium-app/Photorium-Studio`) & Update Diagnostics
+- **Repository & Release Feed Migration (`electron-builder.yml`, `electron/main.cjs`, `server/publish.ts`, `public/static/js/18-indexeddb-offline.js`, `index.html`, `landing.html`)**:
+  - Migrated all GitHub Releases, delta manifest, auto-update, and native installer download URLs from `Kirollos000/ShutterGlass-Studio` to `photorium-app/Photorium-Studio`.
+  - Added `master`/`main` raw & jsDelivr mirror fallbacks, `GH_TOKEN`/`GITHUB_TOKEN` auth header pass-through, `no_releases` public-repo diagnostic differentiation, and truthful `#dsk-runtime-pill` release status indicator.
+
 ## Part 45 — v1.86.8 Canon CR3 ISO-BMFF Decoder, Drag & Drop, Universal Retry, Android APK & NSIS Fix
 - **Canon `.CR3` ISO-BMFF Decoder, Recursive Folder Import & SQLite Lock Safety (`server/imageOps.ts`, `server/sqliteAdapter.ts`, `server/db.ts`, `server/photos.ts`)**:
   - Added full ISO-BMFF box traversal (`ftyp`/`moov`/`trak`/`uuid`/`CTBO`/`PRVW`/`THMB`) with strict JPEG EOI framing so large batches of Canon `.CR3` files import cleanly without false SOI truncation or buffer decode failures.

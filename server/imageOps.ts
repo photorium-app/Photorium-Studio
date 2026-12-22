@@ -2,7 +2,7 @@ import sharp, { type Metadata } from './sharpCompat.js';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
-import { db, libPath } from './db.js';
+import { db, getFreeDiskBytes, LIB_ROOT, libPath } from './db.js';
 import { decodeUncompressedDngToSrgbRgb } from './rawDngEngine.js';
 
 export const RAW_EXTS = new Set(['cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2', 'pef', 'srw']);
@@ -93,19 +93,52 @@ function findJpegEnd(data: Buffer, start: number, maxEnd = data.length): number 
   return -1;
 }
 
+const CANON_META_UUID = '85c0b687820f11e08111f4ce462b6a48';
+const CANON_PRVW_UUID = 'eaf42b5e1c984b88b9fbb7dc406e4d16';
+
+export function isIsoBmff(data: Buffer): boolean {
+  return data.length >= 12 && data.subarray(4, 8).toString('ascii') === 'ftyp';
+}
+
+function isInsideRanges(pos: number, ranges: Array<[number, number]>): boolean {
+  for (let i = 0; i < ranges.length; i++) {
+    if (pos >= ranges[i][0] && pos < ranges[i][1]) return true;
+  }
+  return false;
+}
+
+function readU64BE(data: Buffer, offset: number): number {
+  const hi = data.readUInt32BE(offset);
+  const lo = data.readUInt32BE(offset + 4);
+  return hi * 0x1_0000_0000 + lo;
+}
+
 /**
  * Extract embedded JPEG preview streams from ISO-BMFF containers (Canon .CR3, HEIF/CRX).
- * Walks `moov`, `trak`, `uuid` (Canon PRVW/THMB boxes), and `stbl` sample tables (`stco`/`co64` + `stsz`).
+ * Walks `moov`, `trak`, `uuid` (Canon meta/preview UUIDs), `CTBO` offset tables,
+ * `PRVW`/`THMB` boxes (including Canon preview headers), and `stbl` sample tables (`stco`/`co64` + `stsz`).
  */
-function extractCr3BoxJpegs(data: Buffer): Buffer[] {
+function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: Array<[number, number]> } {
   const candidates: Buffer[] = [];
-  if (data.length < 16 || data.subarray(4, 8).toString('ascii') !== 'ftyp') return candidates;
+  const mdatRanges: Array<[number, number]> = [];
+  if (!isIsoBmff(data)) return { candidates, mdatRanges };
 
   const CONTAINER_BOXES = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'udta', 'meta', 'dinf', 'edts']);
   const trakSampleOffsets: number[][] = [];
   const trakSampleSizes: number[][] = [];
+  const seenOffsets = new Set<number>();
 
-  const pushJpegFromRange = (start: number, end: number) => {
+  const addCandidateSlice = (start: number, end: number) => {
+    const s = Math.max(0, start);
+    const e = Math.min(data.length, end);
+    if (e - s <= 128) return;
+    if (data[s] !== 0xff || data[s + 1] !== 0xd8 || data[s + 2] !== 0xff) return;
+    if (seenOffsets.has(s)) return;
+    seenOffsets.add(s);
+    candidates.push(data.subarray(s, e));
+  };
+
+  const pushJpegFromRange = (start: number, end: number, allowTolerantTail = false) => {
     const clampedEnd = Math.min(data.length, end);
     let cursor = Math.max(0, start);
     while (cursor < clampedEnd - 4) {
@@ -113,16 +146,80 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
       if (soi < 0 || soi >= clampedEnd - 4) break;
       const eoi = findJpegEnd(data, soi, clampedEnd);
       if (eoi > soi + 128) {
-        candidates.push(data.subarray(soi, eoi));
+        addCandidateSlice(soi, eoi);
         cursor = eoi;
+      } else if (allowTolerantTail && clampedEnd - soi > 512 && data[soi + 3] >= 0xc0 && data[soi + 3] <= 0xfe) {
+        // Canon PRVW/THMB boxes sometimes include minor padding or trailing bytes after EOI
+        addCandidateSlice(soi, clampedEnd);
+        break;
       } else {
         cursor = soi + 3;
       }
     }
   };
 
+  const walkPrvwOrThmb = (bodyStart: number, boxEnd: number, boxType: string) => {
+    // Canon PRVW header: 2x unk u16, width u16, height u16, unk u16, jpegSize u32 (at +12) OR shifted +2/+4
+    const len = boxEnd - bodyStart;
+    if (boxType === 'PRVW' && len >= 20) {
+      for (const sizeOff of [12, 16, 8, 10, 14]) {
+        if (bodyStart + sizeOff + 4 > boxEnd) continue;
+        const jpegSize = data.readUInt32BE(bodyStart + sizeOff);
+        if (jpegSize > 256 && jpegSize <= len) {
+          const jpegStart = bodyStart + sizeOff + 4;
+          if (jpegStart + 3 < boxEnd && data[jpegStart] === 0xff && data[jpegStart + 1] === 0xd8 && data[jpegStart + 2] === 0xff) {
+            addCandidateSlice(jpegStart, Math.min(boxEnd, jpegStart + jpegSize));
+            return;
+          }
+          // Try immediately following optional 2-byte/4-byte pad
+          for (const pad of [2, 4, 6, 8]) {
+            const p = jpegStart + pad;
+            if (p + 3 < boxEnd && data[p] === 0xff && data[p + 1] === 0xd8 && data[p + 2] === 0xff) {
+              addCandidateSlice(p, Math.min(boxEnd, p + jpegSize));
+              return;
+            }
+          }
+        }
+      }
+    }
+    // Canon THMB header: 4-byte unk/version, width u16, height u16, size u32, unk u32, then JPEG
+    if (boxType === 'THMB' && len >= 20) {
+      for (const sizeOff of [8, 12, 16]) {
+        if (bodyStart + sizeOff + 4 > boxEnd) continue;
+        const jpegSize = data.readUInt32BE(bodyStart + sizeOff);
+        if (jpegSize > 128 && jpegSize <= len) {
+          const soi = data.indexOf(JPEG_SOI, bodyStart);
+          if (soi >= bodyStart && soi < Math.min(boxEnd, bodyStart + 40)) {
+            addCandidateSlice(soi, Math.min(boxEnd, soi + jpegSize));
+            return;
+          }
+        }
+      }
+    }
+    pushJpegFromRange(bodyStart, boxEnd, true);
+  };
+
+  const parseCtbo = (bodyStart: number, boxEnd: number) => {
+    if (bodyStart + 4 > boxEnd) return;
+    const count = Math.min(64, data.readUInt32BE(bodyStart));
+    let p = bodyStart + 4;
+    for (let i = 0; i < count && p + 20 <= boxEnd; i++, p += 20) {
+      const idx = data.readUInt32BE(p);
+      const off = readU64BE(data, p + 4);
+      const size = readU64BE(data, p + 12);
+      if (size <= 16 || off <= 0 || off + size > data.length) continue;
+      // In Canon CR3 CTBO: index 4 is typically PRVW uuid box, index 2/3 can be THMB/meta
+      if (idx === 4 || (size > 4096 && off + 8 <= data.length)) {
+        const tag = data.subarray(off + 4, off + 8).toString('ascii');
+        if (tag === 'uuid' || tag === 'PRVW' || tag === 'THMB') {
+          walkBoxes(off, Math.min(data.length, off + size), 1, -1);
+        }
+      }
+    }
+  };
+
   const walkBoxes = (start: number, end: number, depth = 0, currentTrakIdx = -1) => {
-    if (depth > 10) return;
+    if (depth > 12) return;
     let offset = start;
     while (offset + 8 <= end) {
       let boxSize = data.readUInt32BE(offset);
@@ -130,9 +227,7 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
       let headerSize = 8;
       if (boxSize === 1) {
         if (offset + 16 > end) break;
-        const hi = data.readUInt32BE(offset + 8);
-        const lo = data.readUInt32BE(offset + 12);
-        boxSize = hi * 0x1_0000_0000 + lo;
+        boxSize = readU64BE(data, offset + 8);
         headerSize = 16;
       } else if (boxSize === 0) {
         boxSize = end - offset;
@@ -142,7 +237,9 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
       const bodyStart = offset + headerSize;
       const boxEnd = offset + boxSize;
 
-      if (boxType === 'trak') {
+      if (boxType === 'mdat') {
+        mdatRanges.push([bodyStart, boxEnd]);
+      } else if (boxType === 'trak') {
         const nextTrak = trakSampleOffsets.length;
         trakSampleOffsets.push([]);
         trakSampleSizes.push([]);
@@ -150,27 +247,49 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
       } else if (CONTAINER_BOXES.has(boxType)) {
         const innerStart = boxType === 'meta' ? bodyStart + 4 : bodyStart;
         if (innerStart < boxEnd) walkBoxes(innerStart, boxEnd, depth + 1, currentTrakIdx);
-      } else if (boxType === 'uuid' && boxEnd - bodyStart > 24) {
-        // Canon UUID boxes contain nested PRVW / THMB / CMT1..4 boxes or direct JPEG previews
+      } else if (boxType === 'CTBO') {
+        parseCtbo(bodyStart, boxEnd);
+      } else if (boxType === 'uuid' && boxEnd - bodyStart > 20) {
+        const uuidHex = data.subarray(bodyStart, bodyStart + 16).toString('hex');
         const afterUuid = bodyStart + 16;
-        // Walk sub-boxes inside Canon preview UUID (skip optional 4/8 byte wrapper if present)
-        const probeStarts = [afterUuid, afterUuid + 8];
-        let matchedSub = false;
-        for (const ps of probeStarts) {
-          if (ps + 8 <= boxEnd) {
-            const subTag = data.subarray(ps + 4, ps + 8).toString('ascii');
-            if (/^[A-Za-z0-9_ ]{4}$/.test(subTag)) {
-              walkBoxes(ps, boxEnd, depth + 1, currentTrakIdx);
-              matchedSub = true;
-              break;
+        if (uuidHex === CANON_PRVW_UUID) {
+          // Canon preview UUID has 8-byte header then PRVW box (or direct JPEG)
+          const probeStarts = [afterUuid + 8, afterUuid, afterUuid + 4, afterUuid + 12];
+          let matched = false;
+          for (const ps of probeStarts) {
+            if (ps + 8 <= boxEnd) {
+              const subTag = data.subarray(ps + 4, ps + 8).toString('ascii');
+              if (subTag === 'PRVW' || subTag === 'THMB' || subTag === 'uuid') {
+                walkBoxes(ps, boxEnd, depth + 1, currentTrakIdx);
+                matched = true;
+                break;
+              }
             }
           }
-        }
-        if (!matchedSub) {
-          pushJpegFromRange(afterUuid, boxEnd);
+          if (!matched) pushJpegFromRange(afterUuid, boxEnd, true);
+        } else if (uuidHex === CANON_META_UUID) {
+          walkBoxes(afterUuid, boxEnd, depth + 1, currentTrakIdx);
+        } else {
+          // Walk sub-boxes inside any Canon/vendor UUID (probe common wrapper header lengths)
+          const probeStarts = [afterUuid, afterUuid + 4, afterUuid + 8, afterUuid + 12, afterUuid + 16];
+          let matchedSub = false;
+          for (const ps of probeStarts) {
+            if (ps + 8 <= boxEnd) {
+              const subSize = data.readUInt32BE(ps);
+              const subTag = data.subarray(ps + 4, ps + 8).toString('ascii');
+              if (/^(PRVW|THMB|CTBO|CNCV|CMT[1-4]|CCTP|CCDT|CDIA|uuid|moov|trak|meta)$/.test(subTag) && subSize >= 8 && ps + subSize <= boxEnd + 4) {
+                walkBoxes(ps, boxEnd, depth + 1, currentTrakIdx);
+                matchedSub = true;
+                break;
+              }
+            }
+          }
+          if (!matchedSub) {
+            pushJpegFromRange(afterUuid, boxEnd, true);
+          }
         }
       } else if (boxType === 'PRVW' || boxType === 'THMB') {
-        pushJpegFromRange(bodyStart, boxEnd);
+        walkPrvwOrThmb(bodyStart, boxEnd, boxType);
       } else if (boxType === 'stco' && currentTrakIdx >= 0 && bodyStart + 8 <= boxEnd) {
         const count = Math.min(2000, data.readUInt32BE(bodyStart + 4));
         for (let i = 0; i < count && bodyStart + 8 + i * 4 + 4 <= boxEnd; i++) {
@@ -179,9 +298,7 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
       } else if (boxType === 'co64' && currentTrakIdx >= 0 && bodyStart + 8 <= boxEnd) {
         const count = Math.min(2000, data.readUInt32BE(bodyStart + 4));
         for (let i = 0; i < count && bodyStart + 8 + i * 8 + 8 <= boxEnd; i++) {
-          const hi = data.readUInt32BE(bodyStart + 8 + i * 8);
-          const lo = data.readUInt32BE(bodyStart + 12 + i * 8);
-          trakSampleOffsets[currentTrakIdx].push(hi * 0x1_0000_0000 + lo);
+          trakSampleOffsets[currentTrakIdx].push(readU64BE(data, bodyStart + 8 + i * 8));
         }
       } else if (boxType === 'stsz' && currentTrakIdx >= 0 && bodyStart + 12 <= boxEnd) {
         const uniformSize = data.readUInt32BE(bodyStart + 4);
@@ -202,19 +319,51 @@ function extractCr3BoxJpegs(data: Buffer): Buffer[] {
   walkBoxes(0, data.length);
 
   // Extract full-res preview JPEG frames referenced by CR3 track tables (typically track 0 = full-res JPEG)
+  const firstMdatStart = mdatRanges.length ? mdatRanges[0][0] : 0;
   for (let t = 0; t < trakSampleOffsets.length; t++) {
     const offs = trakSampleOffsets[t];
     const sizes = trakSampleSizes[t];
     for (let i = 0; i < offs.length; i++) {
-      const off = offs[i];
+      const rawOff = offs[i];
       const sz = sizes[i] || sizes[0] || 0;
-      if (off >= 0 && sz > 128 && off + sz <= data.length && data[off] === 0xff && data[off + 1] === 0xd8 && data[off + 2] === 0xff) {
-        candidates.push(data.subarray(off, off + sz));
+      const tryOffsets = [rawOff, firstMdatStart ? rawOff + firstMdatStart : -1];
+      for (const off of tryOffsets) {
+        if (off >= 0 && off + 4 <= data.length && data[off] === 0xff && data[off + 1] === 0xd8 && data[off + 2] === 0xff) {
+          if (sz > 128 && off + sz <= data.length) {
+            addCandidateSlice(off, off + sz);
+          } else {
+            const eoi = findJpegEnd(data, off, Math.min(data.length, off + (sz > 128 ? sz + 64 : 35_000_000)));
+            if (eoi > off + 128) addCandidateSlice(off, eoi);
+            else if (sz > 512 && off + sz <= data.length) addCandidateSlice(off, off + sz);
+          }
+          break;
+        }
       }
     }
   }
 
-  return candidates;
+  // Last-chance fast direct scan for Canon PRVW/THMB FourCC tags inside the container (outside mdat)
+  if (candidates.length === 0) {
+    for (const tagName of ['PRVW', 'THMB'] as const) {
+      const tagBuf = Buffer.from(tagName, 'ascii');
+      let pos = 0;
+      let hits = 0;
+      while (pos < data.length - 16 && hits < 32) {
+        const idx = data.indexOf(tagBuf, pos);
+        if (idx < 0) break;
+        pos = idx + 4;
+        if (idx < 4 || isInsideRanges(idx, mdatRanges)) continue;
+        hits++;
+        const boxSize = data.readUInt32BE(idx - 4);
+        const boxEnd = boxSize >= 16 && idx - 4 + boxSize <= data.length
+          ? idx - 4 + boxSize
+          : Math.min(data.length, idx + 12_000_000);
+        walkPrvwOrThmb(idx + 4, boxEnd, tagName);
+      }
+    }
+  }
+
+  return { candidates, mdatRanges };
 }
 
 /**
@@ -225,10 +374,14 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
   let bestArea = 0;
 
   // 1. Prioritize ISO-BMFF container boxes & tracks for Canon .CR3
-  const cr3Candidates = extractCr3BoxJpegs(data);
+  const bmff = isIsoBmff(data);
+  const { candidates: cr3Candidates, mdatRanges } = bmff
+    ? extractCr3BoxJpegs(data)
+    : { candidates: [] as Buffer[], mdatRanges: [] as Array<[number, number]> };
+
   if (cr3Candidates.length > 0) {
     cr3Candidates.sort((a, b) => b.length - a.length);
-    for (const slice of cr3Candidates.slice(0, 12)) {
+    for (const slice of cr3Candidates.slice(0, 16)) {
       try {
         const meta = await sharp(slice, { failOn: 'none' }).metadata();
         const area = (meta.width || 0) * (meta.height || 0);
@@ -244,13 +397,31 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
     if (bestBuf) return bestBuf;
   }
 
-  // 2. Scan for strictly framed SOI..EOI JPEG streams (avoids false hits inside compressed RAW mdat)
+  // 2. Scan for strictly framed SOI..EOI JPEG streams (skip mdat payload for ISO-BMFF so huge sensor streams never burn the cap!)
   const framed: Array<{ slice: Buffer; len: number }> = [];
+  const skipMdat = bmff && mdatRanges.length > 0;
   let searchPos = 0;
   let rawHits = 0;
-  while (searchPos < data.length - 4 && rawHits < 256 && framed.length < 24) {
+  const maxRawHits = 2048;
+  while (searchPos < data.length - 4 && rawHits < maxRawHits && framed.length < 32) {
+    if (skipMdat) {
+      let jumped = false;
+      for (const [mStart, mEnd] of mdatRanges) {
+        if (searchPos >= mStart && searchPos < mEnd) {
+          searchPos = mEnd;
+          jumped = true;
+          break;
+        }
+      }
+      if (jumped) continue;
+    }
     const idx = data.indexOf(JPEG_SOI, searchPos);
     if (idx < 0) break;
+    if (skipMdat && isInsideRanges(idx, mdatRanges)) {
+      const hitRange = mdatRanges.find(([s, e]) => idx >= s && idx < e);
+      searchPos = hitRange ? hitRange[1] : idx + 3;
+      continue;
+    }
     rawHits++;
     const b3 = data[idx + 3];
     if (b3 >= 0xc0 && b3 <= 0xfe) {
@@ -280,15 +451,33 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
   }
   if (bestBuf) return bestBuf;
 
-  // 3. Fallback loose scan for RAW formats whose trailing EOI is non-standard
+  // 3. Fallback loose scan (outside mdat for BMFF; also checks tail of file where some Canon/Sony previews sit)
   const looseMarkers: number[] = [];
   searchPos = 0;
-  while (searchPos < data.length - 4 && looseMarkers.length < 24) {
+  let looseHits = 0;
+  while (searchPos < data.length - 4 && looseHits < 512 && looseMarkers.length < 48) {
     const idx = data.indexOf(JPEG_SOI, searchPos);
     if (idx < 0) break;
+    if (skipMdat && isInsideRanges(idx, mdatRanges)) {
+      const hitRange = mdatRanges.find(([s, e]) => idx >= s && idx < e);
+      searchPos = hitRange ? hitRange[1] : idx + 3;
+      continue;
+    }
+    looseHits++;
     const b3 = data[idx + 3];
     if (b3 >= 0xe0 && b3 <= 0xfe) looseMarkers.push(idx);
     searchPos = idx + 3;
+  }
+  // If BMFF had zero hits outside mdat (rare non-standard CR3), probe the last 8 MB before EOF as well
+  if (bmff && looseMarkers.length === 0 && data.length > 1024) {
+    let tailPos = Math.max(0, data.length - 8 * 1024 * 1024);
+    while (tailPos < data.length - 4 && looseMarkers.length < 24) {
+      const idx = data.indexOf(JPEG_SOI, tailPos);
+      if (idx < 0) break;
+      const b3 = data[idx + 3];
+      if (b3 >= 0xe0 && b3 <= 0xfe) looseMarkers.push(idx);
+      tailPos = idx + 3;
+    }
   }
   for (const pos of looseMarkers) {
     const slice = data.subarray(pos, Math.min(data.length, pos + 20_000_000));
@@ -304,6 +493,40 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
   }
   if (bestBuf) return bestBuf;
 
+  // 4. Final CR3 safety net: check first 4MB inside mdat for valid framed preview JPEGs (some CR3 variants place preview track at top of mdat)
+  if (skipMdat) {
+    for (const [mStart, mEnd] of mdatRanges) {
+      let p = mStart;
+      let mHits = 0;
+      const scanCap = Math.min(mEnd, mStart + 8 * 1024 * 1024);
+      while (p < scanCap - 4 && mHits < 128) {
+        const idx = data.indexOf(JPEG_SOI, p);
+        if (idx < 0 || idx >= scanCap) break;
+        mHits++;
+        const b3 = data[idx + 3];
+        if (b3 === 0xe0 || b3 === 0xe1 || b3 === 0xdb) {
+          const end = findJpegEnd(data, idx, Math.min(mEnd, idx + 20_000_000));
+          if (end > idx + 1024) {
+            const slice = data.subarray(idx, end);
+            try {
+              const meta = await sharp(slice, { failOn: 'none' }).metadata();
+              const area = (meta.width || 0) * (meta.height || 0);
+              if (area > bestArea) {
+                bestArea = area;
+                bestBuf = slice;
+                if (bestArea >= 1_200_000) return bestBuf;
+              }
+            } catch {}
+            p = end;
+            continue;
+          }
+        }
+        p = idx + 3;
+      }
+    }
+    if (bestBuf) return bestBuf;
+  }
+
   try {
     const directMeta = await sharp(data, { failOn: 'none' }).metadata();
     if ((directMeta.width || 0) > 0 && (directMeta.height || 0) > 0) {
@@ -318,6 +541,10 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
 export async function prepareSourceBuffer(data: Buffer, ext: string): Promise<Buffer> {
   const clean = ext.toLowerCase().replace(/^\./, '');
   if (RAW_EXTS.has(clean)) {
+    // Skip expensive TIFF/DNG demosaic check on ISO-BMFF containers (Canon .CR3, HEIF/HEIC)
+    if (clean === 'cr3' || clean === 'heic' || clean === 'heif' || isIsoBmff(data)) {
+      return extractEmbeddedJpeg(data);
+    }
     const decoded = await decodeUncompressedDngToSrgbRgb(data).catch(() => null);
     if (decoded && decoded.rgb.length > 0) {
       return sharp(decoded.rgb, {
@@ -671,6 +898,12 @@ export interface BatchImportInput {
   filename: string;
   ext: string;
   keywords?: string;
+  /** Optional multer/temp disk file path to move (rename) instead of copying bytes twice. */
+  tempPath?: string;
+  /** Optional original absolute path on disk (for native desktop zero-copy linked import). */
+  sourcePath?: string;
+  /** When true and sourcePath is provided, link in place instead of copying the original into library/originals. */
+  allowLinkedSource?: boolean;
 }
 
 export interface BatchImportErrorItem {
@@ -692,9 +925,11 @@ export interface BatchImportResult {
   totalReceived: number;
   errors: string[];
   errorItems: BatchImportErrorItem[];
+  stoppedEarly?: boolean;
+  stoppedReason?: string;
 }
 
-function classifyImportError(err: any, ext = ''): { code: string; reason: string; retryable: boolean } {
+export function classifyImportError(err: any, ext = ''): { code: string; reason: string; retryable: boolean } {
   const raw = String(err?.message || err || 'Import failed').trim();
   const sysCode = String(err?.code || '').toUpperCase();
   const lower = raw.toLowerCase();
@@ -788,6 +1023,9 @@ export async function addPhotosBatchToLibrary(
     filename: string;
     ext: string;
     keywords: string;
+    tempPath?: string;
+    sourcePath?: string;
+    linkedSource: boolean;
     id: number;
     exif?: ReturnType<typeof parseExifFromMetadata>;
     sharpScore?: number;
@@ -797,16 +1035,58 @@ export async function addPhotosBatchToLibrary(
     retryable?: boolean;
   }
 
+  const cleanupTemp = async (tempPath?: string) => {
+    if (!tempPath) return;
+    try { await fs.promises.unlink(tempPath); } catch {}
+  };
+
+  const moveOrWriteOriginal = async (destPath: string, data: Buffer, tempPath?: string) => {
+    if (tempPath) {
+      try {
+        await fs.promises.rename(tempPath, destPath);
+        return;
+      } catch (mvErr: any) {
+        if (mvErr?.code !== 'EXDEV') throw mvErr;
+        // Cross-device move fallback: copy temp file directly then unlink immediately
+        await fs.promises.copyFile(tempPath, destPath);
+        await cleanupTemp(tempPath);
+        return;
+      }
+    }
+    await fs.promises.writeFile(destPath, data);
+  };
+
+  const MIN_FREE_RESERVE_BYTES = 64 * 1024 * 1024;
+  let stoppedEarly = false;
+  let stoppedReason = '';
+
   // Process in safe memory chunks so 300+ RAW files never stay resident simultaneously
   const CHUNK = process.arch === 'ia32' ? 8 : 24;
   const stmtFindSha = db.prepare('SELECT id FROM photos WHERE sha = ?');
-  const stmtInsert = db.prepare('INSERT INTO photos(sha, filename, ext, keywords) VALUES(?, ?, ?, ?)');
+  const stmtInsert = db.prepare('INSERT INTO photos(sha, filename, ext, keywords, source_path) VALUES(?, ?, ?, ?, ?)');
   const stmtUpdateMeta = db.prepare(
     'UPDATE photos SET taken=?, camera=?, lens=?, focal=?, fnum=?, shutter=?, iso=?, sharp=? WHERE id=?'
   );
   const stmtDelete = db.prepare('DELETE FROM photos WHERE id = ?');
 
   for (let offset = 0; offset < items.length; offset += CHUNK) {
+    if (stoppedEarly) {
+      for (let rem = offset; rem < items.length; rem++) {
+        const it = items[rem];
+        await cleanupTemp(it.tempPath);
+        const msg = `Stopped because storage is full (${stoppedReason || 'ENOSPC'}). Free disk space and click Retry.`;
+        errors.push(`${it.filename}: ${msg}`);
+        errorItems.push({
+          filename: it.filename,
+          code: 'ERR_DISK_FULL',
+          reason: msg,
+          retryable: true,
+          index: rem,
+        });
+      }
+      break;
+    }
+
     const slice = items.slice(offset, offset + CHUNK);
     const buffers: Array<{ buf?: Buffer; sha?: string; err?: string; errCode?: string; retryable?: boolean }> = new Array(slice.length);
 
@@ -834,6 +1114,7 @@ export async function addPhotosBatchToLibrary(
     // Phase 1: Serialized SHA check & per-row safe ID reservation inside an IMMEDIATE transaction
     const workList: PreparedWork[] = [];
     const seenInBatch = new Set<string>();
+    const dupOrBadTemps: string[] = [];
     await withImportDbLock(() => {
       const txReserve = db.transaction(() => {
         for (let i = 0; i < slice.length; i++) {
@@ -841,6 +1122,7 @@ export async function addPhotosBatchToLibrary(
           const b = buffers[i];
           const globalIdx = offset + i;
           if (!b || b.err || !b.buf || !b.sha) {
+            if (it.tempPath) dupOrBadTemps.push(it.tempPath);
             const msg = b?.err || `${it.filename}: Empty buffer`;
             errors.push(msg);
             errorItems.push({
@@ -854,17 +1136,22 @@ export async function addPhotosBatchToLibrary(
           }
           const existing = stmtFindSha.get(b.sha) as { id: number } | undefined;
           if (existing) {
+            if (it.tempPath) dupOrBadTemps.push(it.tempPath);
+            buffers[i].buf = undefined;
             ids.push(existing.id);
             duplicateIds.push(existing.id);
             duplicates++;
             continue;
           }
           if (seenInBatch.has(b.sha)) {
+            if (it.tempPath) dupOrBadTemps.push(it.tempPath);
+            buffers[i].buf = undefined;
             duplicates++;
             continue;
           }
+          const linkedSource = Boolean(it.allowLinkedSource && it.sourcePath);
           try {
-            const info = stmtInsert.run(b.sha, it.filename, it.ext, it.keywords || '');
+            const info = stmtInsert.run(b.sha, it.filename, it.ext, it.keywords || '', linkedSource ? it.sourcePath : '');
             seenInBatch.add(b.sha);
             workList.push({
               idx: i,
@@ -873,10 +1160,14 @@ export async function addPhotosBatchToLibrary(
               filename: it.filename,
               ext: it.ext,
               keywords: it.keywords || '',
+              tempPath: it.tempPath,
+              sourcePath: linkedSource ? it.sourcePath : undefined,
+              linkedSource,
               id: Number(info.lastInsertRowid),
               ok: false,
             });
           } catch (insErr: any) {
+            if (it.tempPath) dupOrBadTemps.push(it.tempPath);
             const msg = String(insErr?.message || '');
             if (/unique constraint|constraint failed/i.test(msg)) {
               const raceRow = stmtFindSha.get(b.sha) as { id: number } | undefined;
@@ -887,6 +1178,10 @@ export async function addPhotosBatchToLibrary(
               duplicates++;
             } else {
               const cls = classifyImportError(insErr, it.ext);
+              if (cls.code === 'ERR_DISK_FULL') {
+                stoppedEarly = true;
+                stoppedReason = cls.reason;
+              }
               errors.push(`${it.filename}: ${cls.reason}`);
               errorItems.push({
                 filename: it.filename,
@@ -901,20 +1196,42 @@ export async function addPhotosBatchToLibrary(
       });
       txReserve.immediate();
     });
+    if (dupOrBadTemps.length) {
+      await Promise.all(dupOrBadTemps.map((tp) => cleanupTemp(tp)));
+    }
 
-    // Phase 2: Bounded parallel preview extraction + thumb/original writes
+    // Phase 2: Bounded parallel preview extraction + thumb/original writes (zero-copy rename/link)
     let procCursor = 0;
     const procWorkers = Array.from({ length: Math.min(workerCount, Math.max(1, workList.length)) }, async () => {
       while (procCursor < workList.length) {
         const w = workList[procCursor++];
+        if (stoppedEarly) {
+          await cleanupTemp(w.tempPath);
+          w.err = `${w.filename}: Stopped because storage is full (${stoppedReason || 'ENOSPC'}). Free disk space and click Retry.`;
+          w.errCode = 'ERR_DISK_FULL';
+          w.retryable = true;
+          if (buffers[w.idx]) buffers[w.idx].buf = undefined;
+          continue;
+        }
         const data = buffers[w.idx]?.buf;
         if (!data) {
+          await cleanupTemp(w.tempPath);
           w.err = `${w.filename}: Missing buffer`;
           w.errCode = 'ERR_IMPORT_DECODE_FAILED';
           w.retryable = true;
           continue;
         }
         try {
+          // Pre-check available disk space before writing original/thumbnail
+          const freeBytes = getFreeDiskBytes(LIB_ROOT);
+          const neededBytes = w.linkedSource ? (2 * 1024 * 1024) : (w.tempPath ? (2 * 1024 * 1024) : data.length);
+          if (freeBytes !== null && freeBytes < Math.max(MIN_FREE_RESERVE_BYTES, neededBytes)) {
+            const freeMb = (freeBytes / (1024 * 1024)).toFixed(0);
+            const err = new Error(`Low disk space: ${freeMb} MB free in ${LIB_ROOT}`) as Error & { code?: string };
+            err.code = 'ENOSPC';
+            throw err;
+          }
+
           const src = await prepareSourceBuffer(data, w.ext);
           const [meta, rawObj] = await Promise.all([
             sharp(src, { failOn: 'none' }).metadata().catch(() => null),
@@ -931,21 +1248,32 @@ export async function addPhotosBatchToLibrary(
             raw: { width: rawObj.info.width, height: rawObj.info.height, channels: 3 },
           })
             .resize(256, 256, { fit: 'inside', withoutEnlargement: true })
-            .jpeg({ quality: 84 })
+            .jpeg({ quality: 82 })
             .toBuffer();
 
-          await Promise.all([
+          const writes: Promise<unknown>[] = [
             fs.promises.writeFile(libPath('thumbs', w.id), thumbJpeg),
-            fs.promises.writeFile(libPath('originals', w.id, w.ext), data),
-          ]);
+          ];
+          if (!w.linkedSource) {
+            writes.push(moveOrWriteOriginal(libPath('originals', w.id, w.ext), data, w.tempPath));
+          } else {
+            // Release any temp path cleanly if ever present
+            if (w.tempPath) writes.push(cleanupTemp(w.tempPath));
+          }
+          await Promise.all(writes);
           w.exif = parseExifFromMetadata(meta);
           w.ok = true;
         } catch (err: any) {
+          await cleanupTemp(w.tempPath);
           const cls = classifyImportError(err, w.ext);
+          if (cls.code === 'ERR_DISK_FULL') {
+            stoppedEarly = true;
+            stoppedReason = cls.reason;
+          }
           w.err = `${w.filename}: ${cls.reason}`;
           w.errCode = cls.code;
           w.retryable = cls.retryable;
-          for (const p of [libPath('thumbs', w.id), libPath('originals', w.id, w.ext)]) {
+          for (const p of [libPath('thumbs', w.id), ...(w.linkedSource ? [] : [libPath('originals', w.id, w.ext)])]) {
             try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
           }
         } finally {
@@ -971,8 +1299,12 @@ export async function addPhotosBatchToLibrary(
               newIds.push(w.id);
             } catch (metaErr: any) {
               const cls = classifyImportError(metaErr, w.ext);
+              if (cls.code === 'ERR_DISK_FULL') {
+                stoppedEarly = true;
+                stoppedReason = cls.reason;
+              }
               try { stmtDelete.run(w.id); } catch {}
-              for (const p of [libPath('thumbs', w.id), libPath('originals', w.id, w.ext)]) {
+              for (const p of [libPath('thumbs', w.id), ...(w.linkedSource ? [] : [libPath('originals', w.id, w.ext)])]) {
                 try { if (fs.existsSync(p)) fs.unlinkSync(p); } catch {}
               }
               errors.push(`${w.filename}: ${cls.reason}`);
@@ -1013,6 +1345,8 @@ export async function addPhotosBatchToLibrary(
     totalReceived: items.length,
     errors,
     errorItems,
+    stoppedEarly,
+    stoppedReason: stoppedReason || undefined,
   };
 }
 
