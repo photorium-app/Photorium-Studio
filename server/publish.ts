@@ -1940,6 +1940,19 @@ export function registerPublishRoutes(app: Express): void {
 
   let cachedGitHubReleaseInfo: CachedReleaseInfo | null = null;
   let cachedGitHubReleaseFetchTime = 0;
+  let ghApiRateLimitUntil = 0;
+
+  function noteGitHubRateLimit(headers?: { get(name: string): string | null }, fallbackMs = 15 * 60 * 1000): void {
+    let waitMs = fallbackMs;
+    try {
+      const resetSec = Number(headers?.get('x-ratelimit-reset') || 0);
+      if (Number.isFinite(resetSec) && resetSec > 0) {
+        const diffMs = resetSec * 1000 - Date.now() + 5000;
+        if (diffMs > 0) waitMs = Math.max(60_000, Math.min(diffMs, 60 * 60 * 1000));
+      }
+    } catch {}
+    ghApiRateLimitUntil = Math.max(ghApiRateLimitUntil, Date.now() + waitMs);
+  }
 
   async function fetchGitHubReleaseInfo(): Promise<CachedReleaseInfo> {
     const now = Date.now();
@@ -1949,52 +1962,63 @@ export function registerPublishRoutes(app: Express): void {
 
     const currentVer = getReleaseVersion();
     const cleanVer = currentVer.replace(/^v/i, '');
-    const currentTagUrl = `https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/tags/v${cleanVer}`;
-    const candidates = [GITHUB_API_LATEST_URL, currentTagUrl, GITHUB_API_RELEASES_LIST_URL];
 
-    for (const apiUrl of candidates) {
-      try {
-        const res = await fetch(apiUrl, {
-          headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Photorium-Desktop-App' },
-        });
-        if (!res.ok) continue;
-        const rawJson = await res.json();
-        const releaseObj = Array.isArray(rawJson)
-          ? rawJson.find((r: any) => r && !r.draft && Array.isArray(r.assets) && r.assets.length > 0) ||
-            rawJson.find((r: any) => r && !r.draft) ||
-            rawJson[0]
-          : rawJson;
+    if (now >= ghApiRateLimitUntil) {
+      const currentTagUrl = `https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/tags/v${cleanVer}`;
+      const candidates = [GITHUB_API_LATEST_URL, currentTagUrl, GITHUB_API_RELEASES_LIST_URL];
+      const apiHeaders: Record<string, string> = {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': `Photorium-Desktop-App/${cleanVer}`,
+      };
+      const envGhToken = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+      if (envGhToken) apiHeaders.Authorization = `Bearer ${envGhToken}`;
 
-        if (releaseObj && typeof releaseObj === 'object') {
-          const tagName = String(releaseObj.tag_name || `v${cleanVer}`).trim();
-          const version = tagName.replace(/^v/i, '') || cleanVer;
-          const releasePageUrl = String(releaseObj.html_url || GITHUB_LATEST_RELEASE_PAGE_URL);
-          const assets = (Array.isArray(releaseObj.assets) ? releaseObj.assets : [])
-            .map((a: any) => ({
-              name: String(a.name || ''),
-              browser_download_url: String(a.browser_download_url || ''),
-              size: Number(a.size || 0),
-            }))
-            .filter((a: any) => a.name && a.browser_download_url) as Array<{
-            name: string;
-            browser_download_url: string;
-            size: number;
-          }>;
-
-          if (assets.length > 0 || apiUrl === GITHUB_API_RELEASES_LIST_URL) {
-            cachedGitHubReleaseInfo = {
-              tagName,
-              version,
-              releasePageUrl,
-              downloadBase: `https://github.com/${GITHUB_REPO_SLUG}/releases/download/${tagName}`,
-              assets,
-            };
-            cachedGitHubReleaseFetchTime = now;
-            return cachedGitHubReleaseInfo;
+      for (const apiUrl of candidates) {
+        try {
+          const res = await fetch(apiUrl, { headers: apiHeaders });
+          if (res.status === 403 || res.status === 429) {
+            noteGitHubRateLimit(res.headers);
+            break;
           }
+          if (!res.ok) continue;
+          const rawJson = await res.json();
+          const releaseObj = Array.isArray(rawJson)
+            ? rawJson.find((r: any) => r && !r.draft && Array.isArray(r.assets) && r.assets.length > 0) ||
+              rawJson.find((r: any) => r && !r.draft) ||
+              rawJson[0]
+            : rawJson;
+
+          if (releaseObj && typeof releaseObj === 'object') {
+            const tagName = String(releaseObj.tag_name || `v${cleanVer}`).trim();
+            const version = tagName.replace(/^v/i, '') || cleanVer;
+            const releasePageUrl = String(releaseObj.html_url || GITHUB_LATEST_RELEASE_PAGE_URL);
+            const assets = (Array.isArray(releaseObj.assets) ? releaseObj.assets : [])
+              .map((a: any) => ({
+                name: String(a.name || ''),
+                browser_download_url: String(a.browser_download_url || ''),
+                size: Number(a.size || 0),
+              }))
+              .filter((a: any) => a.name && a.browser_download_url) as Array<{
+              name: string;
+              browser_download_url: string;
+              size: number;
+            }>;
+
+            if (assets.length > 0 || apiUrl === GITHUB_API_RELEASES_LIST_URL) {
+              cachedGitHubReleaseInfo = {
+                tagName,
+                version,
+                releasePageUrl,
+                downloadBase: `https://github.com/${GITHUB_REPO_SLUG}/releases/download/${tagName}`,
+                assets,
+              };
+              cachedGitHubReleaseFetchTime = now;
+              return cachedGitHubReleaseInfo;
+            }
+          }
+        } catch {
+          // try next endpoint
         }
-      } catch {
-        // try next endpoint
       }
     }
 
@@ -4715,7 +4739,7 @@ export function registerPublishRoutes(app: Express): void {
 
     // Build GitHub headers (optional token prevents 60/hr IP rate limits)
     const ghHeaders: Record<string, string> = {
-      'User-Agent': 'Photorium-Studio-Updater/1.86.9',
+      'User-Agent': `Photorium-Studio-Updater/${getReleaseVersion()}`,
       Accept: 'application/vnd.github+json',
       'Cache-Control': 'no-cache, no-store',
       Pragma: 'no-cache',
@@ -4728,9 +4752,12 @@ export function registerPublishRoutes(app: Express): void {
     let lastErrorDetail = '';
     let lastHttpStatus: number | undefined;
 
-    const recordErr = (err: any, status?: number) => {
+    const recordErr = (err: any, status?: number, headers?: { get(name: string): string | null }) => {
       const cls = classifyUpdateFetchError(err, status);
-      if (cls.errorCode === 'rate_limited') rateLimited = true;
+      if (cls.errorCode === 'rate_limited') {
+        rateLimited = true;
+        noteGitHubRateLimit(headers);
+      }
       lastErrorCode = cls.errorCode;
       lastErrorDetail = status === 404
         ? `Release endpoint for ${GITHUB_REPO_SLUG} returned HTTP 404 (no published release found, or repo is private).`
@@ -4752,6 +4779,7 @@ export function registerPublishRoutes(app: Express): void {
         chosen.platformAssets.deltaManifest,
         `https://github.com/${GITHUB_REPO_SLUG}/releases/download/v${chosen.tagVer}/delta-manifest.json`,
         `${chosen.rawBaseUrl}/public/static/data/delta-manifest.json${cacheBust}`,
+        `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@v${chosen.tagVer}/public/static/data/delta-manifest.json${cacheBust}`,
       ].filter((u): u is string => Boolean(u));
       for (const manifestUrl of manifestCandidates) {
         try {
@@ -4764,7 +4792,9 @@ export function registerPublishRoutes(app: Express): void {
             if (parsed && parsed.files && typeof parsed.files === 'object') {
               return {
                 manifest: { ...parsed, version: parsed.version || chosen.tagVer },
-                feedBaseUrl: chosen.rawBaseUrl,
+                feedBaseUrl: manifestUrl.includes('cdn.jsdelivr.net')
+                  ? `https://cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@v${chosen.tagVer}`
+                  : chosen.rawBaseUrl,
                 releaseUrl: chosen.htmlUrl,
                 releaseNotes: chosen.body,
                 source: `${sourceName}-delta`,
@@ -4790,84 +4820,40 @@ export function registerPublishRoutes(app: Express): void {
       };
     };
 
-    // 1. Try GitHub API /releases/latest
-    let chosen: ReturnType<typeof pickReleasePayload> | null = null;
+    // 1. ZERO-QUOTA: GitHub Release asset delta-manifest.json direct download
     try {
-      const ghRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
+      const dmUrl = `https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/delta-manifest.json${cacheBust}`;
+      const dmRes = await fetchWithUpdateTimeout(dmUrl, {
         cache: 'no-store',
-        headers: ghHeaders,
-      });
-      if (ghRes.ok) {
-        const gh = await ghRes.json() as any;
-        if (gh && gh.tag_name) chosen = pickReleasePayload(gh);
-      } else {
-        recordErr(null, ghRes.status);
+        headers: { 'User-Agent': `Photorium-Studio-Updater/${getReleaseVersion()}`, 'Cache-Control': 'no-cache, no-store' },
+      }, 6500);
+      if (dmRes.ok) {
+        const parsed = await dmRes.json() as DeltaManifestDoc;
+        if (parsed && parsed.version && /^\d+\.\d+\.\d+/.test(String(parsed.version).replace(/^v/i, ''))) {
+          const v = String(parsed.version).replace(/^v/i, '');
+          const files = (parsed.files && typeof parsed.files === 'object') ? parsed.files : {};
+          return {
+            manifest: { ...parsed, version: v, files },
+            feedBaseUrl: Object.keys(files).length ? `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/v${v}` : '',
+            releaseUrl: `https://github.com/${GITHUB_REPO_SLUG}/releases/tag/v${v}`,
+            releaseNotes: `Photorium v${v}`,
+            source: 'github-release-manifest',
+            targetLabel: GITHUB_REPO_SLUG,
+            customFeedWarning: customFeedErr?.errorDetail,
+            rateLimited: false,
+          };
+        }
       }
     } catch (err: any) {
-      recordErr(err);
+      if (!lastErrorDetail) recordErr(err);
     }
 
-    // 2. Fallback to GitHub API /releases?per_page=10
-    if (!chosen && !rateLimited) {
-      try {
-        const listRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases?per_page=10&_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: ghHeaders,
-        });
-        if (listRes.ok) {
-          const list = await listRes.json() as any[];
-          const published = (Array.isArray(list) ? list : [])
-            .filter((r) => r && !r.draft && r.tag_name)
-            .sort((a, b) => compareSemverStr(String(b.tag_name).replace(/^v/i, ''), String(a.tag_name).replace(/^v/i, '')));
-          if (published[0]) chosen = pickReleasePayload(published[0]);
-        } else {
-          recordErr(null, listRes.status);
-        }
-      } catch (err: any) {
-        recordErr(err);
-      }
-    }
-
-    if (chosen && chosen.tagVer) {
-      return await loadManifestForTag(chosen, 'github-releases');
-    }
-
-    // 2b. Fallback to GitHub API /tags?per_page=20 (succeeds even when tags exist without Release notes)
-    if (!rateLimited) {
-      try {
-        const tagsRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: ghHeaders,
-        });
-        if (tagsRes.ok) {
-          const tags = await tagsRes.json() as any[];
-          const semverTags = (Array.isArray(tags) ? tags : [])
-            .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
-            .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
-            .sort((a, b) => compareSemverStr(b.ver, a.ver));
-          if (semverTags[0]) {
-            return await loadManifestForTag({
-              tagVer: semverTags[0].ver,
-              rawBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${semverTags[0].name}`,
-              htmlUrl: `https://github.com/${GITHUB_REPO_SLUG}/releases/tag/${semverTags[0].name}`,
-              body: '',
-              platformAssets: {},
-            }, 'github-tags');
-          }
-        } else if (!lastHttpStatus) {
-          recordErr(null, tagsRes.status);
-        }
-      } catch (err: any) {
-        if (!lastErrorDetail) recordErr(err);
-      }
-    }
-
-    // 3. Zero-rate-limit fallback: GitHub web redirect probe (302 Location: .../releases/tag/vX.Y.Z)
+    // 2. ZERO-QUOTA: GitHub web redirect probe (302 Location: .../releases/tag/vX.Y.Z)
     try {
       const redirRes = await fetchWithUpdateTimeout(`https://github.com/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
         redirect: 'manual',
         cache: 'no-store',
-        headers: { 'User-Agent': 'Photorium-Studio-Updater/1.86.9', 'Cache-Control': 'no-cache, no-store' },
+        headers: { 'User-Agent': `Photorium-Studio-Updater/${getReleaseVersion()}`, 'Cache-Control': 'no-cache, no-store' },
       }, 6000);
       const loc = redirRes.headers.get('location') || '';
       const tagMatch = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -4886,7 +4872,7 @@ export function registerPublishRoutes(app: Express): void {
       if (!lastErrorDetail) recordErr(err);
     }
 
-    // 4. Independent CDN & raw mirror fallbacks across main/master (bypass api.github.com rate limits)
+    // 3. ZERO-QUOTA: Independent CDN & raw mirror checks across main/master (zero api.github.com quota)
     const mirrorPairs = [
       {
         source: 'github-raw-main',
@@ -4941,7 +4927,7 @@ export function registerPublishRoutes(app: Express): void {
               source: mp.source,
               targetLabel: GITHUB_REPO_SLUG,
               customFeedWarning: customFeedErr?.errorDetail,
-              rateLimited,
+              rateLimited: false,
             };
           }
         }
@@ -4950,17 +4936,120 @@ export function registerPublishRoutes(app: Express): void {
       }
     }
 
-    if (lastHttpStatus === 404 && !rateLimited) {
+    // 4. ZERO-QUOTA: GitHub Release latest.yml metadata probe
+    try {
+      const ymlRes = await fetchWithUpdateTimeout(`https://github.com/${GITHUB_REPO_SLUG}/releases/latest/download/latest.yml${cacheBust}`, {
+        cache: 'no-store',
+        headers: { 'User-Agent': `Photorium-Studio-Updater/${getReleaseVersion()}`, 'Cache-Control': 'no-cache, no-store' },
+      }, 6000);
+      if (ymlRes.ok) {
+        const yml = await ymlRes.text();
+        const ym = yml.match(/^version:\s*['"]?v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/m);
+        if (ym && ym[1]) {
+          return await loadManifestForTag({
+            tagVer: ym[1],
+            rawBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/v${ym[1]}`,
+            htmlUrl: `https://github.com/${GITHUB_REPO_SLUG}/releases/tag/v${ym[1]}`,
+            body: '',
+            platformAssets: {},
+          }, 'github-latest-yml');
+        }
+      }
+    } catch (err: any) {
+      if (!lastErrorDetail) recordErr(err);
+    }
+
+    // 5. LAST RESORT: GitHub REST API (skipped automatically during 403/429 cooldown)
+    if (Date.now() < ghApiRateLimitUntil) {
+      rateLimited = true;
+      lastErrorCode = 'rate_limited';
+      lastHttpStatus = 403;
+      const waitMin = Math.max(1, Math.ceil((ghApiRateLimitUntil - Date.now()) / 60000));
+      lastErrorDetail = `GitHub API cooldown active (~${waitMin}m remaining) and fallback mirrors were unreachable.`;
+    } else {
+      let chosen: ReturnType<typeof pickReleasePayload> | null = null;
       try {
-        const repoProbe = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}${cacheBust}`, {
+        const ghRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest${cacheBust}`, {
           cache: 'no-store',
           headers: ghHeaders,
-        }, 5000);
-        if (repoProbe.ok) {
-          lastErrorCode = 'no_releases' as UpdateErrorCode;
-          lastErrorDetail = `Repository ${GITHUB_REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`;
+        });
+        if (ghRes.ok) {
+          const gh = await ghRes.json() as any;
+          if (gh && gh.tag_name) chosen = pickReleasePayload(gh);
+        } else {
+          recordErr(null, ghRes.status, ghRes.headers);
         }
-      } catch {}
+      } catch (err: any) {
+        recordErr(err);
+      }
+
+      if (!chosen && !rateLimited) {
+        try {
+          const listRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/releases?per_page=10&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: ghHeaders,
+          });
+          if (listRes.ok) {
+            const list = await listRes.json() as any[];
+            const published = (Array.isArray(list) ? list : [])
+              .filter((r) => r && !r.draft && r.tag_name)
+              .sort((a, b) => compareSemverStr(String(b.tag_name).replace(/^v/i, ''), String(a.tag_name).replace(/^v/i, '')));
+            if (published[0]) chosen = pickReleasePayload(published[0]);
+          } else {
+            recordErr(null, listRes.status, listRes.headers);
+          }
+        } catch (err: any) {
+          recordErr(err);
+        }
+      }
+
+      if (chosen && chosen.tagVer) {
+        return await loadManifestForTag(chosen, 'github-releases');
+      }
+
+      if (!rateLimited) {
+        try {
+          const tagsRes = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: ghHeaders,
+          });
+          if (tagsRes.ok) {
+            const tags = await tagsRes.json() as any[];
+            const semverTags = (Array.isArray(tags) ? tags : [])
+              .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+              .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+              .sort((a, b) => compareSemverStr(b.ver, a.ver));
+            if (semverTags[0]) {
+              return await loadManifestForTag({
+                tagVer: semverTags[0].ver,
+                rawBaseUrl: `https://raw.githubusercontent.com/${GITHUB_REPO_SLUG}/${semverTags[0].name}`,
+                htmlUrl: `https://github.com/${GITHUB_REPO_SLUG}/releases/tag/${semverTags[0].name}`,
+                body: '',
+                platformAssets: {},
+              }, 'github-tags');
+            }
+          } else if (!lastHttpStatus) {
+            recordErr(null, tagsRes.status, tagsRes.headers);
+          }
+        } catch (err: any) {
+          if (!lastErrorDetail) recordErr(err);
+        }
+      }
+
+      if (lastHttpStatus === 404 && !rateLimited) {
+        try {
+          const repoProbe = await fetchWithUpdateTimeout(`https://api.github.com/repos/${GITHUB_REPO_SLUG}${cacheBust}`, {
+            cache: 'no-store',
+            headers: ghHeaders,
+          }, 5000);
+          if (repoProbe.ok) {
+            lastErrorCode = 'no_releases' as UpdateErrorCode;
+            lastErrorDetail = `Repository ${GITHUB_REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`;
+          } else if (repoProbe.status === 403 || repoProbe.status === 429) {
+            noteGitHubRateLimit(repoProbe.headers);
+          }
+        } catch {}
+      }
     }
 
     if (customFeedErr) {

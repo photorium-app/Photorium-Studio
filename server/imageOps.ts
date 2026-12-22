@@ -118,10 +118,19 @@ function readU64BE(data: Buffer, offset: number): number {
  * Walks `moov`, `trak`, `uuid` (Canon meta/preview UUIDs), `CTBO` offset tables,
  * `PRVW`/`THMB` boxes (including Canon preview headers), and `stbl` sample tables (`stco`/`co64` + `stsz`).
  */
-function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: Array<[number, number]> } {
+function extractCr3BoxJpegs(data: Buffer): {
+  candidates: Buffer[];
+  mdatRanges: Array<[number, number]>;
+  boxNames: string[];
+  ftypBrand: string;
+  truncatedBox: boolean;
+} {
   const candidates: Buffer[] = [];
   const mdatRanges: Array<[number, number]> = [];
-  if (!isIsoBmff(data)) return { candidates, mdatRanges };
+  const boxNames: string[] = [];
+  let truncatedBox = false;
+  const ftypBrand = data.length >= 12 ? data.subarray(8, 12).toString('ascii').replace(/[^\x20-\x7e]/g, '?') : '';
+  if (!isIsoBmff(data)) return { candidates, mdatRanges, boxNames, ftypBrand, truncatedBox };
 
   const CONTAINER_BOXES = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'udta', 'meta', 'dinf', 'edts']);
   const trakSampleOffsets: number[][] = [];
@@ -148,10 +157,10 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
       if (eoi > soi + 128) {
         addCandidateSlice(soi, eoi);
         cursor = eoi;
-      } else if (allowTolerantTail && clampedEnd - soi > 512 && data[soi + 3] >= 0xc0 && data[soi + 3] <= 0xfe) {
+      } else if (allowTolerantTail && clampedEnd - soi > 256 && data[soi + 3] >= 0xc0 && data[soi + 3] <= 0xfe) {
         // Canon PRVW/THMB boxes sometimes include minor padding or trailing bytes after EOI
         addCandidateSlice(soi, clampedEnd);
-        break;
+        cursor = soi + 3;
       } else {
         cursor = soi + 3;
       }
@@ -159,44 +168,36 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
   };
 
   const walkPrvwOrThmb = (bodyStart: number, boxEnd: number, boxType: string) => {
-    // Canon PRVW header: 2x unk u16, width u16, height u16, unk u16, jpegSize u32 (at +12) OR shifted +2/+4
     const len = boxEnd - bodyStart;
-    if (boxType === 'PRVW' && len >= 20) {
-      for (const sizeOff of [12, 16, 8, 10, 14]) {
-        if (bodyStart + sizeOff + 4 > boxEnd) continue;
-        const jpegSize = data.readUInt32BE(bodyStart + sizeOff);
-        if (jpegSize > 256 && jpegSize <= len) {
+    const clampedEnd = Math.min(data.length, boxEnd);
+    // Collect ALL plausible size-prefixed JPEG slices (never return early on a false-positive integer match)
+    if ((boxType === 'PRVW' || boxType === 'THMB') && len >= 16) {
+      const sizeOffs = boxType === 'PRVW' ? [12, 16, 8, 10, 14, 18, 20] : [8, 12, 16, 10, 14];
+      for (const sizeOff of sizeOffs) {
+        if (bodyStart + sizeOff + 4 > clampedEnd) continue;
+        const sizeBE = data.readUInt32BE(bodyStart + sizeOff);
+        const sizeLE = data.readUInt32LE(bodyStart + sizeOff);
+        const sizes = sizeBE > 128 && sizeBE <= len ? [sizeBE] : [];
+        if (sizeLE > 128 && sizeLE <= len && sizeLE !== sizeBE) sizes.push(sizeLE);
+        for (const jpegSize of sizes) {
           const jpegStart = bodyStart + sizeOff + 4;
-          if (jpegStart + 3 < boxEnd && data[jpegStart] === 0xff && data[jpegStart + 1] === 0xd8 && data[jpegStart + 2] === 0xff) {
-            addCandidateSlice(jpegStart, Math.min(boxEnd, jpegStart + jpegSize));
-            return;
-          }
-          // Try immediately following optional 2-byte/4-byte pad
-          for (const pad of [2, 4, 6, 8]) {
+          for (const pad of [0, 2, 4, 6, 8, 12]) {
             const p = jpegStart + pad;
-            if (p + 3 < boxEnd && data[p] === 0xff && data[p + 1] === 0xd8 && data[p + 2] === 0xff) {
-              addCandidateSlice(p, Math.min(boxEnd, p + jpegSize));
-              return;
+            if (p + 3 < clampedEnd && data[p] === 0xff && data[p + 1] === 0xd8 && data[p + 2] === 0xff) {
+              addCandidateSlice(p, Math.min(clampedEnd, p + jpegSize));
+            }
+          }
+          if (boxType === 'THMB') {
+            const soi = data.indexOf(JPEG_SOI, bodyStart);
+            if (soi >= bodyStart && soi < Math.min(clampedEnd, bodyStart + 48)) {
+              addCandidateSlice(soi, Math.min(clampedEnd, soi + jpegSize));
             }
           }
         }
       }
     }
-    // Canon THMB header: 4-byte unk/version, width u16, height u16, size u32, unk u32, then JPEG
-    if (boxType === 'THMB' && len >= 20) {
-      for (const sizeOff of [8, 12, 16]) {
-        if (bodyStart + sizeOff + 4 > boxEnd) continue;
-        const jpegSize = data.readUInt32BE(bodyStart + sizeOff);
-        if (jpegSize > 128 && jpegSize <= len) {
-          const soi = data.indexOf(JPEG_SOI, bodyStart);
-          if (soi >= bodyStart && soi < Math.min(boxEnd, bodyStart + 40)) {
-            addCandidateSlice(soi, Math.min(boxEnd, soi + jpegSize));
-            return;
-          }
-        }
-      }
-    }
-    pushJpegFromRange(bodyStart, boxEnd, true);
+    // Always run full range scan inside PRVW/THMB as well so header variations never hide a valid JPEG
+    pushJpegFromRange(bodyStart, clampedEnd, true);
   };
 
   const parseCtbo = (bodyStart: number, boxEnd: number) => {
@@ -207,12 +208,14 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
       const idx = data.readUInt32BE(p);
       const off = readU64BE(data, p + 4);
       const size = readU64BE(data, p + 12);
-      if (size <= 16 || off <= 0 || off + size > data.length) continue;
+      if (size <= 16 || off <= 0 || off + 8 > data.length) continue;
+      const clampedEnd = Math.min(data.length, off + size);
+      if (clampedEnd - off <= 16) continue;
       // In Canon CR3 CTBO: index 4 is typically PRVW uuid box, index 2/3 can be THMB/meta
       if (idx === 4 || (size > 4096 && off + 8 <= data.length)) {
         const tag = data.subarray(off + 4, off + 8).toString('ascii');
         if (tag === 'uuid' || tag === 'PRVW' || tag === 'THMB') {
-          walkBoxes(off, Math.min(data.length, off + size), 1, -1);
+          walkBoxes(off, clampedEnd, 1, -1);
         }
       }
     }
@@ -226,16 +229,36 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
       const boxType = data.subarray(offset + 4, offset + 8).toString('ascii');
       let headerSize = 8;
       if (boxSize === 1) {
-        if (offset + 16 > end) break;
+        if (offset + 16 > end) {
+          truncatedBox = true;
+          break;
+        }
         boxSize = readU64BE(data, offset + 8);
         headerSize = 16;
       } else if (boxSize === 0) {
         boxSize = end - offset;
       }
-      if (boxSize < headerSize || offset + boxSize > end) break;
+      if (depth === 0 && boxNames.length < 24 && /^[\x20-\x7e]{4}$/.test(boxType)) {
+        boxNames.push(boxType);
+      }
+      let boxEnd = offset + boxSize;
+      if (boxSize < headerSize || boxEnd > end) {
+        truncatedBox = true;
+        const bodyStart = offset + headerSize;
+        if (bodyStart < end) {
+          if (boxType === 'mdat') {
+            mdatRanges.push([bodyStart, end]);
+          } else if (boxType === 'PRVW' || boxType === 'THMB') {
+            walkPrvwOrThmb(bodyStart, end, boxType);
+          } else if (CONTAINER_BOXES.has(boxType)) {
+            const innerStart = boxType === 'meta' ? bodyStart + 4 : bodyStart;
+            if (innerStart < end) walkBoxes(innerStart, end, depth + 1, currentTrakIdx);
+          }
+        }
+        break;
+      }
 
       const bodyStart = offset + headerSize;
-      const boxEnd = offset + boxSize;
 
       if (boxType === 'mdat') {
         mdatRanges.push([bodyStart, boxEnd]);
@@ -252,39 +275,35 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
       } else if (boxType === 'uuid' && boxEnd - bodyStart > 20) {
         const uuidHex = data.subarray(bodyStart, bodyStart + 16).toString('hex');
         const afterUuid = bodyStart + 16;
+        const beforeCount = candidates.length;
         if (uuidHex === CANON_PRVW_UUID) {
-          // Canon preview UUID has 8-byte header then PRVW box (or direct JPEG)
           const probeStarts = [afterUuid + 8, afterUuid, afterUuid + 4, afterUuid + 12];
-          let matched = false;
           for (const ps of probeStarts) {
             if (ps + 8 <= boxEnd) {
               const subTag = data.subarray(ps + 4, ps + 8).toString('ascii');
               if (subTag === 'PRVW' || subTag === 'THMB' || subTag === 'uuid') {
                 walkBoxes(ps, boxEnd, depth + 1, currentTrakIdx);
-                matched = true;
                 break;
               }
             }
           }
-          if (!matched) pushJpegFromRange(afterUuid, boxEnd, true);
+          if (candidates.length === beforeCount) pushJpegFromRange(afterUuid, boxEnd, true);
         } else if (uuidHex === CANON_META_UUID) {
           walkBoxes(afterUuid, boxEnd, depth + 1, currentTrakIdx);
+          if (candidates.length === beforeCount) pushJpegFromRange(afterUuid, boxEnd, true);
         } else {
-          // Walk sub-boxes inside any Canon/vendor UUID (probe common wrapper header lengths)
           const probeStarts = [afterUuid, afterUuid + 4, afterUuid + 8, afterUuid + 12, afterUuid + 16];
-          let matchedSub = false;
           for (const ps of probeStarts) {
             if (ps + 8 <= boxEnd) {
               const subSize = data.readUInt32BE(ps);
               const subTag = data.subarray(ps + 4, ps + 8).toString('ascii');
-              if (/^(PRVW|THMB|CTBO|CNCV|CMT[1-4]|CCTP|CCDT|CDIA|uuid|moov|trak|meta)$/.test(subTag) && subSize >= 8 && ps + subSize <= boxEnd + 4) {
+              if (/^(PRVW|THMB|CTBO|CNCV|CMT[1-4]|CCTP|CCDT|CDIA|uuid|moov|trak|meta)$/.test(subTag) && (subSize === 0 || (subSize >= 8 && ps + subSize <= boxEnd + 4))) {
                 walkBoxes(ps, boxEnd, depth + 1, currentTrakIdx);
-                matchedSub = true;
                 break;
               }
             }
           }
-          if (!matchedSub) {
+          if (candidates.length === beforeCount) {
             pushJpegFromRange(afterUuid, boxEnd, true);
           }
         }
@@ -329,14 +348,19 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
       const tryOffsets = [rawOff, firstMdatStart ? rawOff + firstMdatStart : -1];
       for (const off of tryOffsets) {
         if (off >= 0 && off + 4 <= data.length && data[off] === 0xff && data[off + 1] === 0xd8 && data[off + 2] === 0xff) {
+          const prevCount = candidates.length;
           if (sz > 128 && off + sz <= data.length) {
             addCandidateSlice(off, off + sz);
           } else {
             const eoi = findJpegEnd(data, off, Math.min(data.length, off + (sz > 128 ? sz + 64 : 35_000_000)));
             if (eoi > off + 128) addCandidateSlice(off, eoi);
             else if (sz > 512 && off + sz <= data.length) addCandidateSlice(off, off + sz);
+            else if (data[off + 3] >= 0xc0 && data[off + 3] <= 0xfe) {
+              const rawEoi = data.indexOf(Buffer.from([0xff, 0xd9]), off + 64);
+              if (rawEoi > off + 128 && rawEoi - off <= 35_000_000) addCandidateSlice(off, rawEoi + 2);
+            }
           }
-          break;
+          if (candidates.length > prevCount) break;
         }
       }
     }
@@ -363,8 +387,60 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
     }
   }
 
-  return { candidates, mdatRanges };
+  return { candidates, mdatRanges, boxNames, ftypBrand, truncatedBox };
 }
+
+function formatDiagSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+function buildDecodeDiagnostics(
+  data: Buffer,
+  bmff: boolean,
+  ftypBrand: string,
+  boxNames: string[],
+  truncatedBox: boolean,
+  candidateCount: number,
+  firstSharpErr: string
+): string {
+  const parts: string[] = [`size=${formatDiagSize(data.length)}`];
+  const probeLen = Math.min(data.length, 512);
+  let allZero = probeLen > 0;
+  for (let i = 0; i < probeLen; i++) {
+    if (data[i] !== 0) {
+      allZero = false;
+      break;
+    }
+  }
+  if (data.length === 0) {
+    parts.push('hdr=empty');
+  } else if (allZero) {
+    parts.push('hdr=zero-filled');
+  } else if (bmff) {
+    parts.push(`ftyp=${ftypBrand || '?'}`);
+    if (boxNames.length) parts.push(`boxes=${boxNames.slice(0, 10).join(',')}`);
+    if (truncatedBox) parts.push('truncated=yes');
+  } else {
+    parts.push(`hex=${data.subarray(0, Math.min(8, data.length)).toString('hex')}`);
+  }
+  // Check for HEVC/HIF marker inside first 256 KB
+  const metaProbe = data.subarray(0, Math.min(data.length, 262144));
+  if (
+    metaProbe.includes('hvc1') ||
+    metaProbe.includes('hevc') ||
+    metaProbe.includes('hev1') ||
+    metaProbe.includes('heix')
+  ) {
+    parts.push('hevc=yes');
+  }
+  parts.push(`cands=${candidateCount}`);
+  if (firstSharpErr) parts.push(`sharp=${firstSharpErr.replace(/\s+/g, ' ').slice(0, 60)}`);
+  return parts.join(' ');
+}
+
+const JPEG_EOI = Buffer.from([0xff, 0xd9]);
 
 /**
  * Extract the largest embedded JPEG preview inside a camera RAW buffer when sensor stream is proprietary/compressed.
@@ -372,27 +448,60 @@ function extractCr3BoxJpegs(data: Buffer): { candidates: Buffer[]; mdatRanges: A
 export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
   let bestBuf: Buffer | null = null;
   let bestArea = 0;
+  let testedCandidates = 0;
+  let firstSharpErr = '';
+
+  const tryValidate = async (slice: Buffer): Promise<boolean> => {
+    testedCandidates++;
+    try {
+      const meta = await sharp(slice, { failOn: 'none' }).metadata();
+      const area = (meta.width || 0) * (meta.height || 0);
+      if (area > bestArea) {
+        bestArea = area;
+        bestBuf = slice;
+      }
+      return area > 0;
+    } catch (e: any) {
+      if (!firstSharpErr) firstSharpErr = String(e?.message || e);
+    }
+    // Tolerant retry: if slice has trailing junk after EOI, trim to the last FF D9 marker
+    if (slice.length > 256 && slice[0] === 0xff && slice[1] === 0xd8 && slice[2] === 0xff) {
+      const eoi = slice.lastIndexOf(JPEG_EOI);
+      if (eoi > 64 && eoi + 2 < slice.length) {
+        try {
+          const trimmed = slice.subarray(0, eoi + 2);
+          const meta = await sharp(trimmed, { failOn: 'none' }).metadata();
+          const area = (meta.width || 0) * (meta.height || 0);
+          if (area > bestArea) {
+            bestArea = area;
+            bestBuf = trimmed;
+          }
+          return area > 0;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return false;
+  };
 
   // 1. Prioritize ISO-BMFF container boxes & tracks for Canon .CR3
   const bmff = isIsoBmff(data);
-  const { candidates: cr3Candidates, mdatRanges } = bmff
+  const {
+    candidates: cr3Candidates,
+    mdatRanges,
+    boxNames,
+    ftypBrand,
+    truncatedBox,
+  } = bmff
     ? extractCr3BoxJpegs(data)
-    : { candidates: [] as Buffer[], mdatRanges: [] as Array<[number, number]> };
+    : { candidates: [] as Buffer[], mdatRanges: [] as Array<[number, number]>, boxNames: [] as string[], ftypBrand: '', truncatedBox: false };
 
   if (cr3Candidates.length > 0) {
     cr3Candidates.sort((a, b) => b.length - a.length);
-    for (const slice of cr3Candidates.slice(0, 16)) {
-      try {
-        const meta = await sharp(slice, { failOn: 'none' }).metadata();
-        const area = (meta.width || 0) * (meta.height || 0);
-        if (area > bestArea) {
-          bestArea = area;
-          bestBuf = slice;
-          if (bestArea >= 1_200_000) break;
-        }
-      } catch {
-        // try next box preview
-      }
+    for (const slice of cr3Candidates.slice(0, 24)) {
+      await tryValidate(slice);
+      if (bestArea >= 1_200_000) break;
     }
     if (bestBuf) return bestBuf;
   }
@@ -437,17 +546,8 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
 
   framed.sort((a, b) => b.len - a.len);
   for (const cand of framed.slice(0, 12)) {
-    try {
-      const meta = await sharp(cand.slice, { failOn: 'none' }).metadata();
-      const area = (meta.width || 0) * (meta.height || 0);
-      if (area > bestArea) {
-        bestArea = area;
-        bestBuf = cand.slice;
-        if (bestArea >= 1_200_000) break;
-      }
-    } catch {
-      // skip invalid marker hit
-    }
+    await tryValidate(cand.slice);
+    if (bestArea >= 1_200_000) break;
   }
   if (bestBuf) return bestBuf;
 
@@ -465,7 +565,7 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
     }
     looseHits++;
     const b3 = data[idx + 3];
-    if (b3 >= 0xe0 && b3 <= 0xfe) looseMarkers.push(idx);
+    if (b3 >= 0xc0 && b3 <= 0xfe) looseMarkers.push(idx);
     searchPos = idx + 3;
   }
   // If BMFF had zero hits outside mdat (rare non-standard CR3), probe the last 8 MB before EOF as well
@@ -475,50 +575,50 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
       const idx = data.indexOf(JPEG_SOI, tailPos);
       if (idx < 0) break;
       const b3 = data[idx + 3];
-      if (b3 >= 0xe0 && b3 <= 0xfe) looseMarkers.push(idx);
+      if (b3 >= 0xc0 && b3 <= 0xfe) looseMarkers.push(idx);
       tailPos = idx + 3;
     }
   }
   for (const pos of looseMarkers) {
     const slice = data.subarray(pos, Math.min(data.length, pos + 20_000_000));
-    try {
-      const meta = await sharp(slice, { failOn: 'none' }).metadata();
-      const area = (meta.width || 0) * (meta.height || 0);
-      if (area > bestArea) {
-        bestArea = area;
-        bestBuf = slice;
-        if (bestArea >= 1_200_000) break;
-      }
-    } catch {}
+    await tryValidate(slice);
+    if (bestArea >= 1_200_000) break;
   }
   if (bestBuf) return bestBuf;
 
-  // 4. Final CR3 safety net: check first 4MB inside mdat for valid framed preview JPEGs (some CR3 variants place preview track at top of mdat)
+  // 4. Full CR3 mdat safety net: scan entire mdat (no 8 MB cap!) for any framed preview JPEG (any C0..FE marker)
   if (skipMdat) {
+    const strongMarkers = new Set([0xe0, 0xe1, 0xe2, 0xee, 0xdb, 0xc0, 0xc2, 0xc4]);
+    let verifiedCount = 0;
     for (const [mStart, mEnd] of mdatRanges) {
       let p = mStart;
       let mHits = 0;
-      const scanCap = Math.min(mEnd, mStart + 8 * 1024 * 1024);
-      while (p < scanCap - 4 && mHits < 128) {
+      while (p < mEnd - 4 && mHits < 4096 && verifiedCount < 16) {
         const idx = data.indexOf(JPEG_SOI, p);
-        if (idx < 0 || idx >= scanCap) break;
+        if (idx < 0 || idx >= mEnd) break;
         mHits++;
         const b3 = data[idx + 3];
-        if (b3 === 0xe0 || b3 === 0xe1 || b3 === 0xdb) {
-          const end = findJpegEnd(data, idx, Math.min(mEnd, idx + 20_000_000));
-          if (end > idx + 1024) {
-            const slice = data.subarray(idx, end);
-            try {
-              const meta = await sharp(slice, { failOn: 'none' }).metadata();
-              const area = (meta.width || 0) * (meta.height || 0);
-              if (area > bestArea) {
-                bestArea = area;
-                bestBuf = slice;
-                if (bestArea >= 1_200_000) return bestBuf;
-              }
-            } catch {}
+        if (b3 >= 0xc0 && b3 <= 0xfe) {
+          const end = findJpegEnd(data, idx, Math.min(mEnd, idx + 35_000_000));
+          if (end > idx + 256) {
+            verifiedCount++;
+            await tryValidate(data.subarray(idx, end));
+            if (bestArea >= 1_200_000) return bestBuf!;
             p = end;
             continue;
+          }
+          // Tolerant SOI->EOI slice for strong JPEG headers whose APP segments baffled strict header walk
+          if (strongMarkers.has(b3)) {
+            const rawEoi = data.indexOf(JPEG_EOI, idx + 128);
+            if (rawEoi > idx + 512 && rawEoi < mEnd && rawEoi - idx <= 25_000_000) {
+              verifiedCount++;
+              const ok = await tryValidate(data.subarray(idx, rawEoi + 2));
+              if (ok && bestArea >= 1_200_000) return bestBuf!;
+              if (ok) {
+                p = rawEoi + 2;
+                continue;
+              }
+            }
           }
         }
         p = idx + 3;
@@ -532,10 +632,11 @@ export async function extractEmbeddedJpeg(data: Buffer): Promise<Buffer> {
     if ((directMeta.width || 0) > 0 && (directMeta.height || 0) > 0) {
       return data;
     }
-  } catch {
-    // ignore
+  } catch (e: any) {
+    if (!firstSharpErr) firstSharpErr = String(e?.message || e);
   }
-  throw new Error('Could not decode image buffer (no valid raster/embedded JPEG stream found).');
+  const diag = buildDecodeDiagnostics(data, bmff, ftypBrand, boxNames, truncatedBox, testedCandidates, firstSharpErr);
+  throw new Error(`Could not decode image buffer (no valid raster/embedded JPEG stream found) [diag: ${diag}].`);
 }
 
 export async function prepareSourceBuffer(data: Buffer, ext: string): Promise<Buffer> {

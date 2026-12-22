@@ -16,7 +16,7 @@ async function baiQueue(ids,mode){const made=[],errs=[],verb={restore:'Restoring
 async function baiRun(){if(BAI.busy)return;BAI.flagged=[];const mode=baimode.value;const cullScopeEl=baiEl('baicullscope');const ids=mode=='cull'&&cullScopeEl&&cullScopeEl.value=='library'?PH.map(x=>x.id):batchIds();if(!ids.length){bait.textContent=mode=='cull'?'Import photos into your library first, or select photos to cull.':'Select photos first (Ctrl-click or Shift-click the thumbnails).';return}
  if(mode=='restore'&&ids.length>1&&!confirm('Make '+ids.length+' restored copies? Large scans can take a minute each.'))return;
  BAI.busy=1;BAI.stop=0;baiSync();
- try{await(mode=='cull'?baiSmartCullRun(ids):mode=='3phase'?baiThreePhaseRun(ids):(mode=='style'||mode=='mystyle'?baiStyleBatchRun(ids,mode):(mode=='auto'||mode=='match'||mode=='enhance'?baiEditRun(ids,mode):baiQueue(ids,mode))))}catch(e){bait.textContent=e.message}finally{BAI.busy=0;baip.hidden=true;baiSync()}}
+ try{await(mode=='smart'?baiSmartSceneBatchRun(ids):mode=='cull'?baiSmartCullRun(ids):mode=='3phase'?baiThreePhaseRun(ids):(mode=='style'||mode=='mystyle'?baiStyleBatchRun(ids,mode):(mode=='auto'||mode=='match'||mode=='enhance'?baiEditRun(ids,mode):baiQueue(ids,mode))))}catch(e){bait.textContent=e.message}finally{BAI.busy=0;baip.hidden=true;baiSync()}}
 async function baiUndo(){const u=BAI.undo;if(!u||BAI.busy)return;BAI.busy=1;baiSync();let n=0;
  try{
   if(u.type=='cull'&&Array.isArray(u.flags)){
@@ -29,16 +29,17 @@ async function baiUndo(){const u=BAI.undo;if(!u||BAI.busy)return;BAI.busy=1;baiS
    return;
   }
   for(const k in u.prev){const id=+k,e=u.prev[k];n++;if(e.cur!==undefined){if(id==curId&&loaded){load(e.cur);if(e.snaps!==undefined){SN=JSON.parse(JSON.stringify(e.snaps));typeof snui=='function'&&snui()}push()}else await patch(id,{edit:e.cur})}else await patch(id,{edit:e.es})}
-  BAI.undo=null;BAI.rev=[];if(bai3revbtn)bai3revbtn.hidden=true;bait.textContent='Put back the settings of '+n+' photo'+(n==1?'':'s')+'.'}
+  BAI.undo=null;BAI.rev=[];BAI.smartRep=null;if(bai3revbtn)bai3revbtn.hidden=true;if(baiEl('baismartrepbtn'))baiEl('baismartrepbtn').hidden=true;bait.textContent='Put back the settings of '+n+' photo'+(n==1?'':'s')+'.'}
  catch(e){bait.textContent='Undo failed: '+e.message}finally{BAI.busy=0;baiSync()}}
 function baiFeatureForMode(m){
- return m==='style'?'batch_style':m==='mystyle'?'batch_mystyle':m==='3phase'?'batch_3phase':m==='cull'?'smart_cull':m==='match'?'batch_match':m==='restore'?'restore':m==='color'?'colorize':m==='up'?'upscale':m==='enhance'?'batch_enhance':'batch_auto';
+ return m==='smart'?'batch_smart':m==='style'?'batch_style':m==='mystyle'?'batch_mystyle':m==='3phase'?'batch_3phase':m==='cull'?'smart_cull':m==='match'?'batch_match':m==='restore'?'restore':m==='color'?'colorize':m==='up'?'upscale':m==='enhance'?'batch_enhance':'batch_auto';
 }
 function baiNote(){const m=baimode.value,feat=baiFeatureForMode(m);
  const ev=(window.sgAiEngine&&typeof window.sgAiEngine.evaluate==='function')?window.sgAiEngine.evaluate(feat):null;
  const prefix=ev?`[${ev.badgeText}] `:'';
  let t='';
- if(m=='auto')t=prefix+'Auto edit measures each photo with fast parallel pixel statistics and sets its sliders safely. Photos you already edited keep those sliders if the box is ticked, and photos from the same shoot share one white balance.';
+ if(m=='smart')t=prefix+'Detects every photo’s scene individually and applies tailored tone, Subject/Background/Sky AI masks, optical bokeh (on Portraits/Wildlife/Product), adaptive denoise, sharpening, B&W/vintage restoration, and smart AI upscaling (auto-picks 2x–4x on low-res, vintage or cropped photos). Originals remain untouched for upscaled/colorized copies.';
+ else if(m=='auto')t=prefix+'Auto edit measures each photo with fast parallel pixel statistics and sets its sliders safely. Photos you already edited keep those sliders if the box is ticked, and photos from the same shoot share one white balance.';
  else if(m=='enhance')t=prefix+'AI Enhance runs Auto edit plus dehaze, clarity and texture using Photorium’s built-in engine, backing off on noisy or night scenes.';
  else if(m=='style')t=prefix+'Analyzes each photo individually (subject, person vs. landscape/wildlife, lighting & color), masks the subject/background, applies subtle lens depth separation on portraits when enabled, and grades cleanly with cached parallel workers.';
  else if(m=='mystyle')t=prefix+'Inspects each selected photo automatically (Portrait, Landscape, Night, Architecture, General) and applies your learned personal edits for that scene category, calibrated per photo with full Undo.';
@@ -64,7 +65,7 @@ function baiRefreshStyleControls(){
  }
 }
 function baiSync(){const m=baimode.value,cullLib=m=='cull'&&baiEl('baicullscope')&&baiEl('baicullscope').value=='library',n=cullLib?PH.length:batchIds().length;
- for(const k of ['auto','enhance','style','mystyle','3phase','cull','match','restore','color','up'])if(baiEl('baio-'+k))baiEl('baio-'+k).hidden=!(k==m||(m=='enhance'&&k=='auto'));
+ for(const k of ['smart','auto','enhance','style','mystyle','3phase','cull','match','restore','color','up'])if(baiEl('baio-'+k))baiEl('baio-'+k).hidden=!(k==m||(m=='enhance'&&k=='auto'));
  if(m=='style'||m=='mystyle')baiRefreshStyleControls();
  const ai=baium.value=='ai';if(baiux&&baiux.parentElement)baiux.parentElement.style.display=ai?'':'none';
  const cullSel=baiEl('baiculleng');
@@ -72,11 +73,17 @@ function baiSync(){const m=baimode.value,cullLib=m=='cull'&&baiEl('baicullscope'
   const cullPref=window.sgAiEngine.getFeatureEngine('smart_cull');
   if(cullSel.value!==cullPref&&[...cullSel.options].some(o=>o.value===cullPref))cullSel.value=cullPref;
  }
+ const smartSel=baiEl('baismarteng');
+ if(smartSel&&window.sgAiEngine){
+  const smartPref=window.sgAiEngine.getFeatureEngine('batch_smart');
+  if(smartSel.value!==smartPref&&[...smartSel.options].some(o=>o.value===smartPref))smartSel.value=smartPref;
+ }
  if(baimode)baimode.dataset.selectedMode=baimode.value;
  if(baium)baium.dataset.selectedMethod=baium.value;
  if(baiEl('baistylestyle'))baiEl('baistylestyle').dataset.selectedStyle=baiEl('baistylestyle').value;
  if(baiEl('bai3base'))baiEl('bai3base').dataset.selectedBase=baiEl('bai3base').value;
  if(cullSel)cullSel.dataset.selectedEngine=cullSel.value;
+ if(smartSel)smartSel.dataset.selectedEngine=smartSel.value;
  const baiBadge=baiEl('bai-eng-badge');
  if(baiBadge){
   if(window.sgAiEngine){
@@ -95,6 +102,8 @@ function baiSync(){const m=baimode.value,cullLib=m=='cull'&&baiEl('baicullscope'
  const dnBtn=baiEl('baidn');if(dnBtn)dnBtn.disabled=!!BAI.busy||!batchIds().length;
  baichk.hidden=!(BAI.flagged&&BAI.flagged.length)||!!BAI.busy;baistop.hidden=!BAI.busy;baiun.disabled=!!BAI.busy||!BAI.undo;baimode.disabled=!!BAI.busy;baiEl('bair').textContent=BAI.ref?'Reference: '+BAI.refName:'No reference photo chosen yet.';
  if(bai3revbtn)bai3revbtn.hidden=!(BAI.rev&&BAI.rev.length)||!!BAI.busy;
+ if(baiEl('baismartupopts')&&baiEl('baismartup'))baiEl('baismartupopts').style.display=baiEl('baismartup').checked?'flex':'none';
+ const smartRepBtn=baiEl('baismartrepbtn');if(smartRepBtn)smartRepBtn.hidden=!(BAI.smartRep&&BAI.smartRep.items&&BAI.smartRep.items.length)||!!BAI.busy;
  const cullRepBtn=baiEl('baicullrepbtn');if(cullRepBtn)cullRepBtn.hidden=!(BAI.cullRev&&BAI.cullRev.length)||!!BAI.busy}
 async function baiStatus(){try{const a=await(await fetch('/restore/status')).json(),u=await(await fetch('/upscale/status')).json();
  Object.assign(BAI,{cv:!!a.opencv,colorizer:!!a.colorizer,missing:a.missing||[],dir:a.models||BAI.dir,onnx:!!u.onnxruntime,models:u.models||[]});
@@ -115,6 +124,25 @@ baimode.onchange=()=>{baimode.dataset.selectedMode=baimode.value;baiSync();baiNo
 baium.onchange=()=>{baium.dataset.selectedMethod=baium.value;baiSync();baiNote();const lbl=baium.options[baium.selectedIndex]?.textContent||baium.value;if(typeof bait!=='undefined'&&bait)bait.textContent='Upscale batch method: '+lbl+'.';if(typeof st!=='undefined'&&st)st.textContent='Batch upscale method: '+lbl+'.';};
 if(typeof baiux!=='undefined'&&baiux){baiux.dataset.selectedModel=baiux.value||'';baiux.onchange=()=>{baiux.dataset.selectedModel=baiux.value||'';if(baiux.value&&typeof baium!=='undefined'&&baium.value!=='ai'){baium.value='ai';baium.dataset.selectedMethod='ai'}baiSync();baiNote();const lbl=baiux.options[baiux.selectedIndex]?.textContent||baiux.value;if(typeof bait!=='undefined'&&bait)bait.textContent='Upscale AI engine: '+lbl+'.';if(typeof st!=='undefined'&&st)st.textContent='Upscale AI engine: '+lbl+'.';};}
 baigo.onclick=baiRun;baistop.onclick=()=>{BAI.stop=1;bait.textContent='Stopping after the current photo...'};baiun.onclick=baiUndo;
+if(baiEl('baismartstr'))baiEl('baismartstr').oninput=e=>{const o=baiEl('baismartstro');if(o)o.textContent=e.target.value+'%'};
+if(baiEl('baismartup'))baiEl('baismartup').onchange=()=>baiSync();
+if(baiEl('baismarteng'))baiEl('baismarteng').onchange=e=>{e.target.dataset.selectedEngine=e.target.value;if(window.sgAiEngine)window.sgAiEngine.setFeatureEngine('batch_smart',e.target.value);baiSync();baiNote()};
+function baiOpenSmartReport(){
+ const rep=BAI.smartRep,dlg=baiEl('baiSmartRep');
+ if(!rep||!rep.items||!rep.items.length||!dlg)return;
+ const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const sum=baiEl('baiSmartSum');
+ const extra=[];if(rep.colorizedCount)extra.push(`${rep.colorizedCount} colorized`);if(rep.upscaledCount)extra.push(`${rep.upscaledCount} upscaled`);
+ if(sum)sum.textContent=`${rep.items.length} photo${rep.items.length===1?'':'s'} edited${extra.length?' · '+extra.join(' · '):''}`;
+ const chips=baiEl('baiSmartChips');
+ if(chips)chips.innerHTML=Object.entries(rep.scenes||{}).map(([k,n])=>`<span style="font-size:11px;padding:3px 9px;border-radius:6px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#bae6fd">${esc(n+' '+k)}</span>`).join('');
+ const list=baiEl('baiSmartList');
+ if(list)list.innerHTML=rep.items.map(it=>`<div style="display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03)"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(it.name)}</b><span style="font-size:11px;padding:1px 7px;border-radius:5px;background:rgba(16,185,129,.16);color:#6ee7b7">${esc(it.scene)}</span><span class=muted style="font-size:11px">${esc(it.source)}</span></div><div class=muted style="font-size:11.5px">${esc((it.actions||[]).join(' · '))}${it.reason?' — '+esc(it.reason):''}</div></div>`).join('');
+ if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+}
+if(baiEl('baismartrepbtn'))baiEl('baismartrepbtn').onclick=baiOpenSmartReport;
+if(baiEl('baiSmartRepClose'))baiEl('baiSmartRepClose').onclick=()=>{const d=baiEl('baiSmartRep');if(d&&typeof d.close==='function')d.close();};
+if(baiEl('baiSmartUndoBtn'))baiEl('baiSmartUndoBtn').onclick=async()=>{const d=baiEl('baiSmartRep');if(d&&typeof d.close==='function')d.close();await baiUndo()};
 if(baiEl('baistylestr'))baiEl('baistylestr').oninput=e=>{const o=baiEl('baistylestro');if(o)o.textContent=e.target.value+'%'};
 if(baiEl('baimystylestr'))baiEl('baimystylestr').oninput=e=>{const o=baiEl('baimystylestro');if(o)o.textContent=e.target.value+'%'};
 if(baiEl('baistyleid'))baiEl('baistyleid').onchange=()=>{baiSync();const sel=baiEl('baistyleid');if(typeof st!=='undefined'&&st&&sel)st.textContent='AI Batch style: '+(sel.options[sel.selectedIndex]?.textContent||sel.value)+'.';};
@@ -136,6 +164,7 @@ function baiMountEngineBars(){
   compact:true,
   externalBadgeEl:'bai-eng-badge',
   onChange:()=>{
+   if(baimode.value==='smart'&&baiEl('baismarteng'))baiEl('baismarteng').value=window.sgAiEngine.getFeatureEngine('batch_smart');
    if(baimode.value==='cull'&&baiEl('baiculleng'))baiEl('baiculleng').value=window.sgAiEngine.getFeatureEngine('smart_cull');
    if(baimode.value==='up'&&typeof baium!=='undefined'){
     const uev=window.sgAiEngine.evaluate('upscale');

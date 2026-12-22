@@ -861,72 +861,47 @@ try {
             }
           }
 
-          if (!data) {
+          if (!globalThis.__sgGhRateLimitUntilMs) globalThis.__sgGhRateLimitUntilMs = 0;
+          const noteGhRateLimit = (headers, fallbackMs = 15 * 60 * 1000) => {
+            let waitMs = fallbackMs;
             try {
-              const res = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
-                cache: 'no-store',
-                headers: ghHeaders,
-              });
-              if (res.ok) {
-                data = await res.json();
-              } else {
-                lastStatus = res.status;
-                lastCls = res.status === 404
-                  ? { errorCode: 'not_found', errorDetail: `Release endpoint for ${REPO_SLUG} returned HTTP 404 (no published release found, or repo is private).` }
-                  : classifyErr(null, res.status);
-                if (lastCls.errorCode === 'rate_limited') rateLimited = true;
-              }
-            } catch (e) {
-              lastCls = classifyErr(e);
-            }
-          }
-          if (!data && !rateLimited) {
-            try {
-              const listRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases?per_page=10&_t=${Date.now()}`, {
-                cache: 'no-store',
-                headers: ghHeaders,
-              });
-              if (listRes.ok) {
-                const list = await listRes.json();
-                const pub = (Array.isArray(list) ? list : [])
-                  .filter((r) => r && !r.draft && r.tag_name)
-                  .sort((a, b) => compareSemver(String(b.tag_name).replace(/^v/i, ''), String(a.tag_name).replace(/^v/i, '')));
-                if (pub[0]) { data = pub[0]; source = 'github-releases-list'; }
-              } else {
-                lastStatus = listRes.status;
-                lastCls = classifyErr(null, listRes.status);
-                if (lastCls.errorCode === 'rate_limited') rateLimited = true;
-              }
-            } catch (e) {
-              lastCls = classifyErr(e);
-            }
-          }
-          if (!data && !rateLimited) {
-            try {
-              const tagsRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
-                cache: 'no-store',
-                headers: ghHeaders,
-              });
-              if (tagsRes.ok) {
-                const tags = await tagsRes.json();
-                const validTags = (Array.isArray(tags) ? tags : [])
-                  .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
-                  .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
-                  .sort((a, b) => compareSemver(b.ver, a.ver));
-                if (validTags[0]) {
-                  data = { tag_name: validTags[0].name, html_url: `https://github.com/${REPO_SLUG}/releases/tag/${validTags[0].name}`, body: '', assets: [] };
-                  source = 'github-tags';
-                }
+              const resetSec = Number(headers && headers.get && headers.get('x-ratelimit-reset') || 0);
+              if (Number.isFinite(resetSec) && resetSec > 0) {
+                const diff = resetSec * 1000 - Date.now() + 5000;
+                if (diff > 0) waitMs = Math.max(60000, Math.min(diff, 60 * 60 * 1000));
               }
             } catch {}
-          }
+            globalThis.__sgGhRateLimitUntilMs = Math.max(globalThis.__sgGhRateLimitUntilMs, Date.now() + waitMs);
+          };
+
+          // 1. ZERO-QUOTA: GitHub Release asset delta-manifest.json direct download
           if (!data) {
-            // Zero-rate-limit GitHub HTML redirect probe
+            try {
+              const dmRes = await fetchTimed(`https://github.com/${REPO_SLUG}/releases/latest/download/delta-manifest.json?_t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: { 'User-Agent': `Photorium-Studio-Desktop/${curVer}`, 'Cache-Control': 'no-cache, no-store' },
+              }, 6500);
+              if (dmRes.ok) {
+                const parsed = await dmRes.json();
+                const mv = String(parsed && parsed.version || '').replace(/^v/i, '');
+                if (mv && /^\d+\.\d+\.\d+/.test(mv)) {
+                  data = { tag_name: `v${mv}`, html_url: `https://github.com/${REPO_SLUG}/releases/tag/v${mv}`, body: `Photorium v${mv}`, assets: [], _customManifest: (parsed.files && typeof parsed.files === 'object') ? parsed : undefined };
+                  if (data._customManifest) customFeedBaseUrl = `https://raw.githubusercontent.com/${REPO_SLUG}/v${mv}`;
+                  source = 'github-release-manifest';
+                }
+              }
+            } catch (e) {
+              if (!lastCls.errorDetail) lastCls = classifyErr(e);
+            }
+          }
+
+          // 2. ZERO-QUOTA: GitHub HTML redirect probe (302 Location: .../releases/tag/vX.Y.Z)
+          if (!data) {
             try {
               const redir = await fetchTimed(`https://github.com/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
                 redirect: 'manual',
                 cache: 'no-store',
-                headers: { 'User-Agent': 'Photorium-Studio-Desktop/1.86.9', 'Cache-Control': 'no-cache, no-store' },
+                headers: { 'User-Agent': `Photorium-Studio-Desktop/${curVer}`, 'Cache-Control': 'no-cache, no-store' },
               }, 6000);
               const loc = redir.headers.get('location') || '';
               const m = loc.match(/\/releases\/tag\/v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/i);
@@ -938,8 +913,9 @@ try {
               if (!lastCls.errorDetail) lastCls = classifyErr(e);
             }
           }
+
+          // 3. ZERO-QUOTA: Raw GitHub & jsDelivr mirror fallbacks across main/master
           if (!data) {
-            // Raw GitHub & jsDelivr mirror fallbacks across main/master
             for (const [mSrc, verUrl] of [
               ['github-raw-main', `https://raw.githubusercontent.com/${REPO_SLUG}/main/VERSION?_t=${Date.now()}`],
               ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO_SLUG}@main/VERSION?_t=${Date.now()}`],
@@ -961,19 +937,118 @@ try {
               }
             }
           }
-          if (!data && lastStatus === 404) {
+
+          // 4. ZERO-QUOTA: GitHub Release latest.yml metadata probe
+          if (!data) {
             try {
-              const repoRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}?_t=${Date.now()}`, {
+              const ymlRes = await fetchTimed(`https://github.com/${REPO_SLUG}/releases/latest/download/latest.yml?_t=${Date.now()}`, {
                 cache: 'no-store',
-                headers: ghHeaders,
-              }, 5000);
-              if (repoRes.ok) {
-                lastCls = {
-                  errorCode: 'no_releases',
-                  errorDetail: `Repository ${REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`,
-                };
+                headers: { 'User-Agent': `Photorium-Studio-Desktop/${curVer}`, 'Cache-Control': 'no-cache, no-store' },
+              }, 6000);
+              if (ymlRes.ok) {
+                const yml = await ymlRes.text();
+                const ym = yml.match(/^version:\s*['"]?v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/m);
+                if (ym && ym[1]) {
+                  data = { tag_name: `v${ym[1]}`, html_url: `https://github.com/${REPO_SLUG}/releases/tag/v${ym[1]}`, body: '', assets: [] };
+                  source = 'github-latest-yml';
+                }
               }
-            } catch {}
+            } catch (e) {
+              if (!lastCls.errorDetail) lastCls = classifyErr(e);
+            }
+          }
+
+          // 5. LAST RESORT: GitHub REST API (guarded by 403/429 cooldown)
+          if (!data) {
+            if (Date.now() < globalThis.__sgGhRateLimitUntilMs) {
+              rateLimited = true;
+              lastStatus = 403;
+              const waitMin = Math.max(1, Math.ceil((globalThis.__sgGhRateLimitUntilMs - Date.now()) / 60000));
+              lastCls = { errorCode: 'rate_limited', errorDetail: `GitHub API cooldown active (~${waitMin}m remaining) and fallback mirrors were unreachable.` };
+            } else {
+              try {
+                const res = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases/latest?_t=${Date.now()}`, {
+                  cache: 'no-store',
+                  headers: ghHeaders,
+                });
+                if (res.ok) {
+                  data = await res.json();
+                } else {
+                  lastStatus = res.status;
+                  lastCls = res.status === 404
+                    ? { errorCode: 'not_found', errorDetail: `Release endpoint for ${REPO_SLUG} returned HTTP 404 (no published release found, or repo is private).` }
+                    : classifyErr(null, res.status);
+                  if (lastCls.errorCode === 'rate_limited') {
+                    rateLimited = true;
+                    noteGhRateLimit(res.headers);
+                  }
+                }
+              } catch (e) {
+                lastCls = classifyErr(e);
+              }
+              if (!data && !rateLimited) {
+                try {
+                  const listRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/releases?per_page=10&_t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: ghHeaders,
+                  });
+                  if (listRes.ok) {
+                    const list = await listRes.json();
+                    const pub = (Array.isArray(list) ? list : [])
+                      .filter((r) => r && !r.draft && r.tag_name)
+                      .sort((a, b) => compareSemver(String(b.tag_name).replace(/^v/i, ''), String(a.tag_name).replace(/^v/i, '')));
+                    if (pub[0]) { data = pub[0]; source = 'github-releases-list'; }
+                  } else {
+                    lastStatus = listRes.status;
+                    lastCls = classifyErr(null, listRes.status);
+                    if (lastCls.errorCode === 'rate_limited') {
+                      rateLimited = true;
+                      noteGhRateLimit(listRes.headers);
+                    }
+                  }
+                } catch (e) {
+                  lastCls = classifyErr(e);
+                }
+              }
+              if (!data && !rateLimited) {
+                try {
+                  const tagsRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}/tags?per_page=20&_t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: ghHeaders,
+                  });
+                  if (tagsRes.ok) {
+                    const tags = await tagsRes.json();
+                    const validTags = (Array.isArray(tags) ? tags : [])
+                      .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+                      .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+                      .sort((a, b) => compareSemver(b.ver, a.ver));
+                    if (validTags[0]) {
+                      data = { tag_name: validTags[0].name, html_url: `https://github.com/${REPO_SLUG}/releases/tag/${validTags[0].name}`, body: '', assets: [] };
+                      source = 'github-tags';
+                    }
+                  } else if (tagsRes.status === 403 || tagsRes.status === 429) {
+                    rateLimited = true;
+                    noteGhRateLimit(tagsRes.headers);
+                  }
+                } catch {}
+              }
+              if (!data && lastStatus === 404 && !rateLimited) {
+                try {
+                  const repoRes = await fetchTimed(`https://api.github.com/repos/${REPO_SLUG}?_t=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: ghHeaders,
+                  }, 5000);
+                  if (repoRes.ok) {
+                    lastCls = {
+                      errorCode: 'no_releases',
+                      errorDetail: `Repository ${REPO_SLUG} is online, but no GitHub Release or tag has been published yet. Publish a release or configure Custom Feed.`,
+                    };
+                  } else if (repoRes.status === 403 || repoRes.status === 429) {
+                    noteGhRateLimit(repoRes.headers);
+                  }
+                } catch {}
+              }
+            }
           }
           if (data) {
             const latestVer = String(data.tag_name || '').replace(/^v/i, '');

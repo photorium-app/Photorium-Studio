@@ -5386,6 +5386,619 @@ export function registerAiRoutes(app: Express): void {
     }
   });
 
+  app.post('/api/ai/duplicate-best-shot', async (req: Request, res: Response) => {
+    try {
+      const o = req.body || {};
+      const clustersIn = Array.isArray(o.clusters) ? o.clusters : [];
+      if (!clustersIn.length) {
+        res.json({ ok: true, mode: 'builtin', visionChecked: false, results: [] });
+        return;
+      }
+      const rawEng = String(o.engine || 'auto').toLowerCase();
+      const gemKey = resolveGeminiApiKey(o);
+      const oaiKey = resolveOpenAiApiKey(o);
+      const localEpRaw = String(o.localEndpoint || '').trim();
+      const localEpOk = localEpRaw ? validateLocalLlmEndpoint(localEpRaw) : { ok: false, url: '' };
+
+      let engine: 'gemini' | 'openai' | 'local' | 'builtin' = 'builtin';
+      if (rawEng === 'gemini') engine = 'gemini';
+      else if (rawEng === 'openai' || rawEng === 'chatgpt') engine = 'openai';
+      else if (rawEng === 'local') engine = 'local';
+      else if (rawEng === 'builtin') engine = 'builtin';
+      else {
+        if (gemKey && (o.cloudOptIn !== false)) engine = 'gemini';
+        else if (oaiKey && (o.cloudOptIn !== false)) engine = 'openai';
+        else if (localEpOk.ok) engine = 'local';
+        else engine = 'builtin';
+      }
+
+      if (engine === 'gemini' && !gemKey) {
+        res.status(400).json({
+          error: 'Add a Gemini API key in AI Settings (or choose OpenAI / Local Vision) to check for blinking eyes with AI Vision.',
+          needsApiKey: true,
+        });
+        return;
+      }
+      if (engine === 'openai' && !oaiKey) {
+        res.status(400).json({
+          error: 'Add an OpenAI API key in AI Settings (or choose Gemini / Local Vision) to check for blinking eyes with AI Vision.',
+          needsApiKey: true,
+        });
+        return;
+      }
+      if (engine === 'local' && !localEpOk.ok) {
+        res.status(400).json({
+          error: 'Configure a valid Local Vision endpoint (Ollama / LM Studio) in AI Settings to run offline AI blink detection.',
+          needsApiKey: true,
+        });
+        return;
+      }
+
+      const loadClusterPreview = async (photoId: number, maxDim = 512): Promise<{ jpgB64: string; filename: string; sharp: number }> => {
+        const row = db.prepare('SELECT * FROM photos WHERE id = ?').get(photoId) as any;
+        if (!row) return { jpgB64: '', filename: `Photo #${photoId}`, sharp: 0 };
+        let srcBuf: Buffer | null = null;
+        const tp = libPath('thumbs', sourceId(row));
+        if (fs.existsSync(tp)) {
+          srcBuf = fs.readFileSync(tp);
+        } else {
+          const op = resolveOriginalPath(row);
+          if (fs.existsSync(op)) {
+            try {
+              const { rgb, width, height } = await decodeSrgbRgbBuffer(fs.readFileSync(op), row.ext, maxDim);
+              srcBuf = await sharp(rgb, { raw: { width, height, channels: 3 } }).jpeg({ quality: 88 }).toBuffer();
+            } catch {
+              srcBuf = null;
+            }
+          }
+        }
+        let jpgB64 = '';
+        if (srcBuf) {
+          try {
+            const resized = await sharp(srcBuf)
+              .resize(maxDim, maxDim, { fit: 'inside', withoutEnlargement: true })
+              .jpeg({ quality: 86 })
+              .toBuffer();
+            jpgB64 = resized.toString('base64');
+          } catch {}
+        }
+        return { jpgB64, filename: String(row.filename || `Photo #${photoId}`), sharp: Number(row.sharp || 0) };
+      };
+
+      const editorPrompt =
+        'You are a senior portrait & event photo editor comparing nearly identical burst frames side-by-side. ' +
+        'INSPECT EVERY VISIBLE FACE (adults AND children) in every frame VERY CAREFULLY. ' +
+        'Detect ANY closed eyes, blinking, half-closed/mid-blink squints, or awkward looking-away expressions. ' +
+        'CRITICAL RULE: A frame where ALL visible people have their eyes OPEN ALWAYS beats a slightly brighter or slightly sharper frame where ANY person is blinking or has eyes closed! ' +
+        'Return strict JSON with bestPhotoId and an items array containing one entry per Photo ID with: ' +
+        'photoId (integer), score (0-100 overall best-shot score, penalize blinking by -35 to -55 points), ' +
+        'eyeScore (0-100 how open/natural every person\'s eyes are), eyesClosed (boolean), blinking (boolean), ' +
+        'lookingAway (boolean), reason (short <= 10-word explanation e.g. "Child blinking / eyes closed" or "All eyes open & smiling").';
+
+      const results: Array<{
+        clusterId: number;
+        bestPhotoId: number;
+        visionChecked: boolean;
+        items: Array<{
+          photoId: number;
+          score: number;
+          eyeScore: number;
+          eyesClosed: boolean;
+          blinking: boolean;
+          lookingAway: boolean;
+          reason: string;
+        }>;
+      }> = [];
+
+      if (engine === 'builtin') {
+        res.json({
+          ok: true,
+          mode: 'builtin',
+          visionChecked: false,
+          message: 'No Vision AI key or local vision model configured. Client-side face/eye-contrast heuristics remain active; connect Gemini, OpenAI, or Ollama Vision in AI Settings for neural blink detection.',
+          results,
+        });
+        return;
+      }
+
+      const maxClusters = Math.min(clustersIn.length, 40);
+      for (let ci = 0; ci < maxClusters; ci++) {
+        const clItem = clustersIn[ci];
+        const clusterId = Number(clItem?.id ?? ci);
+        const photoIds: number[] = Array.isArray(clItem?.photoIds)
+          ? [...new Set<number>(clItem.photoIds.map((x: any) => Number(x)).filter((x: number) => Number.isInteger(x) && x > 0))].slice(0, 8)
+          : [];
+        if (photoIds.length < 2) continue;
+
+        const previews = await Promise.all(photoIds.map((pid) => loadClusterPreview(pid, 560)));
+        const valid = previews.map((pv, idx) => ({ photoId: photoIds[idx], ...pv })).filter((x) => x.jpgB64);
+        if (valid.length < 2) continue;
+
+        let parsedItems: any[] = [];
+        let bestPhotoId = photoIds[0];
+
+        if (engine === 'gemini') {
+          const ai = createGenAiClient(gemKey);
+          const model = String(o.cloudModel || 'gemini-4-hydrogen').trim() || 'gemini-4-hydrogen';
+          const parts: any[] = [];
+          for (const v of valid) {
+            parts.push({ text: `Photo ID ${v.photoId} | filename: "${v.filename}" | sharpness: ${v.sharp.toFixed(1)}` });
+            parts.push({ inlineData: { mimeType: 'image/jpeg', data: v.jpgB64 } });
+          }
+          parts.push({ text: editorPrompt });
+          const resp = await ai.models.generateContent({
+            model,
+            contents: [{ role: 'user', parts }],
+            config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  bestPhotoId: { type: Type.INTEGER },
+                  items: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        photoId: { type: Type.INTEGER },
+                        score: { type: Type.INTEGER },
+                        eyeScore: { type: Type.INTEGER },
+                        eyesClosed: { type: Type.BOOLEAN },
+                        blinking: { type: Type.BOOLEAN },
+                        lookingAway: { type: Type.BOOLEAN },
+                        reason: { type: Type.STRING },
+                      },
+                      required: ['photoId', 'score', 'eyeScore', 'eyesClosed', 'blinking', 'lookingAway', 'reason'],
+                    },
+                  },
+                },
+                required: ['bestPhotoId', 'items'],
+              },
+            },
+          });
+          const parsed = JSON.parse((resp.text || '{}').trim());
+          if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+          if (Number.isInteger(Number(parsed?.bestPhotoId))) bestPhotoId = Number(parsed.bestPhotoId);
+        } else if (engine === 'openai') {
+          const model = String(o.cloudModel || 'gpt-4o-mini').trim();
+          const content: any[] = [];
+          for (const v of valid) {
+            content.push({ type: 'text', text: `Photo ID ${v.photoId} | filename: "${v.filename}" | sharpness: ${v.sharp.toFixed(1)}` });
+            content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${v.jpgB64}`, detail: 'high' } });
+          }
+          content.push({ type: 'text', text: editorPrompt });
+          const rOai = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${oaiKey}` },
+            body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'user', content }] }),
+          });
+          const jo: any = await rOai.json().catch(() => ({}));
+          if (rOai.ok && jo?.choices?.[0]?.message?.content) {
+            const parsed = JSON.parse(jo.choices[0].message.content);
+            if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+            if (Number.isInteger(Number(parsed?.bestPhotoId))) bestPhotoId = Number(parsed.bestPhotoId);
+          }
+        } else if (engine === 'local' && localEpOk.url) {
+          const model = String(o.localModel || 'llama3.2-vision').trim();
+          const content: any[] = [];
+          for (const v of valid) {
+            content.push({ type: 'text', text: `Photo ID ${v.photoId} | filename: "${v.filename}"` });
+            content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${v.jpgB64}` } });
+          }
+          content.push({ type: 'text', text: editorPrompt });
+          const rLoc = await fetch(localEpOk.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content }] }),
+          });
+          if (rLoc.ok) {
+            const jl: any = await rLoc.json().catch(() => ({}));
+            const txt = String(jl?.choices?.[0]?.message?.content || '');
+            const mJson = /\{[\s\S]*\}/.exec(txt);
+            if (mJson) {
+              const parsed = JSON.parse(mJson[0]);
+              if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+              if (Number.isInteger(Number(parsed?.bestPhotoId))) bestPhotoId = Number(parsed.bestPhotoId);
+            }
+          }
+        }
+
+        if (parsedItems.length) {
+          const normalized = parsedItems
+            .map((it: any) => {
+              const pid = Number(it?.photoId);
+              if (!photoIds.includes(pid)) return null;
+              const eyesClosed = Boolean(it?.eyesClosed);
+              const blinking = Boolean(it?.blinking) || eyesClosed;
+              const lookingAway = Boolean(it?.lookingAway);
+              const eyeScore = Math.round(cl(it?.eyeScore ?? (blinking ? 20 : 85), 0, 100));
+              let score = Math.round(cl(it?.score ?? 70, 1, 100));
+              if (blinking) score = Math.min(score, 48);
+              return {
+                photoId: pid,
+                score,
+                eyeScore,
+                eyesClosed,
+                blinking,
+                lookingAway,
+                reason: String(it?.reason || (blinking ? 'Eyes closed / blinking' : 'Eyes open')).trim().slice(0, 120),
+              };
+            })
+            .filter(Boolean) as Array<{
+              photoId: number;
+              score: number;
+              eyeScore: number;
+              eyesClosed: boolean;
+              blinking: boolean;
+              lookingAway: boolean;
+              reason: string;
+            }>;
+
+          if (normalized.length) {
+            normalized.sort((a, b) => {
+              if (a.blinking !== b.blinking) return a.blinking ? 1 : -1;
+              if (b.score !== a.score) return b.score - a.score;
+              return b.eyeScore - a.eyeScore;
+            });
+            if (!photoIds.includes(bestPhotoId) || normalized.find((x) => x.photoId === bestPhotoId)?.blinking) {
+              bestPhotoId = normalized[0].photoId;
+            }
+            results.push({ clusterId, bestPhotoId, visionChecked: true, items: normalized });
+          }
+        }
+      }
+
+      res.json({
+        ok: true,
+        mode: engine,
+        visionChecked: results.length > 0,
+        results,
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || err || 'AI duplicate best-shot inspection failed');
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.post('/api/ai/scene-batch-edit', async (req: Request, res: Response) => {
+    try {
+      const o = req.body || {};
+      const rawIds: number[] = Array.isArray(o.photoIds)
+        ? [...new Set<number>(o.photoIds.map((x: any) => Number(x)).filter((x: number) => Number.isInteger(x) && x > 0))].slice(0, 6)
+        : [];
+      if (!rawIds.length) {
+        res.status(400).json({ error: 'No photoIds supplied for scene batch analysis.' });
+        return;
+      }
+
+      const rawEng = String(o.engine || o.provider || 'auto').toLowerCase().trim();
+      const gemKey = resolveGeminiApiKey(o);
+      const oaiKey = resolveOpenAiApiKey(o);
+      const localEpRaw = String(o.localEndpoint || '').trim();
+      const localEpOk = localEpRaw ? validateLocalLlmEndpoint(localEpRaw) : { ok: false };
+
+      let engine: 'gemini' | 'openai' | 'local' | 'builtin' = 'builtin';
+      if (rawEng === 'gemini') engine = 'gemini';
+      else if (rawEng === 'openai' || rawEng === 'chatgpt') engine = 'openai';
+      else if (rawEng === 'local') engine = 'local';
+      else if (rawEng === 'builtin') engine = 'builtin';
+      else {
+        if (gemKey && o.cloudOptIn !== false) engine = 'gemini';
+        else if (oaiKey && o.cloudOptIn !== false) engine = 'openai';
+        else if (localEpOk.ok) engine = 'local';
+        else engine = 'builtin';
+      }
+
+      if (engine === 'gemini' && !gemKey) {
+        res.status(400).json({
+          error: 'No Gemini API key configured. Add a key in AI Settings or switch to Built-in (Offline).',
+          needsApiKey: true,
+        });
+        return;
+      }
+      if (engine === 'openai' && !oaiKey) {
+        res.status(400).json({
+          error: 'No OpenAI API key configured. Add a key in AI Settings or switch to Built-in (Offline).',
+          needsApiKey: true,
+        });
+        return;
+      }
+      if (engine === 'local' && !localEpOk.ok) {
+        res.status(400).json({
+          error: 'Configure a valid Local Vision endpoint (Ollama / LM Studio) in AI Settings or switch to Built-in (Offline).',
+          needsApiKey: true,
+        });
+        return;
+      }
+
+      if (engine === 'builtin') {
+        res.json({
+          ok: true,
+          mode: 'builtin',
+          visionChecked: false,
+          message: 'Using built-in offline scene detector & full edit engine. Configure Gemini, OpenAI, or Local Vision in AI Settings for neural vision scene recipes.',
+          results: [],
+        });
+        return;
+      }
+
+      const loadScenePreview = async (photoId: number, maxDim = 512): Promise<{ jpgB64: string; filename: string; iso: number; sharp: number }> => {
+        const row = db.prepare('SELECT * FROM photos WHERE id = ?').get(photoId) as any;
+        if (!row) return { jpgB64: '', filename: `Photo #${photoId}`, iso: 0, sharp: 0 };
+        let srcBuf: Buffer | null = null;
+        const tp = libPath('thumbs', sourceId(row));
+        if (fs.existsSync(tp)) {
+          srcBuf = fs.readFileSync(tp);
+        } else {
+          const op = resolveOriginalPath(row);
+          if (fs.existsSync(op)) {
+            try {
+              const { rgb, width, height } = await decodeSrgbRgbBuffer(fs.readFileSync(op), row.ext, maxDim);
+              srcBuf = await sharp(rgb, { raw: { width, height, channels: 3 } }).jpeg({ quality: 86 }).toBuffer();
+            } catch {
+              srcBuf = null;
+            }
+          }
+        }
+        let jpgB64 = '';
+        if (srcBuf) {
+          try {
+            const resized = await sharp(srcBuf)
+              .resize(maxDim, maxDim, { fit: 'inside', withoutEnlargement: true })
+              .jpeg({ quality: 84 })
+              .toBuffer();
+            jpgB64 = resized.toString('base64');
+          } catch {}
+        }
+        return {
+          jpgB64,
+          filename: String(row.filename || `Photo #${photoId}`),
+          iso: Number(row.iso || 0),
+          sharp: Number(row.sharp || 0),
+        };
+      };
+
+      const previews = await Promise.all(rawIds.map((pid) => loadScenePreview(pid, 512)));
+      const valid = previews.map((pv, idx) => ({ photoId: rawIds[idx], ...pv })).filter((x) => x.jpgB64);
+      if (!valid.length) {
+        res.status(400).json({ error: 'Could not load preview images for the selected photos.' });
+        return;
+      }
+
+      const scenePrompt =
+        'You are a master photo retoucher & colorist inspecting photos in a batch to design the single best non-destructive edit for EACH photo individually.\n' +
+        'For EVERY Photo ID supplied, classify its scene carefully and decide the exact optimal edit settings:\n' +
+        '- scene: one of "Portrait", "Wedding / Group", "Landscape", "Sunset / Golden Hour", "Night / Low-Light", "Street & Urban", "Architecture", "Wildlife / Nature", "Food / Product", "B&W / Vintage Scan", "Indoor / Event", "General"\n' +
+        '- isPortrait: true if a person/face is the primary subject\n' +
+        '- isBlackAndWhite: true ONLY if the image is monochrome/grayscale/sepia scan with little or no real color\n' +
+        '- isVintageFaded: true if it looks like an old/faded/low-contrast film scan, yellowed print, or dusty vintage photo\n' +
+        '- subjectLabel: short 1-3 word subject description (e.g. "Smiling child", "Mountain ridge", "Old portrait scan")\n' +
+        '- needsBlur: true ONLY when optical background blur (bokeh) improves the shot (Portraits, close Wildlife, Food/Product). FALSE for Landscapes, Architecture, Night skylines, Wide Groups.\n' +
+        '- suggestedAperture: f-stop 2.2 to 5.6 when needsBlur is true, else 0\n' +
+        '- needsDenoise: true if visible grain/noise or high ISO\n' +
+        '- denoiseLevel: 0.0 to 1.0 (gentle 0.1-0.25 on clean portraits, stronger 0.35-0.75 on noisy night/indoor shots)\n' +
+        '- needsSharpen: true if edge crispness helps\n' +
+        '- sharpenLevel: 0.0 to 1.0 (gentle 0.1-0.22 on portraits, crisp 0.25-0.55 on architecture/wildlife/landscape, lower on noisy night)\n' +
+        '- needsColorize: true ONLY for genuine B&W / sepia monochrome photos that would benefit from colorization\n' +
+        '- needsRestore: true for faded/vintage/hazy scans needing contrast & black-point restoration\n' +
+        '- needsUpscale: true if the photo looks low-resolution, heavily compressed, small vintage scan, or soft fine detail that benefits from 2x-4x super-resolution upscaling\n' +
+        '- suggestedScale: integer 0 if no upscale needed, else 2, 3, or 4\n' +
+        '- toneBias: subtle relative slider biases (ex: -0.6..0.6 stops; co, hi, sh, wh, bl, te, ti, vi, sa, cy, tx, dh: -0.45..0.45)\n' +
+        '- reason: concise <= 12-word explanation of the edit plan\n' +
+        'Return strict JSON matching the schema with one entry per Photo ID.';
+
+      const ALLOWED_SCENES = new Set([
+        'Portrait',
+        'Wedding / Group',
+        'Landscape',
+        'Sunset / Golden Hour',
+        'Night / Low-Light',
+        'Street & Urban',
+        'Architecture',
+        'Wildlife / Nature',
+        'Food / Product',
+        'B&W / Vintage Scan',
+        'Indoor / Event',
+        'General',
+      ]);
+
+      let parsedItems: any[] = [];
+      let usedModel = '';
+
+      if (engine === 'gemini') {
+        const ai = createGenAiClient(gemKey);
+        const model = String(o.cloudModel || 'gemini-4-hydrogen').trim() || 'gemini-4-hydrogen';
+        usedModel = model;
+        const input: any[] = [];
+        for (const v of valid) {
+          input.push({ type: 'text', text: `Photo ID ${v.photoId} | filename: "${v.filename}" | ISO: ${v.iso || 'unknown'} | sharpness: ${v.sharp.toFixed(1)}` });
+          input.push({ type: 'image', mime_type: 'image/jpeg', data: v.jpgB64 });
+        }
+        input.push({ type: 'text', text: scenePrompt });
+
+        const interaction = await ai.interactions.create({
+          model,
+          input,
+          store: false,
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                items: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      photoId: { type: 'integer' },
+                      scene: { type: 'string' },
+                      isPortrait: { type: 'boolean' },
+                      isBlackAndWhite: { type: 'boolean' },
+                      isVintageFaded: { type: 'boolean' },
+                      subjectLabel: { type: 'string' },
+                      needsBlur: { type: 'boolean' },
+                      suggestedAperture: { type: 'number' },
+                      needsDenoise: { type: 'boolean' },
+                      denoiseLevel: { type: 'number' },
+                      needsSharpen: { type: 'boolean' },
+                      sharpenLevel: { type: 'number' },
+                      needsColorize: { type: 'boolean' },
+                      needsRestore: { type: 'boolean' },
+                      needsUpscale: { type: 'boolean' },
+                      suggestedScale: { type: 'integer' },
+                      toneBias: {
+                        type: 'object',
+                        properties: {
+                          ex: { type: 'number' },
+                          co: { type: 'number' },
+                          hi: { type: 'number' },
+                          sh: { type: 'number' },
+                          wh: { type: 'number' },
+                          bl: { type: 'number' },
+                          te: { type: 'number' },
+                          ti: { type: 'number' },
+                          vi: { type: 'number' },
+                          sa: { type: 'number' },
+                          cy: { type: 'number' },
+                          tx: { type: 'number' },
+                          dh: { type: 'number' },
+                        },
+                      },
+                      reason: { type: 'string' },
+                    },
+                    required: [
+                      'photoId',
+                      'scene',
+                      'isPortrait',
+                      'isBlackAndWhite',
+                      'isVintageFaded',
+                      'subjectLabel',
+                      'needsBlur',
+                      'suggestedAperture',
+                      'needsDenoise',
+                      'denoiseLevel',
+                      'needsSharpen',
+                      'sharpenLevel',
+                      'needsColorize',
+                      'needsRestore',
+                      'reason',
+                    ],
+                  },
+                },
+              },
+              required: ['items'],
+            },
+          },
+        });
+        const rawTxt = (interaction.output_text || '{}').trim();
+        const parsed = JSON.parse(rawTxt);
+        if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+      } else if (engine === 'openai') {
+        const model = String(o.cloudModel || 'gpt-4o-mini').trim() || 'gpt-4o-mini';
+        usedModel = model;
+        const content: any[] = [];
+        for (const v of valid) {
+          content.push({ type: 'text', text: `Photo ID ${v.photoId} | filename: "${v.filename}" | ISO: ${v.iso || 'unknown'} | sharpness: ${v.sharp.toFixed(1)}` });
+          content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${v.jpgB64}`, detail: 'low' } });
+        }
+        content.push({ type: 'text', text: scenePrompt });
+        const rOai = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${oaiKey}` },
+          body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'user', content }] }),
+        });
+        const jo: any = await rOai.json().catch(() => ({}));
+        if (!rOai.ok) {
+          res.status(rOai.status).json({ error: String(jo?.error?.message || `OpenAI Vision returned HTTP ${rOai.status}`) });
+          return;
+        }
+        const txt = String(jo?.choices?.[0]?.message?.content || '{}');
+        const parsed = JSON.parse(txt);
+        if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+      } else if (engine === 'local' && localEpOk.url) {
+        const model = String(o.localModel || 'llama3.2-vision').trim();
+        usedModel = model;
+        const content: any[] = [];
+        for (const v of valid) {
+          content.push({ type: 'text', text: `Photo ID ${v.photoId} | filename: "${v.filename}" | ISO: ${v.iso || 'unknown'}` });
+          content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${v.jpgB64}` } });
+        }
+        content.push({ type: 'text', text: scenePrompt });
+        const rLoc = await fetch(localEpOk.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model, messages: [{ role: 'user', content }] }),
+        });
+        if (!rLoc.ok) {
+          res.status(rLoc.status).json({ error: `Local Vision endpoint returned HTTP ${rLoc.status}` });
+          return;
+        }
+        const jl: any = await rLoc.json().catch(() => ({}));
+        const txt = String(jl?.choices?.[0]?.message?.content || '');
+        const mJson = /\{[\s\S]*\}/.exec(txt);
+        if (mJson) {
+          const parsed = JSON.parse(mJson[0]);
+          if (Array.isArray(parsed?.items)) parsedItems = parsed.items;
+        }
+      }
+
+      const validIdSet = new Set(valid.map((v) => v.photoId));
+      const biasKeys = ['ex', 'co', 'hi', 'sh', 'wh', 'bl', 'te', 'ti', 'vi', 'sa', 'cy', 'tx', 'dh'] as const;
+      const results = parsedItems
+        .map((it: any) => {
+          const pid = Number(it?.photoId);
+          if (!validIdSet.has(pid)) return null;
+          const rawScene = String(it?.scene || 'General').trim();
+          const scene = ALLOWED_SCENES.has(rawScene) ? rawScene : 'General';
+          const needsBlur = Boolean(it?.needsBlur);
+          const toneBias: Record<string, number> = {};
+          if (it?.toneBias && typeof it.toneBias === 'object') {
+            for (const bk of biasKeys) {
+              const val = Number(it.toneBias[bk]);
+              if (Number.isFinite(val)) {
+                toneBias[bk] = Math.round(cl(val, bk === 'ex' ? -0.6 : -0.45, bk === 'ex' ? 0.6 : 0.45) * 1000) / 1000;
+              }
+            }
+          }
+          return {
+            photoId: pid,
+            scene,
+            isPortrait: Boolean(it?.isPortrait),
+            isBlackAndWhite: Boolean(it?.isBlackAndWhite),
+            isVintageFaded: Boolean(it?.isVintageFaded),
+            subjectLabel: String(it?.subjectLabel || scene).trim().slice(0, 48),
+            needsBlur,
+            suggestedAperture: needsBlur ? Math.round(cl(it?.suggestedAperture ?? 3.2, 2.2, 5.6) * 10) / 10 : 0,
+            needsDenoise: Boolean(it?.needsDenoise),
+            denoiseLevel: Math.round(cl(it?.denoiseLevel ?? 0, 0, 1) * 100) / 100,
+            needsSharpen: Boolean(it?.needsSharpen),
+            sharpenLevel: Math.round(cl(it?.sharpenLevel ?? 0, 0, 1) * 100) / 100,
+            needsColorize: Boolean(it?.needsColorize),
+            needsRestore: Boolean(it?.needsRestore),
+            needsUpscale: Boolean(it?.needsUpscale),
+            suggestedScale: it?.needsUpscale ? Math.round(cl(it?.suggestedScale ?? 2, 2, 4)) : 0,
+            toneBias,
+            reason: String(it?.reason || `Tailored ${scene} edit`).trim().slice(0, 140),
+          };
+        })
+        .filter(Boolean);
+
+      res.json({
+        ok: true,
+        mode: engine,
+        model: usedModel,
+        visionChecked: results.length > 0,
+        results,
+      });
+    } catch (err: any) {
+      const msg = String(err?.message || err || 'Scene batch edit analysis failed');
+      res.status(500).json({ error: msg });
+    }
+  });
+
   app.post('/api/ai/smart-cull/apply', (req: Request, res: Response) => {
     const changes = Array.isArray(req.body?.changes) ? req.body.changes : [];
     if (!changes.length) {

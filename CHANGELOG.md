@@ -1,5 +1,35 @@
 # Changelog — Photorium
 
+## Part 50 — v1.86.12 Zero-Quota Update Checks, Rate-Limit Cooldown, Accurate Banner Heading & Dialog Layout Fix
+- **Zero-Quota Update Mirrors & Rate-Limit Cooldown (`server/publish.ts`, `electron/main.cjs`, `public/static/js/18-indexeddb-offline.js`)**:
+  - Reordered all three update checkers to probe zero-quota endpoints **before** calling `api.github.com`: `releases/latest/download/delta-manifest.json`, GitHub HTML redirect probe, `raw.githubusercontent.com` (`main`/`master`), `cdn.jsdelivr.net` (`main`/`master`), and `releases/latest/download/latest.yml`.
+  - Added `X-RateLimit-Reset` cooldown caching (`ghApiRateLimitUntil`, `__sgGhRateLimitUntilMs`, and `localStorage` `sg_gh_rl_until`) plus a 5-minute throttle on background focus/visibility checks so normal usage never exhausts GitHub's 60 req/hr unauthenticated limit.
+- **Accurate Update Banner Heading & `#desktop-dlg` Wrapping (`public/static/js/18-indexeddb-offline.js`, `public/static/css/09-mobile-tablet.css`, `index.html`)**:
+  - Fixed `#sg-upd-title-text` so errors show **Update Check Delayed** (rate limit) or **Update Check Failed** with an amber warning state (`sg-upd-is-error`) and explicit `ERR_UPDATE_RATE_LIMIT` diagnostics, instead of falsely showing **New Update Available**.
+  - Added `box-sizing: border-box`, `overflow-x: hidden`, `min-width: 0`, and text wrapping guards on `#desktop-dlg` and `.dsk-detected-bar` to prevent right-edge clipping at narrow viewports or Windows DPI scaling.
+- **Smart Scene AI Full Auto-Edit Batch Mode (`server/ai.ts`, `index.html`, `public/static/js/05-ai-batch.js`, `public/static/js/06-ai-batch-2.js`, `public/static/js/07-layers-2.js`)**:
+  - Added **Smart Scene AI (`value="smart"`)** in AI Batch Edit to detect each photo's scene individually (`Portrait`, `Wedding / Group`, `Landscape`, `Sunset / Golden Hour`, `Night / Low-Light`, `Street & Urban`, `Architecture`, `Wildlife / Nature`, `Food / Product`, `B&W / Vintage Scan`, `Indoor / Event`, `General`).
+  - Automatically applies tailored non-destructive edits across tone/color/grading, per-photo AI bitmap masks (Subject, Background, Sky), optical bokeh (`fm: 2`, `ap: f/2.2–f/5.6` on Portraits/Wildlife/Product), adaptive denoise (`estNoise()` + EXIF ISO), adaptive sharpening/clarity/texture, optional smart crop, automatic B&W/vintage fade restoration (plus real DeOldify `/colorize/:id` copy creation when local weights are installed), and **Smart AI Upscaling** (`POST /upscale/:id` with `smartAuto` low-res `< 2200 px`/vintage/crop detection, automatic `2x–4x` scale clamping, and scene-tuned detail sharpening).
+  - Added `POST /api/ai/scene-batch-edit` using `@google/genai` Interactions API (`ai.interactions.create`, `gemini-4-hydrogen`, `response_format` JSON schema, `store: false`) returning `needsUpscale`/`suggestedScale`, OpenAI Vision, Local Vision, and honest Built-in Offline fallback, plus a **View Scene Edit Report** dialog (`#baiSmartRep`) and full one-click Undo.
+
+## Part 49 — AI Duplicate & Best-Shot Blink Detection, Multi-Hash Clustering & Manual Override
+- **Side-by-Side AI Vision Blink Detection (`server/ai.ts`, `index.html`, `public/static/css/themes.css`)**:
+  - Added `POST /api/ai/duplicate-best-shot` inspecting duplicate clusters side-by-side via Gemini, OpenAI, or Local Vision AI, strictly demoting blinking / closed-eye frames and promoting open-eyed shots as **Best Shot** (with honest offline fallback when no vision model is configured).
+  - Upgraded the offline scorer with YCbCr face-region detection, portrait eye-band sharpness & contrast heuristics, decimal tie-breaking, and amber **Verify Eyes** hints on close ties.
+  - Added one-click **Check Eyes (AI Vision)**, clickable manual **Best Shot** selection on any card, live sensitivity re-clustering (`#dupDlgSens`) without reloading thumbnails, and color-coded **Eyes Closed / Blinking / Eyes Open** pills.
+- **Improved Similar-Photo & Burst Clustering (`index.html`, `server/sorter.ts`)**:
+  - Upgraded duplicate matching from single `dHash` (`0.86`) to multi-signal `dHash` + `vHash` + 70% center-crop `dHash` (ignores background arm/person movement) + RGB color layout + 32-bin histogram + calibrated burst/sequence proximity, with **Balanced (80%)** default and **Broad (72%)** / **Very Broad (64%)** options.
+  - Upgraded File Sorter clustering (`server/sorter.ts`) to combine `dHash`, `pHash`, dominant color similarity, and capture burst/sequence proximity.
+
+## Part 48 — Canon CR3 Deep Preview Recovery, Decode Diagnostics & Live Chunked Import Progress
+- **Canon `.CR3` Deep Preview Recovery & Diagnostics (`server/imageOps.ts`)**:
+  - Removed early `return`s inside `PRVW`/`THMB` header parsing so bogus integer fields never mask embedded JPEGs; added LE/BE size probing, tolerant EOI trimming, truncated-box handling, and `uuid` fallback scanning.
+  - Removed the 8 MB `mdat` preview scan cap and broadened marker matching (`0xC0..0xFE`) so late-`mdat` preview streams decode cleanly.
+  - Appended compact `[diag: size=... hdr/ftyp=... boxes=... hevc=... cands=... sharp=...]` details to unreadable-file errors for immediate root-cause reporting.
+- **Live Chunked Desktop Import Progress & Progressive Grid Streaming (`server/photos.ts`, `public/static/js/02-masks.js`)**:
+  - Added `includeFiles` (`dryRun`) and `skipBackup` support to `POST /import/paths`.
+  - Chunked desktop folder and drag-and-drop imports (`runDesktopFolderPaths`) into small parallel batches with live progress counter/ETA/rate, enabled **Pause / Resume / Cancel**, one-click **Retry** preserving unprocessed paths, and progressive thumbnail grid streaming (`1.2s` desktop / `1.5s` web).
+
 ## Part 47 — v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience
 - **Canon `.CR3` ISO-BMFF Decoder & Import Throughput (`server/imageOps.ts`)**:
   - Added Canon `CTBO` 64-bit offset-table parsing, explicit `85c0b687-...` / `eaf42b5e-...` UUID handling, `PRVW`/`THMB` header parsing, and `mdat`-skipping during container/fallback scans (fixes `ERR_IMPORT_DECODE_FAILED` caused by `mdat` false-marker hits exhausting the scan cap).

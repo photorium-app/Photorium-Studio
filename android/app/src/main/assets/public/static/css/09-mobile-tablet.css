@@ -3,8 +3,27 @@
 
 /* ===== Universal Multi-Platform Download Modal (#desktop-dlg) ===== */
 #desktop-dlg {
-  max-width: 780px;
-  width: min(780px, calc(100vw - 20px));
+  box-sizing: border-box;
+  max-width: min(780px, calc(100vw - 24px));
+  width: min(780px, calc(100vw - 24px));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#desktop-dlg *,
+#desktop-dlg *::before,
+#desktop-dlg *::after {
+  box-sizing: border-box;
+}
+#desktop-dlg > div,
+#desktop-dlg > p,
+#desktop-dlg .dsk-detected-bar > *,
+#desktop-dlg .dsk-plat-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+#desktop-dlg #desktop-dlg-close {
+  flex-shrink: 0;
 }
 .dsk-tabs {
   display: flex;
@@ -86,6 +105,7 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  max-width: 100%;
   margin-top: 10px;
   padding: 8px 12px;
   border-radius: 9px;

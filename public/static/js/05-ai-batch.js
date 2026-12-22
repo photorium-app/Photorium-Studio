@@ -675,3 +675,579 @@ async function baiStyleBatchRun(ids,mode){
  bait.textContent=`Applied ${label} to ${applied} photo${applied===1?'':'s'} in ${totalSec}s${parts.length?' ('+parts.join('; ')+')':''}. Open any photo in Develop to inspect masks or press Undo last batch edit.${fails.length?' Problems: '+fails.join('; '):''}`;
 }
 
+// ---- Smart Scene AI Full Auto-Edit Batch Engine (per-photo scene detection, masking, bokeh, denoise, sharpening, B&W colorize/vintage restore)
+function baiAnalyzeMonoVintage(p){
+ const px=p&&p.px,w=p&&p.w||0,h=p&&p.h||0;
+ if(!px||!w||!h)return{isBlackAndWhite:false,isSepia:false,isVintageFaded:false,avgChroma:0.2,colorPct:0.5,spread:0.5,p05:0.05,p95:0.9,med:0.45};
+ const step=Math.max(1,Math.floor(Math.sqrt((w*h)/2800)));
+ const lums=[];
+ let cnt=0,chromaSum=0,colorCnt=0,sepiaCnt=0;
+ for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+  const i=(y*w+x)*4;
+  const r=enc1(Math.max(0,Math.min(1,px[i])));
+  const g=enc1(Math.max(0,Math.min(1,px[i+1])));
+  const b=enc1(Math.max(0,Math.min(1,px[i+2])));
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),ch=mx-mn;
+  const lum=.2126*r+.7152*g+.0722*b;
+  lums.push(lum);chromaSum+=ch;cnt++;
+  if(ch>0.085)colorCnt++;
+  if(r>=g-0.01&&g>=b-0.01&&(r-b)>0.045&&(r-b)<0.34&&lum>0.12&&lum<0.88)sepiaCnt++;
+ }
+ if(!cnt)return{isBlackAndWhite:false,isSepia:false,isVintageFaded:false,avgChroma:0.2,colorPct:0.5,spread:0.5,p05:0.05,p95:0.9,med:0.45};
+ lums.sort((a,b)=>a-b);
+ const q=f=>lums[Math.min(lums.length-1,Math.floor(lums.length*f))];
+ const p05=q(.05),p95=q(.95),med=q(.5),spread=p95-p05;
+ const avgChroma=chromaSum/cnt,colorPct=colorCnt/cnt,sepiaFrac=sepiaCnt/cnt;
+ const isBlackAndWhite=colorPct<0.025&&avgChroma<0.03;
+ const isSepia=!isBlackAndWhite&&colorPct<0.24&&sepiaFrac>0.58&&avgChroma<0.14;
+ const isVintageFaded=(spread<0.40&&p05>0.09&&avgChroma<0.22)||(isSepia&&p05>0.055);
+ return{isBlackAndWhite,isSepia,isVintageFaded,avgChroma:Math.round(avgChroma*1000)/1000,colorPct:Math.round(colorPct*1000)/1000,spread:Math.round(spread*1000)/1000,p05:Math.round(p05*1000)/1000,p95:Math.round(p95*1000)/1000,med:Math.round(med*1000)/1000};
+}
+
+function baiDetectSceneExtended(analysis,monoInfo,meta,visionItem){
+ const iso=+(meta&&meta.iso)||0;
+ const a=analysis||{};
+ const m=monoInfo||{};
+ if(visionItem&&visionItem.scene){
+  return{
+   scene:visionItem.scene,
+   subjectLabel:visionItem.subjectLabel||a.subjectClass||visionItem.scene,
+   isPortrait:!!visionItem.isPortrait||visionItem.scene==='Portrait',
+   isBlackAndWhite:!!visionItem.isBlackAndWhite||!!m.isBlackAndWhite,
+   isSepia:!!m.isSepia,
+   isVintageFaded:!!visionItem.isVintageFaded||!!m.isVintageFaded,
+   needsBlur:!!visionItem.needsBlur,
+   suggestedAperture:+visionItem.suggestedAperture||0,
+   needsColorize:!!visionItem.needsColorize||!!m.isBlackAndWhite,
+   needsRestore:!!visionItem.needsRestore||!!m.isVintageFaded,
+   source:'vision',
+   reason:visionItem.reason||''
+  };
+ }
+ const meanLum=Number(a.meanLum??m.med??0.45);
+ const meanSat=Number(a.meanSat??0.26);
+ const sky=Number(a.skyRatio??0);
+ const skin=Number(a.skinRatio??0);
+ const subj=Number(a.subjectRatio??0.25);
+ const sharp=Number(a.avgSharpness??0.12);
+ const wb=Number(a.wbBias??0);
+ const detected=String(a.detectedGenre||'').toLowerCase();
+ let scene='General';
+ let isPortrait=!!a.isPersonSubject;
+ let needsBlur=false;
+ if(m.isBlackAndWhite||m.isSepia||m.isVintageFaded){
+  scene='B&W / Vintage Scan';
+  needsBlur=isPortrait&&subj>=0.12&&subj<=0.62;
+ }else if(isPortrait){
+  if(skin>0.12&&subj>0.14&&subj<0.68){scene='Portrait';needsBlur=true;}
+  else if(meanLum>0.52&&wb>-0.06){scene='Wedding / Group';needsBlur=false;}
+  else{scene='Portrait';needsBlur=subj<0.62;}
+ }else if(meanLum<0.24||iso>=3200){
+  scene=sky>0.12||sharp>0.14?'Night / Low-Light':'Indoor / Event';
+ }else if(sky>0.26&&wb>0.09&&meanSat>0.2){
+  scene='Sunset / Golden Hour';
+ }else if(sky>0.22){
+  scene='Landscape';
+ }else if(detected==='architecture'||(sharp>0.16&&meanSat<0.25&&sky>0.08)){
+  scene='Architecture';
+ }else if(detected==='wildlife'||(subj>0.08&&subj<0.36&&meanSat>0.22&&sky<0.28)){
+  scene='Wildlife / Nature';
+  needsBlur=true;
+ }else if(detected==='commercial'||(subj>0.22&&subj<0.65&&sky<0.08&&sharp>0.11)){
+  scene='Food / Product';
+  needsBlur=true;
+ }else if(detected==='street'){
+  scene='Street & Urban';
+ }else if(iso>=1250&&sky<0.06){
+  scene='Indoor / Event';
+ }
+ return{
+  scene,
+  subjectLabel:a.subjectClass||scene,
+  isPortrait,
+  isBlackAndWhite:!!m.isBlackAndWhite,
+  isSepia:!!m.isSepia,
+  isVintageFaded:!!m.isVintageFaded,
+  needsBlur,
+  suggestedAperture:needsBlur?(scene==='Portrait'?2.8:scene==='Food / Product'?3.2:3.5):0,
+  needsColorize:!!m.isBlackAndWhite,
+  needsRestore:!!m.isVintageFaded,
+  source:'builtin',
+  reason:''
+ };
+}
+
+function baiSmartSceneProfile(scene){
+ const P={
+  'Portrait':{tone:{co:0.06,hi:-0.14,sh:0.16,te:0.03,vi:0.08,cy:-0.06,tx:-0.04,vg:-0.12},sharp:0.18,nrMul:0.75,subj:{nm:'Portrait Subject (AI)',ex:0.14,co:0.10,sh:0.16,sa:0.04,te:0.02,sp:0.16,nr:0.08},bg:{nm:'Background Depth (AI)',ex:-0.14,co:-0.06,sa:-0.08,te:-0.03,sh:-0.04,sp:0,nr:0.22},sky:null,lrc:{cg_hi_h:38,cg_hi_s:5,cg_sh_h:210,cg_sh_s:4}},
+  'Wedding / Group':{tone:{co:0.08,hi:-0.20,sh:0.18,te:0.04,vi:0.10,cy:0.02,tx:0.0,vg:-0.08},sharp:0.24,nrMul:0.85,subj:{nm:'People Subject (AI)',ex:0.12,co:0.08,sh:0.18,sa:0.03,te:0.02,sp:0.18,nr:0.10},bg:{nm:'Venue Backdrop (AI)',ex:-0.08,co:0.02,sa:-0.04,te:0,sh:0.02,sp:0.04,nr:0.16},sky:null,lrc:{cg_hi_h:42,cg_hi_s:6,cg_sh_h:215,cg_sh_s:3}},
+  'Landscape':{tone:{co:0.14,hi:-0.26,sh:0.18,wh:0.08,bl:-0.10,vi:0.24,cy:0.22,tx:0.14,dh:0.22,vg:-0.10},sharp:0.38,nrMul:0.70,subj:{nm:'Foreground Detail (AI)',ex:0.06,co:0.12,sh:0.16,sa:0.10,te:0.03,sp:0.26,nr:0.04},bg:{nm:'Horizon & Midground (AI)',ex:-0.04,co:0.10,sa:0.08,te:0,sh:0.04,sp:0.14,nr:0.06},sky:{nm:'Sky Drama (AI)',ex:-0.28,co:0.18,sa:0.18,te:-0.04,sh:-0.06,sp:0.08,nr:0.10},lrc:{cg_hi_h:44,cg_hi_s:6,cg_sh_h:212,cg_sh_s:6}},
+  'Sunset / Golden Hour':{tone:{co:0.14,hi:-0.30,sh:0.22,bl:-0.08,te:0.10,vi:0.26,cy:0.16,tx:0.08,dh:0.16,vg:-0.14},sharp:0.30,nrMul:0.80,subj:{nm:'Golden Subject (AI)',ex:0.10,co:0.12,sh:0.20,sa:0.10,te:0.05,sp:0.20,nr:0.06},bg:{nm:'Glow Backdrop (AI)',ex:-0.10,co:0.10,sa:0.14,te:0.04,sh:0,sp:0.06,nr:0.10},sky:{nm:'Sunset Sky (AI)',ex:-0.34,co:0.20,sa:0.24,te:0.08,sh:-0.06,sp:0.04,nr:0.12},lrc:{cg_hi_h:34,cg_hi_s:14,cg_sh_h:232,cg_sh_s:9}},
+  'Night / Low-Light':{tone:{co:0.10,hi:-0.32,sh:0.26,bl:-0.04,vi:0.14,cy:0.06,tx:-0.04,dh:0.06,vg:-0.12},sharp:0.14,nrMul:1.45,subj:{nm:'Lit Subject (AI)',ex:0.16,co:0.12,sh:0.22,sa:0.06,te:0,sp:0.12,nr:0.28},bg:{nm:'Night Sky / Shadows (AI)',ex:-0.12,co:0.04,sa:-0.04,te:-0.05,sh:-0.04,sp:0,nr:0.42},sky:{nm:'Night Sky NR (AI)',ex:-0.10,co:0.04,sa:-0.06,te:-0.06,sh:-0.04,sp:0,nr:0.48},lrc:{cg_hi_h:38,cg_hi_s:7,cg_sh_h:220,cg_sh_s:10}},
+  'Street & Urban':{tone:{co:0.18,hi:-0.20,sh:0.12,bl:-0.12,vi:0.10,cy:0.22,tx:0.14,dh:0.12,vg:-0.18},sharp:0.34,nrMul:1.0,subj:{nm:'Street Focal (AI)',ex:0.08,co:0.14,sh:0.10,sa:0.04,te:0,sp:0.26,nr:0.10},bg:{nm:'Urban Frame (AI)',ex:-0.14,co:0.08,sa:-0.06,te:-0.03,sh:-0.06,sp:0.10,nr:0.18},sky:{nm:'Urban Sky (AI)',ex:-0.20,co:0.10,sa:0.06,te:-0.04,sh:0,sp:0.04,nr:0.12},lrc:{cg_hi_h:42,cg_hi_s:6,cg_sh_h:208,cg_sh_s:10}},
+  'Architecture':{tone:{co:0.16,hi:-0.22,sh:0.14,wh:0.10,bl:-0.12,vi:0.08,cy:0.28,tx:0.20,dh:0.18,vg:-0.10},sharp:0.42,nrMul:0.75,subj:{nm:'Structure Detail (AI)',ex:0.06,co:0.16,sh:0.12,sa:0.02,te:0,sp:0.32,nr:0.06},bg:{nm:'Surrounding Scene (AI)',ex:-0.08,co:0.08,sa:-0.04,te:-0.02,sh:0,sp:0.12,nr:0.10},sky:{nm:'Clean Sky (AI)',ex:-0.22,co:0.12,sa:0.10,te:-0.04,sh:0,sp:0.04,nr:0.12},lrc:{}},
+  'Wildlife / Nature':{tone:{co:0.14,hi:-0.18,sh:0.16,bl:-0.08,vi:0.18,cy:0.20,tx:0.16,dh:0.12,vg:-0.16},sharp:0.44,nrMul:0.95,subj:{nm:'Wildlife Subject (AI)',ex:0.12,co:0.14,sh:0.14,sa:0.08,te:0.02,sp:0.34,nr:0.08},bg:{nm:'Habitat Backdrop (AI)',ex:-0.16,co:-0.04,sa:-0.08,te:-0.03,sh:-0.04,sp:0,nr:0.22},sky:null,lrc:{cg_hi_h:45,cg_hi_s:5,cg_sh_h:195,cg_sh_s:4}},
+  'Food / Product':{tone:{co:0.12,hi:-0.12,sh:0.14,wh:0.08,bl:-0.06,vi:0.20,cy:0.16,tx:0.18,dh:0.08,vg:-0.12},sharp:0.36,nrMul:0.70,subj:{nm:'Product / Dish (AI)',ex:0.10,co:0.14,sh:0.12,sa:0.12,te:0.03,sp:0.30,nr:0.04},bg:{nm:'Table / Backdrop (AI)',ex:-0.16,co:-0.06,sa:-0.10,te:-0.02,sh:-0.04,sp:0,nr:0.16},sky:null,lrc:{cg_hi_h:40,cg_hi_s:6,cg_sh_h:210,cg_sh_s:3}},
+  'B&W / Vintage Scan':{tone:{co:0.20,hi:-0.10,sh:0.14,wh:0.10,bl:-0.16,cy:0.18,tx:0.10,dh:0.24,vg:-0.10},sharp:0.28,nrMul:1.15,subj:{nm:'Restored Subject (AI)',ex:0.08,co:0.16,sh:0.14,sa:0,te:0,sp:0.22,nr:0.14},bg:{nm:'Scan Backdrop (AI)',ex:-0.06,co:0.08,sa:0,te:0,sh:0,sp:0.06,nr:0.24},sky:null,lrc:{}},
+  'Indoor / Event':{tone:{co:0.08,hi:-0.20,sh:0.24,bl:-0.04,vi:0.10,cy:0.08,tx:0.02,dh:0.06,vg:-0.10},sharp:0.20,nrMul:1.25,subj:{nm:'Event Subject (AI)',ex:0.14,co:0.10,sh:0.20,sa:0.04,te:0.01,sp:0.16,nr:0.20},bg:{nm:'Indoor Background (AI)',ex:-0.10,co:0.02,sa:-0.04,te:-0.02,sh:0.02,sp:0,nr:0.30},sky:null,lrc:{cg_hi_h:38,cg_hi_s:4,cg_sh_h:215,cg_sh_s:5}},
+  'General':{tone:{co:0.10,hi:-0.14,sh:0.14,bl:-0.06,vi:0.14,cy:0.14,tx:0.08,dh:0.10,vg:-0.08},sharp:0.26,nrMul:0.9,subj:{nm:'Subject (AI)',ex:0.08,co:0.10,sh:0.12,sa:0.05,te:0,sp:0.20,nr:0.08},bg:{nm:'Background (AI)',ex:-0.08,co:0.04,sa:-0.04,te:0,sh:0,sp:0.04,nr:0.14},sky:{nm:'Sky Balance (AI)',ex:-0.18,co:0.10,sa:0.08,te:-0.02,sh:0,sp:0.04,nr:0.10},lrc:{}}
+ };
+ return P[scene]||P.General;
+}
+
+function baiBuildSmartSceneRecipe(m,opts,intensity,visionItem){
+ const cl=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+ const rd=(x,d=2)=>{const f=Math.pow(10,d);return Math.round(x*f)/f;};
+ const t=cl((+intensity||85)/100,0,1);
+ const prof=baiSmartSceneProfile(m.det.scene);
+ const baseEdit=baiEdit(m.id);
+ const baseV={...D,...(baseEdit.V||{})};
+ const nextV={...baseV};
+ const actions=[];
+
+ // 1. Tone, Color & Grading
+ if(opts.tone){
+  const arO=(m.o&&typeof m.o==='object')?m.o:{};
+  const baseKeys=['ex','co','hi','sh','wh','bl','te','ti','vi'];
+  for(const k of baseKeys){
+   const autoVal=arO[k]!==undefined?+arO[k]:D[k];
+   const sceneBias=+(prof.tone[k]||0);
+   const visBias=+(visionItem&&visionItem.toneBias&&visionItem.toneBias[k]||0);
+   // Preserve neutral monochrome if true B&W (don't inject artificial tint)
+   if(m.det.isBlackAndWhite&&(k==='te'||k==='ti'||k==='vi'))continue;
+   const target=autoVal+(sceneBias+visBias)*0.85;
+   const hiLim=k==='ex'?2.2:0.85;
+   nextV[k]=rd(cl(D[k]+(target-D[k])*t,-hiLim,hiLim),2);
+  }
+  if(!m.det.isBlackAndWhite){
+   const saBias=+(visionItem&&visionItem.toneBias&&visionItem.toneBias.sa||0);
+   if(saBias)nextV.sa=rd(cl((baseV.sa||0)+saBias*t,-0.6,0.5),2);
+  }
+  const dhBias=+(prof.tone.dh||0)+(+(visionItem&&visionItem.toneBias&&visionItem.toneBias.dh||0));
+  nextV.dh=rd(cl((D.dh||0)+dhBias*t,-0.4,0.65),2);
+  nextV.vg=rd(cl((D.vg||0)+(+(prof.tone.vg||0))*t,-0.45,0.2),2);
+  // Subtle filmic color grading (never on monochrome scans)
+  if(!m.det.isBlackAndWhite&&prof.lrc&&Object.keys(prof.lrc).length){
+   const rawLrc=baseV.lrc&&typeof baseV.lrc==='object'?{...baseV.lrc}:{};
+   for(const lk in prof.lrc){
+    const lv=prof.lrc[lk];
+    rawLrc[lk]=lk.endsWith('_s')?Math.round(lv*t):lv;
+   }
+   nextV.lrc=rawLrc;
+  }
+  actions.push('Tone & color');
+ }
+
+ // 2. Vintage / Faded Scan Non-Destructive Restoration
+ if(opts.colorize&&m.det.needsRestore){
+  const fadeLift=cl((m.mono.p05||0)*1.8,0.08,0.28)*t;
+  nextV.bl=rd(cl((nextV.bl||0)-fadeLift,-0.45,0.45),2);
+  nextV.co=rd(cl((nextV.co||0)+0.16*t,-0.5,0.75),2);
+  nextV.dh=rd(cl((nextV.dh||0)+0.22*t,0,0.75),2);
+  nextV.hi=rd(cl((nextV.hi||0)-0.10*t,-0.8,0.4),2);
+  if(m.mono.isSepia){
+   nextV.te=rd(cl((nextV.te||0)-0.12*t,-0.4,0.4),2);
+   nextV.vi=rd(cl((nextV.vi||0)+0.14*t,-0.2,0.5),2);
+  }
+  actions.push('Restored fade');
+ }
+
+ // 3. Adaptive Denoise (measured noise + EXIF ISO + scene multiplier + optional Vision)
+ let appliedNr=false;
+ if(opts.nz){
+  const iso=+(m.meta&&m.meta.iso)||0;
+  const isoBoost=iso>=6400?.16:iso>=3200?.11:iso>=1600?.06:iso>=800?.03:0;
+  const nzY=m.nz?m.nz.y:0.014,nzC=m.nz?m.nz.c:0.010;
+  let dl=cl(((2.25*nzY-.010)/.12+isoBoost)*prof.nrMul,0,0.88);
+  let dc=cl(((3.2*nzC-.007)/.13+isoBoost*.85)*prof.nrMul,0,0.92);
+  if(visionItem&&visionItem.needsDenoise&&visionItem.denoiseLevel>0){
+   dl=cl(dl*0.55+visionItem.denoiseLevel*0.45,0,0.88);
+   dc=cl(Math.max(dc,visionItem.denoiseLevel*0.65),0,0.92);
+  }
+  // Keep clean daylight shots crisp without waxy smoothing
+  if(m.det.scene==='Portrait'&&nzY<0.022&&iso<1600)dl=Math.min(dl,0.18);
+  dl=rd(dl*t,2);dc=rd(dc*t,2);
+  if(dl>=0.04||dc>=0.04){
+   nextV.dl=Math.max(nextV.dl||0,dl);
+   nextV.dc=Math.max(nextV.dc||0,dc);
+   appliedNr=true;
+   actions.push(`Denoise ${Math.round(nextV.dl*100)}%`);
+  }
+ }
+
+ // 4. Adaptive Sharpening, Clarity & Texture
+ let appliedSharp=false;
+ if(opts.sharp){
+  const nzPen=m.nz&&m.nz.y>0.032?0.55:m.nz&&m.nz.y>0.022?0.78:1;
+  let spTarget=prof.sharp*nzPen;
+  if(visionItem&&visionItem.needsSharpen&&visionItem.sharpenLevel>0){
+   spTarget=spTarget*0.5+visionItem.sharpenLevel*0.5*nzPen;
+  }
+  nextV.sp=rd(cl(spTarget*t,0.06,0.62),2);
+  const cyBias=(+(prof.tone.cy||0))+(+(visionItem&&visionItem.toneBias&&visionItem.toneBias.cy||0));
+  const txBias=(+(prof.tone.tx||0))+(+(visionItem&&visionItem.toneBias&&visionItem.toneBias.tx||0));
+  nextV.cy=rd(cl((baseV.cy||0)+cyBias*0.85*t,-0.35,0.55),2);
+  nextV.tx=rd(cl((baseV.tx||0)+txBias*0.85*t,-0.35,0.55),2);
+  appliedSharp=true;
+  actions.push(`Sharpen ${Math.round(nextV.sp*100)}%`);
+ }
+
+ // 5. Safety Guard on skin tones & highlights
+ let photoFlags=Array.isArray(m.flags)?m.flags.slice():[];
+ if(opts.guard&&m.g&&typeof guardEdit==='function'&&!m.det.isBlackAndWhite){
+  const gd=guardEdit(m.g,{...ZERO,ex:nextV.ex,co:nextV.co,hi:nextV.hi,sh:nextV.sh,wh:nextV.wh,bl:nextV.bl,te:nextV.te,ti:nextV.ti,vi:nextV.vi});
+  Object.assign(nextV,gd.o);
+  if(gd.flags&&gd.flags.length)photoFlags=photoFlags.concat(gd.flags);
+ }
+
+ // 6. Per-Photo AI Masking (Subject / Background / Sky real bitmap masks)
+ const a=m.analysis||{};
+ const startId=((baseEdit.masks||[]).reduce((acc,mk)=>Math.max(acc,mk&&mk.id||0),0))+1;
+ const aiMasks=[];
+ const scaleAdj=(tpl,k)=>({
+  ex:rd(cl((tpl.ex||0)*k,-1.5,1.5),3),
+  co:rd(cl((tpl.co||0)*k,-0.6,0.6),3),
+  sa:m.det.isBlackAndWhite?0:rd(cl((tpl.sa||0)*k,-0.6,0.6),3),
+  te:m.det.isBlackAndWhite?0:rd(cl((tpl.te||0)*k,-0.4,0.4),3),
+  sh:rd(cl((tpl.sh||0)*k,-0.6,0.6),3),
+  sp:rd(cl((tpl.sp||0)*k,0,0.8),3),
+  nr:rd(cl((tpl.nr||0)*k,0,0.8),3),
+ });
+ const wantSubjForBlur=opts.blur&&m.det.needsBlur&&!!a.subjMaskUrl;
+ if((opts.mask||wantSubjForBlur)&&t>0.05){
+  let midNext=startId;
+  const center=a.subjectCenter||[0.5,0.46];
+  const radius=a.subjectRadius||0.34;
+  aiMasks.push({
+   id:midNext++,src:'aistyle',t:a.subjMaskUrl?'br':'rad',nm:prof.subj.nm,
+   p:[0.2,0.5,0.8,0.5],c:center,r:radius,f:0.65,inv:0,
+   a:scaleAdj(prof.subj,opts.mask?t:0),
+   ai:a.subjMaskUrl||undefined,strokes:[],size:6,fe:0.08,ct:0.1,lo:0.2,hi:0.9,col:[0.5,0.5,0.5],tol:0.2
+  });
+  if(opts.mask){
+   aiMasks.push({
+    id:midNext++,src:'aistyle',t:a.bgMaskUrl?'br':'rad',nm:prof.bg.nm,
+    p:[0.2,0.5,0.8,0.5],c:center,r:radius,f:0.72,inv:a.bgMaskUrl?0:1,
+    a:scaleAdj(prof.bg,t),
+    ai:a.bgMaskUrl||undefined,strokes:[],size:6,fe:0.1,ct:0.08,lo:0,hi:0.6,col:[0.5,0.5,0.5],tol:0.2
+   });
+   if(prof.sky&&a.skyMaskUrl&&(a.skyRatio||0)>0.10){
+    aiMasks.push({
+     id:midNext++,src:'aistyle',t:'br',nm:prof.sky.nm,
+     p:[0.5,0,0.5,0.52],c:[0.5,0.22],r:0.45,f:0.5,inv:0,
+     a:scaleAdj(prof.sky,t),
+     ai:a.skyMaskUrl,strokes:[],size:6,fe:0.08,ct:0.12,lo:0.45,hi:1,col:[0.5,0.5,0.5],tol:0.2
+    });
+   }
+   actions.push(aiMasks.length+' AI mask'+(aiMasks.length===1?'':'s'));
+  }
+ }
+
+ // 7. Smart Background Blur (Optical Bokeh using Subject Mask 0)
+ let appliedBokehF=0;
+ if(opts.blur&&m.det.needsBlur&&aiMasks.length&&t>=0.2){
+  const baseAp=m.det.suggestedAperture||(m.det.scene==='Portrait'?2.8:3.4);
+  const ap=rd(cl(baseAp+(1-t)*1.8,2.2,5.6),1);
+  if(!baseV.ap||baseV.ap>ap){
+   nextV.fm=2;nextV.ap=ap;appliedBokehF=ap;
+   actions.push(`Bokeh f/${ap}`);
+  }
+ }
+
+ // 8. Optional Smart Crop / Framing
+ if(opts.crop&&a.suggestedCrop&&t>0.1){
+  nextV.cl=rd(a.suggestedCrop.cl*t,3);
+  nextV.cr=rd(a.suggestedCrop.cr*t,3);
+  nextV.ct=rd(a.suggestedCrop.ct*t,3);
+  nextV.cb=rd(a.suggestedCrop.cb*t,3);
+  actions.push('Framed crop');
+ }
+
+ return{V:nextV,masks:aiMasks,appliedBokehF,appliedNr,appliedSharp,actions,flags:photoFlags};
+}
+
+async function baiRequestVisionSceneRecipes(ids,engPref){
+ const map=new Map();
+ if(engPref==='builtin')return{map,engine:'builtin',model:'',warning:''};
+ const cfg=typeof AICFG==='object'&&AICFG?AICFG:{};
+ const hasGem=!!String(cfg.keys&&cfg.keys.gemini||'').trim();
+ const hasOai=!!String(cfg.keys&&cfg.keys.openai||'').trim();
+ const localEp=String(cfg.localEndpoint||'').trim();
+ const cloudOk=!!cfg.cloudOptIn;
+ let targetEng=engPref;
+ if(targetEng==='auto'){
+  if(cloudOk&&hasGem)targetEng='gemini';
+  else if(cloudOk&&hasOai)targetEng='openai';
+  else if(localEp)targetEng='local';
+  else return{map,engine:'builtin',model:'',warning:''};
+ }
+ if((targetEng==='gemini'||targetEng==='openai')&&!cloudOk){
+  return{map,engine:'builtin',model:'',warning:'Cloud Vision opt-in is off in AI Settings — used Built-in Offline scene detector.'};
+ }
+ const payloadBase={
+  engine:targetEng,
+  cloudOptIn:cloudOk,
+  apiKey:targetEng==='gemini'?(cfg.keys&&cfg.keys.gemini||''):targetEng==='openai'?(cfg.keys&&cfg.keys.openai||''):'',
+  cloudModel:targetEng==='gemini'?(cfg.models&&cfg.models.gemini||''):targetEng==='openai'?(cfg.models&&cfg.models.openai||''):'',
+  localEndpoint:localEp,
+  localModel:cfg.localModel||''
+ };
+ const CHUNK=4;
+ let usedEng='builtin',usedModel='',warning='';
+ for(let i=0;i<ids.length&&!BAI.stop;i+=CHUNK){
+  const slice=ids.slice(i,i+CHUNK);
+  baiProg(i,ids.length,'Vision AI inspecting scenes');
+  try{
+   const r=await J('/api/ai/scene-batch-edit','POST',{...payloadBase,photoIds:slice});
+   const j=await r.json().catch(()=>({}));
+   if(!r.ok){
+    warning=j.error||('Vision AI returned HTTP '+r.status);
+    if(engPref!=='auto')break;
+    continue;
+   }
+   if(j.visionChecked&&Array.isArray(j.results)){
+    usedEng=j.mode||targetEng;usedModel=j.model||'';
+    for(const it of j.results)if(it&&it.photoId)map.set(Number(it.photoId),it);
+   }else if(j.message&&!warning){
+    warning=j.message;
+   }
+  }catch(e){
+   warning=String(e&&e.message||e);
+   if(engPref!=='auto')break;
+  }
+ }
+ return{map,engine:usedEng,model:usedModel,warning};
+}
+
+async function baiSmartSceneBatchRun(ids){
+ const studio=window.sgAiStyleStudio;
+ if(!studio||typeof studio.analyzePhotoForStyle!=='function'){
+  throw new Error('AI Style Studio analyzer is still loading. Try again in a moment.');
+ }
+ const intensity=+(baiEl('baismartstr')?.value??85);
+ const engPref=(baiEl('baismarteng')?.value)||'auto';
+ const opts={
+  tone:baiEl('baismarttone')?!!baiEl('baismarttone').checked:true,
+  mask:baiEl('baismartmask')?!!baiEl('baismartmask').checked:true,
+  blur:baiEl('baismartblur')?!!baiEl('baismartblur').checked:true,
+  nz:baiEl('baismartnz')?!!baiEl('baismartnz').checked:true,
+  sharp:baiEl('baismartsharp')?!!baiEl('baismartsharp').checked:true,
+  colorize:baiEl('baismartcolorize')?!!baiEl('baismartcolorize').checked:true,
+  crop:baiEl('baismartcrop')?!!baiEl('baismartcrop').checked:false,
+  upscale:baiEl('baismartup')?!!baiEl('baismartup').checked:true,
+  upMode:(baiEl('baismartupmode')?.value)||'auto',
+  upScale:(baiEl('baismartupscale')?.value)||'auto',
+  guard:baiEl('baismartguard')?!!baiEl('baismartguard').checked:true,
+  set:baiEl('baismartset')?!!baiEl('baismartset').checked:false,
+ };
+ if(!opts.tone&&!opts.mask&&!opts.blur&&!opts.nz&&!opts.sharp&&!opts.colorize&&!opts.crop&&!opts.upscale){
+  throw new Error('Tick at least one Smart Scene AI edit option.');
+ }
+ const prev={},meas=[],fails=[],flagged=[],report=[],sceneCounts={};
+ const colorizeQueue=[],upscaleQueue=[];
+ let applied=0,maskedCount=0,bokehCount=0,nrCount=0,sharpCount=0,restoreCount=0,colorizedCount=0,bwNeedsModel=0,upscaledCount=0,upscaleSkippedCount=0,groups=0;
+ const tStart=performance.now();
+
+ // Pass 1: Optional Vision AI scene recipes (when selected / configured)
+ let visionMap=new Map(),visionEng='builtin',visionWarn='';
+ if(engPref!=='builtin'){
+  const vr=await baiRequestVisionSceneRecipes(ids,engPref);
+  visionMap=vr.map;visionEng=vr.engine;visionWarn=vr.warning;
+ }
+ if(BAI.stop){BAI.undo=null;bait.textContent='Stopped before changing anything.';return;}
+
+ // Pass 2: Parallel offline pixel, noise, monochrome/vintage & AI mask analysis
+ const conc=Math.min(4,Math.max(2,(navigator.hardwareConcurrency||4)));
+ let next1=0,done1=0;
+ const analyzeWorker=async()=>{
+  while(!BAI.stop){
+   const idx=next1++;
+   if(idx>=ids.length)return;
+   const id=ids[idx];
+   const meta=PH.find(x=>x.id==id)||{};
+   try{
+    const p=await baiPixels(id);
+    const mono=baiAnalyzeMonoVintage(p);
+    const info=baiWith(p,()=>({
+     ar:autoAI(),
+     nz:estNoise(),
+     gObj:(typeof analyze==='function'?(analyze()||{}).g:null),
+     analysis:studio.analyzePhotoForStyle('auto')
+    }));
+    const vis=visionMap.get(Number(id))||null;
+    const det=baiDetectSceneExtended(info.analysis,mono,meta,vis);
+    meas[idx]={id,meta,ar:info.ar,o:info.ar?JSON.parse(JSON.stringify(info.ar.o)):null,conf:info.ar?info.ar.conf:1,nz:info.nz,g:info.gObj||info.ar?.g,analysis:info.analysis,mono,det,vis,flags:info.ar&&info.ar.flags?info.ar.flags:[]};
+   }catch(e){
+    fails.push(baiName(id)+': '+e.message);
+   }
+   done1++;
+   baiProg(done1,ids.length,'Detecting scene, masks & noise',tStart);
+   if(done1%4===0)await new Promise(r=>setTimeout(r,0));
+  }
+ };
+ await Promise.all(Array.from({length:conc},analyzeWorker));
+ const ready=meas.filter(Boolean);
+ if(BAI.stop){BAI.undo=null;bait.textContent='Stopped before changing anything.'+(fails.length?' Problems: '+fails.join('; '):'');return;}
+
+ if(opts.set&&opts.tone){
+  const withTone=ready.filter(m=>m.o&&!m.det.isBlackAndWhite);
+  if(withTone.length>=3)groups=baiConsistent(withTone);
+ }
+
+ // Pass 3: Compute tailored edit & save non-destructively with Undo snapshot
+ let next2=0,done2=0;
+ const tSave=performance.now();
+ const saveWorker=async()=>{
+  while(!BAI.stop){
+   const idx=next2++;
+   if(idx>=ready.length)return;
+   const m=ready[idx];
+   try{
+    const rec=baiBuildSmartSceneRecipe(m,opts,intensity,m.vis);
+    if(m.id==curId&&loaded){
+     prev[m.id]={cur:snap(),snaps:JSON.parse(JSON.stringify(SN))};
+     applyCurrent({V:rec.V,masks:rec.masks,replaceAiMasks:true});
+    }else{
+     const pObj=PH.find(x=>x.id==m.id);
+     prev[m.id]={es:pObj&&pObj.edit||null};
+     await patch(m.id,{edit:mergeEdit(pObj&&pObj.edit,{V:rec.V,masks:rec.masks,replaceAiMasks:true})});
+    }
+    applied++;
+    if(opts.mask&&rec.masks.length)maskedCount++;
+    if(rec.appliedBokehF)bokehCount++;
+    if(rec.appliedNr)nrCount++;
+    if(rec.appliedSharp)sharpCount++;
+    if(opts.colorize&&m.det.needsRestore)restoreCount++;
+    sceneCounts[m.det.scene]=(sceneCounts[m.det.scene]||0)+1;
+    if(rec.flags.length)flagged.push({id:m.id,why:rec.flags});
+    const extraNotes=[];
+    if(opts.colorize&&m.det.needsColorize){
+     if(BAI.cv&&BAI.colorizer){
+      colorizeQueue.push(m.id);
+      extraNotes.push('Queued AI colorize copy');
+     }else{
+      bwNeedsModel++;
+      extraNotes.push('B&W tone restored (local DeOldify weights needed for AI colorize)');
+     }
+    }
+    if(opts.upscale){
+     const cropAreaLoss=1-Math.max(0.2,(1-(rec.V.cl||0)-(rec.V.cr||0))*(1-(rec.V.ct||0)-(rec.V.cb||0)));
+     const heavyCrop=cropAreaLoss>=0.28;
+     const visNeedsUp=!!(m.vis&&m.vis.needsUpscale);
+     const sceneHdr=m.det.scene==='Portrait'?18:(m.det.scene==='Architecture'||m.det.scene==='Wildlife / Nature'||m.det.scene==='Landscape')?42:28;
+     const targetScale=opts.upScale==='auto'?(visNeedsUp&&m.vis.suggestedScale>=2?String(m.vis.suggestedScale):'auto'):opts.upScale;
+     const forceUpscale=opts.upMode==='all'||visNeedsUp||!!m.det.needsRestore;
+     upscaleQueue.push({id:m.id,scale:targetScale,onlyLowRes:opts.upMode==='auto',heavyCrop,forceUpscale,hdr:sceneHdr});
+     extraNotes.push('Queued upscale check');
+    }
+    report.push({
+     id:m.id,
+     name:baiName(m.id),
+     scene:m.det.scene,
+     subject:m.det.subjectLabel,
+     source:m.det.source==='vision'?(visionEng==='gemini'?'Gemini Vision':visionEng==='openai'?'OpenAI Vision':'Local Vision'):'Built-in Offline',
+     actions:extraNotes.length?rec.actions.concat(extraNotes):rec.actions,
+     reason:m.det.reason||''
+    });
+    m.g=null;
+   }catch(e){
+    fails.push(baiName(m.id)+': '+e.message);
+   }
+   done2++;
+   baiProg(done2,ready.length,'Applying Smart Scene edits',tSave);
+   if(done2%5===0)await new Promise(r=>setTimeout(r,0));
+  }
+ };
+ await Promise.all(Array.from({length:4},saveWorker));
+
+ // Pass 4: Auto-create real AI-colorized copies for detected B&W photos when local DeOldify is installed
+ const madeColor=[];
+ if(colorizeQueue.length&&!BAI.stop){
+  for(let i=0;i<colorizeQueue.length&&!BAI.stop;i++){
+   const cid=colorizeQueue[i];
+   baiProg(i,colorizeQueue.length,'Colorizing B&W photo');
+   try{
+    const r=await J('/colorize/'+cid,'POST',{strength:100});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    if(j.id){madeColor.push(j.id);colorizedCount++;const row=report.find(x=>x.id==cid);if(row)row.actions=row.actions.map(a=>a==='Queued AI colorize copy'?'Colorized copy created':a);}
+   }catch(e){fails.push(baiName(cid)+' colorize: '+e.message);}
+  }
+ }
+
+ // Pass 5: Smart AI Upscale (creates crisp high-res copy inheriting all applied Smart Scene edits)
+ const madeUp=[];
+ if(upscaleQueue.length&&!BAI.stop){
+  const reqMethod=(BAI.onnx&&BAI.models.length)?'ai':'standard';
+  const reqModel=BAI.onnx&&BAI.models.length?(baiux&&baiux.value||''):'';
+  for(let i=0;i<upscaleQueue.length&&!BAI.stop;i++){
+   const u=upscaleQueue[i];
+   const row=report.find(x=>x.id==u.id);
+   baiProg(i,upscaleQueue.length,'Smart upscaling photo');
+   try{
+    const r=await J('/upscale/'+u.id,'POST',{
+     method:reqMethod,
+     model:reqModel,
+     scale:u.scale,
+     hdr:u.hdr,
+     smartAuto:true,
+     onlyLowRes:u.onlyLowRes,
+     heavyCrop:u.heavyCrop,
+     forceUpscale:u.forceUpscale,
+     minEdge:2200
+    });
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.job)throw new Error(j.error||('HTTP '+r.status));
+    for(;;){
+     if(BAI.stop)break;
+     await new Promise(z=>setTimeout(z,500));
+     const q=await(await fetch('/upscale/job/'+j.job)).json();
+     if(q.error)throw new Error(q.error);
+     if(q.done){
+      if(q.skipped){
+       upscaleSkippedCount++;
+       if(row)row.actions=row.actions.map(a=>a==='Queued upscale check'?`High-res (${q.width}×${q.height}) — skipped upscale`:a);
+      }else if(q.id){
+       madeUp.push(q.id);
+       upscaledCount++;
+       if(row)row.actions=row.actions.map(a=>a==='Queued upscale check'?`Upscaled ${q.scale||u.scale}x (${q.width}×${q.height})`:a);
+      }
+      break;
+     }
+     baiProg(i+(q.progress||0),upscaleQueue.length,'Smart upscaling photo');
+    }
+   }catch(e){
+    fails.push(baiName(u.id)+' upscale: '+e.message);
+    if(row)row.actions=row.actions.map(a=>a==='Queued upscale check'?'Upscale failed':a);
+   }
+  }
+ }
+
+ if(madeColor.length||madeUp.length)await refresh();
+
+ BAI.undo=Object.keys(prev).length?{prev}:null;
+ BAI.flagged=flagged.map(f=>f.id);
+ BAI.smartRep={items:report,scenes:sceneCounts,visionEng,colorizedCount,bwNeedsModel,upscaledCount,upscaleSkippedCount};
+ const repBtn=baiEl('baismartrepbtn');
+ if(repBtn)repBtn.hidden=!report.length;
+
+ const totalSec=((performance.now()-tStart)/1000).toFixed(1);
+ const sceneStr=Object.entries(sceneCounts).map(([k,n])=>n+' '+k).join(', ');
+ const bits=[];
+ if(sceneStr)bits.push(sceneStr);
+ if(maskedCount)bits.push(maskedCount+' masked');
+ if(bokehCount)bits.push(bokehCount+' bokeh');
+ if(nrCount)bits.push(nrCount+' denoised');
+ if(sharpCount)bits.push(sharpCount+' sharpened');
+ if(restoreCount)bits.push(restoreCount+' faded restored');
+ if(colorizedCount)bits.push(colorizedCount+' B&W colorized');
+ if(bwNeedsModel)bits.push(bwNeedsModel+' B&W (install local DeOldify weights for colorize)');
+ if(upscaledCount)bits.push(upscaledCount+' upscaled');
+ if(upscaleSkippedCount)bits.push(upscaleSkippedCount+' already high-res');
+ if(groups)bits.push(groups+' shoot'+(groups===1?'':'s')+' consistent');
+ const engTag=visionMap.size?`[${visionEng==='gemini'?'Gemini Vision':visionEng==='openai'?'OpenAI Vision':'Local Vision'} + Built-in] `:'[Built-in Offline] ';
+ bait.textContent=`${engTag}Smart Scene AI edited ${applied} photo${applied===1?'':'s'} in ${totalSec}s${bits.length?' ('+bits.join(' · ')+')':''}. Open View Scene Edit Report for per-photo details or press Undo last batch edit.${visionWarn?' Note: '+visionWarn:''}${fails.length?' Problems: '+fails.join('; '):''}`;
+}
+
+
+

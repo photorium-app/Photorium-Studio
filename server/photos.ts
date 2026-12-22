@@ -119,6 +119,8 @@ interface UpscaleJob {
   progress: number;
   id?: number;
   name?: string;
+  scale?: number;
+  skipped?: boolean;
   width?: number;
   height?: number;
   message?: string;
@@ -499,6 +501,8 @@ self.addEventListener('fetch', (event) => {
     const rawPaths = Array.isArray(req.body?.paths) ? req.body.paths.filter((p: any) => typeof p === 'string') : [];
     const keywords = String(req.body?.keywords || '').trim().slice(0, 400);
     const dryRun = Boolean(req.body?.dryRun);
+    const includeFiles = Boolean(req.body?.includeFiles);
+    const skipBackup = Boolean(req.body?.skipBackup);
     if (!rawPaths.length) {
       res.status(400).json({ error: 'No file or folder paths provided.' });
       return;
@@ -520,6 +524,7 @@ self.addEventListener('fetch', (event) => {
         workers,
         estimatedSeconds,
         sampleNames: discovered.slice(0, 5).map((f) => f.filename),
+        ...(includeFiles ? { files: discovered } : {}),
       });
       return;
     }
@@ -536,7 +541,7 @@ self.addEventListener('fetch', (event) => {
       })),
       workers
     );
-    if (batchRes.newIds.length || batchRes.ids.length) autoBackup(600).catch(() => {});
+    if (!skipBackup && (batchRes.newIds.length || batchRes.ids.length)) autoBackup(600).catch(() => {});
     res.json({
       ids: batchRes.ids,
       new: batchRes.newIds,
@@ -1486,10 +1491,47 @@ self.addEventListener('fetch', (event) => {
         const meta = await sharp(src).rotate().metadata();
         const w = meta.width || 1200;
         const h = meta.height || 800;
-        const scale = Math.min(4, Math.max(1.5, Number(o.scale === 'native' ? 2 : o.scale || 2)));
+        const longEdge = Math.max(w, h);
+        const smartAuto = Boolean(o.smartAuto);
+        const onlyLowRes = Boolean(o.onlyLowRes);
+        const heavyCrop = Boolean(o.heavyCrop);
+        const minEdge = Math.max(800, Number(o.minEdge || 2200));
+
+        if (smartAuto && onlyLowRes && !heavyCrop && longEdge >= minEdge && !o.forceUpscale) {
+          job.done = true;
+          job.progress = 1;
+          job.skipped = true;
+          job.width = w;
+          job.height = h;
+          job.message = `Skipped upscale — already high resolution (${w} x ${h} px).`;
+          return;
+        }
+
+        let scale: number;
+        if (o.scale === 'auto' || (smartAuto && !o.scale)) {
+          if (longEdge < 1000) scale = 4;
+          else if (longEdge < 1400) scale = 3;
+          else scale = 2;
+        } else {
+          scale = Math.min(4, Math.max(1.5, Number(o.scale === 'native' ? 2 : o.scale || 2)));
+        }
+
+        // Safely reduce scale if target exceeds server pixel/edge limits
+        while (scale > 2 && ((w * scale) * (h * scale) > 150e6 || Math.max(w * scale, h * scale) > 30000)) {
+          scale -= 1;
+        }
         const tw = Math.round(w * scale);
         const th = Math.round(h * scale);
         if (tw * th > 150e6 || Math.max(tw, th) > 30000) {
+          if (smartAuto) {
+            job.done = true;
+            job.progress = 1;
+            job.skipped = true;
+            job.width = w;
+            job.height = h;
+            job.message = `Skipped upscale — already near maximum resolution (${w} x ${h} px).`;
+            return;
+          }
           throw new Error(`The result would be ${tw} x ${th} px, which is too large.`);
         }
         job.progress = 0.45;
@@ -1523,6 +1565,7 @@ self.addEventListener('fetch', (event) => {
         job.progress = 1;
         job.id = nid;
         job.name = newName;
+        job.scale = scale;
         job.width = tw;
         job.height = th;
         job.message = `Created "${newName}" (${tw} x ${th} px, from ${w} x ${h}). Your edits were copied over. The original is untouched.`;

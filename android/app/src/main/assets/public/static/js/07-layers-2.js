@@ -1,38 +1,125 @@
 /* ShutterGlass client part 07/07: layers-2. Classic script (not a module) on purpose: all parts share one global scope and run in this order. */
 if(typeof window!=='undefined'){const _g=window;if(typeof _g.CSS==='undefined')_g.CSS={};if(typeof _g.CSS.escape!=='function')_g.CSS.escape=v=>String(v).replace(/([^\w-])/g,'\\$1');if(typeof _g.CSS.supports!=='function')_g.CSS.supports=()=>false;}
-const MDL_STATE={dir:'library/models',models:[],packages:[],recommendedPackageId:'speed',hardware:null,activePackageId:null,confirmId:null,pollers:{}};
+const MDL_STATE={dir:'library/models',models:[],packages:[],recommendedPackageId:'speed',hardware:null,activePackageId:null,manifestPackageId:null,confirmId:null,pollers:{}};
 const mdlEsc=t=>String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const mdlFmtMb=mb=>{const n=Number(mb||0);if(n>=1024)return (n/1024).toFixed(2)+' GB';return Math.round(n)+' MB'};
+const mdlFmtTime=s=>{s=Math.max(0,Math.round(s||0));if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;return r?`${m}m ${r}s`:`${m}m`};
+function mdlFormatErrText(raw){
+ const s=String(raw||'');
+ return s.replace(/https?:\/\/[^\s"'<>]+/g,u=>{
+  try{const p=new URL(u);const pathPart=p.pathname.length>36?p.pathname.slice(0,32)+'…':p.pathname;return `${p.origin}${pathPart}`;}
+  catch(_){return u.length>64?u.slice(0,60)+'…':u;}
+ });
+}
+async function mdlCopyText(txt,btn){
+ const val=String(txt||'');
+ let ok=false;
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(val);ok=true;}}catch(_){}
+ if(!ok){
+  try{
+   const ta=document.createElement('textarea');ta.value=val;ta.style.cssText='position:fixed;opacity:0;pointer-events:none';
+   document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();
+  }catch(_){}
+ }
+ if(btn){
+  const orig=btn.textContent;
+  btn.textContent=ok?'Copied!':'Copy failed';
+  setTimeout(()=>{btn.textContent=orig;},1800);
+ }
+}
+function mdlDetectClientPlatform(){
+ const ua=String(navigator.userAgent||'');
+ if(/Android/i.test(ua)||Boolean(window.Capacitor?.isNativePlatform?.()&&/Android/i.test(ua)))return 'android';
+ if(/Win/i.test(ua)||/Win/i.test(navigator.platform||''))return (MDL_STATE.hardware?.is32Bit?'win-x86':'win-x64');
+ if(/Mac/i.test(ua)||/Mac/i.test(navigator.platform||''))return 'macos';
+ if(/Linux/i.test(ua)||/Linux/i.test(navigator.platform||''))return 'linux';
+ return 'web';
+}
+function resolveClientRuntimeBadges(m){
+ const clientPlat=mdlDetectClientPlatform();
+ const hw=MDL_STATE.hardware||{};
+ const serverPlat=m.hostPlatform||hw.hostPlatform||'';
+ // Prefer server-computed OS/arch providers when running on desktop/matching OS
+ if(clientPlat!=='android'&&Array.isArray(m.activeProviders)&&m.activeProviders.length&&(!serverPlat||serverPlat===clientPlat)){
+  return m.activeProviders.slice(0,3);
+ }
+ const fmts=(Array.isArray(m.formats)?m.formats:[]).map(f=>String(f));
+ const upper=fmts.map(f=>f.toUpperCase());
+ const out=[];
+ if(clientPlat==='android'){
+  if(upper.some(f=>f.includes('TFLITE')))out.push('TFLite');
+  else if(upper.some(f=>f.includes('NCNN')))out.push('NCNN');
+  else if(upper.some(f=>f.includes('ONNX')))out.push('ONNX');
+  out.push('CPU / NNAPI');
+  return Array.from(new Set(out)).slice(0,3);
+ }
+ if(m.ollamaTag){
+  out.push('Ollama','GGUF');
+  if(clientPlat==='macos')out.push('Metal');
+  else if(clientPlat==='win-x86')out.push('CPU (32-bit)');
+  else out.push(hw.gpu?.backend==='cuda'?'CUDA':(clientPlat==='win-x64'&&hw.gpu?.dedicated?'DirectML':'CPU'));
+  return Array.from(new Set(out)).slice(0,3);
+ }
+ if(upper.some(f=>f.includes('ONNX')&&f.includes('INT8')))out.push('ONNX INT8');
+ else if(upper.some(f=>f.includes('ONNX')))out.push('ONNX');
+ else if(upper.some(f=>f.includes('SAFETENSORS')))out.push('Safetensors');
+ if(clientPlat==='macos')out.push(upper.some(f=>f.includes('COREML'))?'CoreML':'Metal (MPS)');
+ else if(clientPlat==='win-x86')out.push('CPU (32-bit)');
+ else if(clientPlat==='win-x64')out.push(hw.gpu?.backend==='cuda'?'CUDA':(hw.gpu?.dedicated?'DirectML':'CPU'));
+ else if(clientPlat==='linux')out.push(hw.gpu?.backend==='cuda'?'CUDA':'CPU');
+ else out.push(upper.some(f=>f.includes('WEBGPU'))?'WebGPU':'WASM CPU');
+ return Array.from(new Set(out)).slice(0,3);
+}
+
+function mdlCompatClass(verdict){
+ if(verdict==='optimal')return 'sg-compat-optimal';
+ if(verdict==='heavy')return 'sg-compat-heavy';
+ if(verdict==='fallback')return 'sg-compat-good';
+ return 'sg-compat-good';
+}
 
 function mdlCardHtml(m,compact){
  const job=m.activeJob;
- const isDl=job&&job.status==='downloading';
- const statusCls=m.installed?'cfg-ok':'cfg-no';
- const statusTxt=m.installed?'Ready':isDl?`Downloading ${job.progress||0}%`:(m.missingFiles&&m.missingFiles.length?'Weights needed':(!m.runtimeReady?'Packages needed':'Optional / Local'));
- const tierTag=m.tier?`<span class="sg-tier-tag">${mdlEsc(m.tier)}${m.profile&&m.profile!==m.tier?' · '+mdlEsc(m.profile):''}</span>`:'';
+ const jStatus=job&&job.status;
+ const isDl=jStatus==='downloading'||jStatus==='verifying';
+ const isPaused=jStatus==='paused';
+ const isFailed=jStatus==='failed';
+ const statusCls=m.installed?'cfg-ok':isFailed?'sg-compat-heavy':(m.builtinFallbackReady!==false&&!m.ollamaTag?'cfg-ok':'cfg-no');
+ const statusTxt=m.installed?'Ready'
+  :jStatus==='verifying'?'Verifying SHA-256...'
+  :isDl?`Downloading ${job.progress||0}%`
+  :isPaused?`Paused ${job.progress||0}%`
+  :isFailed?'Failed'
+  :(m.ollamaTag?'Ollama setup':(m.downloadUrl?'Ready (Built-in fallback)':'Ready (Built-in)'));
+ const tierTag=m.tier?`<span class="sg-tier-tag">${mdlEsc(String(m.tier).replace(/_/g,' '))}</span>`:'';
+ const runtimeList=resolveClientRuntimeBadges(m);
+ const fmtTags=(!compact&&runtimeList.length)?runtimeList.map(f=>`<span class="sg-tier-tag">${mdlEsc(f)}</span>`).join(''):'';
  const compat=m.compatibility;
- const compatCls=compat?(compat.verdict==='optimal'?'sg-compat-optimal':compat.verdict==='heavy'?'sg-compat-heavy':'sg-compat-good'):'';
- const compatPill=compat&&!compact?`<span class="sg-compat-pill ${compatCls}">${mdlEsc(compat.label||'Compatible')}</span>`:'';
- const compatNote=(!compact&&compat&&compat.verdict==='heavy')
-  ?`<div style="font-size:10.5px;margin-top:4px;color:#fde68a">${mdlEsc(compat.reason)}${compat.suggestedAlternative?` Better fit: <b>${mdlEsc(compat.suggestedAlternative)}</b>.`:''}</div>`:'';
- const pkgWarn=(!m.runtimeReady&&m.missingPackages&&m.missingPackages.length)
-  ?`<div class=muted style="font-size:10.5px;margin-top:3px">Requires: <code>${mdlEsc(m.installCommand)}</code></div>`:'';
- const progHtml=isDl
-  ?`<div class="ai-mdl-prog"><progress value=${job.progress||0} max=100></progress><div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span class=muted style="font-size:10.5px;flex:1">${mdlEsc(job.message)}</span><button type=button class=mdl-cancel-btn data-jid="${mdlEsc(job.jobId)}" data-mid="${mdlEsc(m.id)}">Cancel</button></div></div>`:'';
- const confirmHtml=(!isDl&&MDL_STATE.confirmId===m.id)
-  ?`<div class="cm-notice" style="margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="flex:1;min-width:160px">Save ${mdlEsc(m.sizeLabel)} (${mdlEsc(m.license)}) to <code>${mdlEsc(MDL_STATE.dir)}/</code>?</span><button type=button class=mdl-go-btn data-mid="${mdlEsc(m.id)}">Confirm Download</button><button type=button class=mdl-no-btn data-mid="${mdlEsc(m.id)}">Cancel</button></div>`:'';
- const dlBtnHtml=(!m.installed&&!isDl&&MDL_STATE.confirmId!==m.id)
-  ?`<button type=button class=mdl-dl-btn data-mid="${mdlEsc(m.id)}">Download (${mdlEsc(m.sizeLabel)})</button>`:'';
+ const compatPill=compat&&!compact?`<span class="sg-compat-pill ${mdlCompatClass(compat.verdict)}">${mdlEsc(compat.label||'Compatible')}</span>`:'';
+ const compatNote=(!compact&&compat&&(compat.verdict==='heavy'||compat.verdict==='fallback'))
+  ?`<div style="font-size:10.5px;margin-top:4px;color:${compat.verdict==='heavy'?'#fca5a5':'#fde68a'}">${mdlEsc(compat.reason)}${compat.suggestedAlternative?` Better fit: <b>${mdlEsc(compat.suggestedAlternative)}</b>.`:''}</div>`:'';
+ const progHtml=(isDl||isPaused)
+  ?`<div class="ai-mdl-prog"><progress value=${job.progress||0} max=100></progress><div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap"><span class=muted style="font-size:10.5px;flex:1">${mdlEsc(job.message)}</span>${isDl?`<button type=button class=mdl-pause-btn data-jid="${mdlEsc(job.jobId)}" data-mid="${mdlEsc(m.id)}">Pause</button>`:`<button type=button class=mdl-resume-btn data-jid="${mdlEsc(job.jobId)}" data-mid="${mdlEsc(m.id)}">Resume</button>`}<button type=button class=mdl-cancel-btn data-jid="${mdlEsc(job.jobId)}" data-mid="${mdlEsc(m.id)}">Cancel</button></div></div>`:'';
+ const shortErr=isFailed&&job.error?mdlFormatErrText(job.error):'';
+ const mdlErrCode=isFailed&&job.error&&/checksum|sha-?256/i.test(job.error)?'ERR_MODEL_CHECKSUM_FAILED':'ERR_MODEL_DOWNLOAD_BLOCKED';
+ const mdlSolUrl=(typeof window.sgGetTroubleshootUrl==='function'?window.sgGetTroubleshootUrl(mdlErrCode):('/landing.html#troubleshoot-'+mdlErrCode));
+ const errHtml=(isFailed&&job.error)
+  ?`<div style="font-size:10.5px;margin-top:4px;color:#fca5a5;display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;padding:5px 7px;border-radius:6px;background:rgba(127,29,29,0.22);border:1px solid rgba(248,113,113,0.32)"><span style="flex:1;min-width:160px;overflow-wrap:anywhere;word-break:break-word" title="${mdlEsc(job.error)}">${mdlEsc(shortErr)}</span><button type=button class=mdl-copy-err-btn data-err="${mdlEsc(job.error)}">Copy Error</button><button type=button class=mdl-retry-btn data-jid="${mdlEsc(job.jobId||'')}" data-mid="${mdlEsc(m.id)}">Retry</button><a href="${mdlEsc(mdlSolUrl)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:underline;align-self:center">Solutions &rarr;</a></div>`:'';
+ const confirmHtml=(!isDl&&!isPaused&&MDL_STATE.confirmId===m.id)
+  ?`<div class="cm-notice" style="margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="flex:1;min-width:160px">Save ${mdlEsc(m.sizeLabel)} (${mdlEsc(m.license)}) to <code>${mdlEsc(MDL_STATE.dir)}/</code>?${m.ollamaTag?` (Requires Ollama: <code>ollama pull ${mdlEsc(m.ollamaTag)}</code>)`:''}</span><button type=button class=mdl-go-btn data-mid="${mdlEsc(m.id)}">Confirm Download</button><button type=button class=mdl-no-btn data-mid="${mdlEsc(m.id)}">Cancel</button></div>`:'';
+ const dlBtnHtml=(!m.installed&&!isDl&&!isPaused&&MDL_STATE.confirmId!==m.id)
+  ?`<button type=button class=mdl-dl-btn data-mid="${mdlEsc(m.id)}">${m.ollamaTag?'Ollama Setup':(m.downloadUrl?`Download (${mdlEsc(m.sizeLabel)})`:'Setup Info')}</button>`:'';
  return `<div class="cfg-card ai-mdl-card" data-mdl="${mdlEsc(m.id)}">
   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
    <b style="font-size:${compact?'11.5px':'12.5px'}">${mdlEsc(m.name)}</b>
    <span class="ai-mdl-cat">${mdlEsc(m.category)}</span>
-   ${tierTag}${compatPill}
+   ${tierTag}${fmtTags}${compatPill}
    <span class=grow></span>
    <span class=${statusCls} style="font-size:11px">${statusTxt}</span>
    ${dlBtnHtml}
   </div>
-  ${compact?'':`<div class=muted style="font-size:11px;margin-top:2px">${mdlEsc(m.description)} &middot; ${mdlEsc(m.sizeLabel)} &middot; Min ${m.minRamGb||4} GB RAM${m.minVramGb?` / ${m.minVramGb} GB VRAM`:''} &middot; ${mdlEsc(m.license)}</div>`}
-  ${compatNote}${pkgWarn}${confirmHtml}${progHtml}
+  ${compact?'':`<div class=muted style="font-size:11px;margin-top:2px">${mdlEsc(m.description)} &middot; ${mdlEsc(m.sizeLabel)} &middot; Min ${m.minRamGb||2} GB RAM${m.minVramGb?` / ${m.minVramGb} GB VRAM`:''} &middot; ${mdlEsc(m.license)}</div>`}
+  ${compatNote}${errHtml}${confirmHtml}${progHtml}
  </div>`;
 }
 
@@ -41,39 +128,66 @@ function mdlBindContainer(el){
  el.querySelectorAll('.mdl-dl-btn').forEach(b=>{b.onclick=()=>{MDL_STATE.confirmId=b.dataset.mid;aiRenderModelBoxes();genRenderList()}});
  el.querySelectorAll('.mdl-no-btn').forEach(b=>{b.onclick=()=>{MDL_STATE.confirmId=null;aiRenderModelBoxes();genRenderList()}});
  el.querySelectorAll('.mdl-go-btn').forEach(b=>{b.onclick=()=>{MDL_STATE.confirmId=null;aiStartModelDownload(b.dataset.mid)}});
+ el.querySelectorAll('.mdl-pause-btn').forEach(b=>{b.onclick=()=>aiPauseModelDownload(b.dataset.jid,b.dataset.mid)});
+ el.querySelectorAll('.mdl-resume-btn').forEach(b=>{b.onclick=()=>aiResumeModelDownload(b.dataset.jid,b.dataset.mid)});
+ el.querySelectorAll('.mdl-retry-btn').forEach(b=>{b.onclick=()=>aiStartModelDownload(b.dataset.mid)});
  el.querySelectorAll('.mdl-cancel-btn').forEach(b=>{b.onclick=()=>aiCancelModelDownload(b.dataset.jid,b.dataset.mid)});
+ el.querySelectorAll('.mdl-copy-err-btn').forEach(b=>{b.onclick=()=>mdlCopyText(b.dataset.err||'',b)});
 }
 
 async function aiStartModelDownload(mid){
  const m=MDL_STATE.models.find(x=>x.id===mid);
- if(m)m.activeJob={jobId:'pending_'+mid,modelId:mid,status:'downloading',progress:15,message:`Connecting to ${m.name} setup...`};
+ if(m)m.activeJob={jobId:'pending_'+mid,modelId:mid,status:'downloading',progress:2,message:`Starting ${m.name} download...`};
  aiRenderModelBoxes();genRenderList();
  try{
   const r=await J('/api/ai/models/download','POST',{id:mid,consent:true});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){
-   if(m){m.activeJob=null;m.installed=false;}
-   const msg=j.error||'On-device Python/ONNX weights must be installed via the desktop Local AI bundle.';
-   st.textContent=msg;
-   if(typeof window.sgShowAiRequirementDialog==='function'){
-    window.sgShowAiRequirementDialog({
-     requiredEngine:'Local AI',
-     toolName:(m&&m.name)||'Local Model Weights',
-     message:msg+' You can use Built-in (Offline) or configure Gemini API / ChatGPT / Local AI in Settings.',
-     allowBuiltinFallback:true
-    });
-   }
+   const msg=j.error||'Could not start download for this model.';
+   if(m)m.activeJob={jobId:'',modelId:mid,status:'failed',progress:0,error:msg,message:msg};
+   if(typeof st!=='undefined'&&st)st.textContent=msg;
+   if(j.requiresOllama&&typeof cmm!=='undefined'&&cmm)cmm.textContent=msg;
    aiRenderModelBoxes();genRenderList();
-   return;
+   return {ok:false,error:msg,requiresOllama:Boolean(j.requiresOllama)};
   }
   if(m)m.activeJob=j;
   aiRenderModelBoxes();genRenderList();
-  aiPollModelJob(j.jobId||j.id,mid);
+  if(j.status==='downloading'||j.status==='verifying'){
+   aiPollModelJob(j.jobId||j.id,mid);
+  }else if(j.status==='completed'){
+   if(m)m.installed=true;
+   await aiModelsRefresh();
+  }
+  return {ok:true,job:j};
  }catch(err){
-  if(m){m.activeJob=null;m.installed=false;}
-  st.textContent='Model download check failed: '+(err&&err.message||err);
+  const msg='Model download failed: '+(err&&err.message||err);
+  if(m)m.activeJob={jobId:'',modelId:mid,status:'failed',progress:0,error:msg,message:msg};
+  if(typeof st!=='undefined'&&st)st.textContent=msg;
   aiRenderModelBoxes();genRenderList();
+  return {ok:false,error:msg};
  }
+}
+
+async function aiPauseModelDownload(jid,mid){
+ try{
+  const r=await J('/api/ai/models/pause/'+encodeURIComponent(jid),'POST',{});
+  const j=await r.json().catch(()=>null);
+  const m=MDL_STATE.models.find(x=>x.id===mid);
+  if(m&&j)m.activeJob=j;
+  if(MDL_STATE.pollers[mid]){clearTimeout(MDL_STATE.pollers[mid]);delete MDL_STATE.pollers[mid]}
+  aiRenderModelBoxes();genRenderList();
+ }catch(_){}
+}
+
+async function aiResumeModelDownload(jid,mid){
+ try{
+  const r=await J('/api/ai/models/resume/'+encodeURIComponent(jid),'POST',{});
+  const j=await r.json().catch(()=>null);
+  const m=MDL_STATE.models.find(x=>x.id===mid);
+  if(m&&j)m.activeJob=j;
+  aiRenderModelBoxes();genRenderList();
+  if(j&&j.jobId)aiPollModelJob(j.jobId,mid);
+ }catch(_){}
 }
 
 async function aiCancelModelDownload(jid,mid){
@@ -95,18 +209,22 @@ function aiPollModelJob(jid,mid){
    const m=MDL_STATE.models.find(x=>x.id===mid);
    if(m)m.activeJob=j;
    aiRenderModelBoxes();genRenderList();
-   if(j.status==='downloading'){
-    MDL_STATE.pollers[mid]=setTimeout(step,500);
+   if(j.status==='downloading'||j.status==='verifying'){
+    MDL_STATE.pollers[mid]=setTimeout(step,400);
    }else{
     delete MDL_STATE.pollers[mid];
-    if(m)m.installed=true;
-    st.textContent=j.message||'Download finished.';
-    if(typeof bait!='undefined')bait.textContent=j.message||'Download finished.';
-    await aiModelsRefresh();
+    if(j.status==='completed'){
+     if(m)m.installed=true;
+     if(typeof st!=='undefined'&&st)st.textContent=j.message||'Model verified & ready.';
+     if(typeof bait!='undefined')bait.textContent=j.message||'Model verified & ready.';
+     await aiModelsRefresh();
+    }else if(j.status==='failed'){
+     if(typeof st!=='undefined'&&st)st.textContent=j.error||j.message||'Download failed.';
+    }
    }
   }catch(_){delete MDL_STATE.pollers[mid]}
  };
- MDL_STATE.pollers[mid]=setTimeout(step,450);
+ MDL_STATE.pollers[mid]=setTimeout(step,300);
 }
 
 window.aiRenderModelBoxes=function aiRenderModelBoxes(){
@@ -114,10 +232,10 @@ window.aiRenderModelBoxes=function aiRenderModelBoxes(){
  if(!models.length)return;
  const pick=ids=>models.filter(m=>ids.includes(m.id));
  const mounts=[
-  ['rzDlBox',pick(['colorizer']),true],
-  ['baidlcolor',pick(['colorizer']),true],
-  ['upDlBox',pick(['realesr_general_x4v3','realesrgan_x2','realesrgan_x4']),true],
-  ['baidlup',pick(['realesr_general_x4v3','realesrgan_x2','realesrgan_x4']),true],
+  ['rzDlBox',pick(['colorizer','deoldify_lite']),true],
+  ['baidlcolor',pick(['colorizer','deoldify_lite']),true],
+  ['upDlBox',pick(['realesr_general_x4v3','realesrgan_x2','realesrgan_x4_plus']),true],
+  ['baidlup',pick(['realesr_general_x4v3','realesrgan_x2','realesrgan_x4_plus']),true],
  ];
  for(const [id,list,compact] of mounts){
   const el=document.getElementById(id);
@@ -129,24 +247,25 @@ window.aiRenderModelBoxes=function aiRenderModelBoxes(){
 
 window.aiModelsRefresh=async function aiModelsRefresh(){
  const defaultModels=[
-  {id:'phi3_mini',name:'Phi-3 Mini (3.8B)',category:'Local AI Chat',tier:'light',profile:'speed',minRamGb:4,minVramGb:0,description:'Ultra-fast lightweight language model for low-RAM laptops & CPU-only PCs.',sizeLabel:'~2.2 GB (Ollama)',license:'MIT License',installed:false,runtimeReady:true},
-  {id:'qwen2_5_3b',name:'Qwen 2.5 (3B Instruct)',category:'Local AI Chat',tier:'light',profile:'speed',minRamGb:4,minVramGb:0,description:'Compact LLM tuned for instant slider commands on 4–8 GB PCs.',sizeLabel:'~1.9 GB (Ollama)',license:'Apache-2.0',installed:false,runtimeReady:true},
-  {id:'mistral_7b',name:'Mistral 7B Instruct',category:'Local AI Chat',tier:'balanced',profile:'balanced',minRamGb:8,minVramGb:4,description:'Creative color grading and photography workflow command interpreter via Ollama.',sizeLabel:'~4.1 GB (Ollama)',license:'Apache-2.0',installed:false,runtimeReady:true},
-  {id:'llama3_8b',name:'Llama 3 (8B Instruct)',category:'Local AI Chat',tier:'balanced',profile:'balanced',minRamGb:8,minVramGb:6,description:'Open-source instruction LLM via Ollama/OpenAI-compatible server.',sizeLabel:'~4.7 GB (Ollama)',license:'Meta Llama 3 License',installed:false,runtimeReady:true},
-  {id:'llama3_2_11b_vision',name:'Llama 3.2 (11B Vision)',category:'Local Vision AI',tier:'heavy',profile:'quality',minRamGb:16,minVramGb:10,description:'Multimodal vision critique and scene-aware retouching for high-VRAM GPUs.',sizeLabel:'~7.9 GB (Ollama)',license:'Llama 3.2 Community',installed:false,runtimeReady:true},
-  {id:'qwen2_5_14b',name:'Qwen 2.5 (14B Studio)',category:'Local AI Chat',tier:'heavy',profile:'quality',minRamGb:20,minVramGb:12,description:'Workstation-class local LLM for complex multi-step develop pipelines.',sizeLabel:'~9.0 GB (Ollama)',license:'Apache-2.0',installed:false,runtimeReady:true},
-  {id:'realesrgan_x2',name:'Real-ESRGAN x2 Fast',category:'AI Upscaler',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,description:'Lightweight 2x neural detail upscaler with snappy CPU speed.',sizeLabel:'~34 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
-  {id:'realesr_general_x4v3',name:'Real-ESRGAN x4 Balanced',category:'AI Upscaler',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:2,description:'Detail-preserving neural photo upscaler for crisp 4x enlargement.',sizeLabel:'~64 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
-  {id:'realesrgan_x4_plus',name:'Real-ESRGAN x4 Plus Ultra',category:'AI Upscaler',tier:'heavy',profile:'quality',minRamGb:8,minVramGb:6,description:'High-fidelity 4x photo reconstruction for GPUs with 6+ GB VRAM.',sizeLabel:'~68 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
-  {id:'lama_onnx',name:'LaMa ONNX Object Remover',category:'Object Removal',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:2,description:'Fast Fourier convolution inpainter for wire, tourist & dust removal.',sizeLabel:'~196 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
-  {id:'sd15_inpaint',name:'Stable Diffusion v1.5 Inpaint',category:'Generative AI',tier:'balanced',profile:'balanced',minRamGb:8,minVramGb:6,description:'Diffusion inpainting for object removal, sky replacement & backdrop swaps.',sizeLabel:'~2.1 GB',license:'CreativeML Open RAIL-M',installed:false,runtimeReady:true},
-  {id:'sdxl_inpaint',name:'SDXL Inpaint Ultra',category:'Generative AI',tier:'heavy',profile:'quality',minRamGb:16,minVramGb:10,description:'Workstation SDXL generative fill requiring a dedicated 10+ GB VRAM GPU.',sizeLabel:'~6.8 GB',license:'OpenRAIL++',installed:false,runtimeReady:true},
-  {id:'colorizer',name:'DeOldify Colorizer',category:'AI Restoration',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:2,description:'Neural colorization and faded-print restoration for black-and-white scans.',sizeLabel:'~128 MB',license:'BSD-2-Clause',installed:false,runtimeReady:true},
-  {id:'sam_mobile',name:'MobileSAM Fast Mask',category:'Segmentation',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,description:'Compact tap-to-mask segmenter for snappy laptop & CPU execution.',sizeLabel:'~40 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
-  {id:'sam_segment',name:'SAM ViT-H Segment Anything',category:'Segmentation',tier:'heavy',profile:'quality',minRamGb:12,minVramGb:6,description:'High-precision segmentation weights for workstation GPUs.',sizeLabel:'~375 MB',license:'Apache-2.0',installed:false,runtimeReady:true}
+  {id:'denoise_lite',name:'Fast Denoise Lite (ONNX INT8)',category:'AI Denoise',tier:'ultra_light',profile:'ultra_light',minRamGb:1.5,minVramGb:0,formats:['ONNX INT8','TFLite','WebGPU'],description:'Quantized INT8 denoiser tuned for 32-bit Windows, laptops & Android.',sizeLabel:'~18 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
+  {id:'relight_lite',name:'Auto Relight & Enhance Lite',category:'Relight / Enhance',tier:'ultra_light',profile:'ultra_light',minRamGb:1.5,minVramGb:0,formats:['ONNX INT8','CoreML','TFLite'],description:'Compact tone recovery and shadow relighting for low-RAM devices.',sizeLabel:'~22 MB',license:'MIT License',installed:false,runtimeReady:true},
+  {id:'sam_mobile',name:'MobileSAM Fast Mask',category:'Segmentation',tier:'ultra_light',profile:'ultra_light',minRamGb:2,minVramGb:0,formats:['ONNX','NCNN','WebGPU'],description:'Compact tap-to-mask segmenter for snappy laptop & mobile execution.',sizeLabel:'~40 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
+  {id:'realesrgan_x2',name:'Real-ESRGAN x2 Fast',category:'AI Upscaler',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,formats:['ONNX','NCNN','TFLite'],description:'Lightweight 2x neural detail upscaler with fast CPU speed.',sizeLabel:'~34 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
+  {id:'lama_lite_int8',name:'LaMa Lite INT8 Inpaint',category:'Object Removal',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,formats:['ONNX INT8','NCNN','TFLite'],description:'Compact object & wire remover for older laptops & 32-bit PCs.',sizeLabel:'~52 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
+  {id:'clip_tagger_lite',name:'Smart Tagger & Cull (MobileCLIP)',category:'Tagging & Sorting',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,formats:['ONNX','CoreML','WebGPU'],description:'Fast local scene tagging, duplicate sorting & burst culling.',sizeLabel:'~65 MB',license:'MIT License',installed:false,runtimeReady:true},
+  {id:'deoldify_lite',name:'Colorizer Lite (INT8)',category:'AI Restoration',tier:'light',profile:'speed',minRamGb:2,minVramGb:0,formats:['ONNX INT8','TFLite'],description:'Fast archival B&W colorization tuned for CPUs & laptops.',sizeLabel:'~48 MB',license:'BSD-2-Clause',installed:false,runtimeReady:true},
+  {id:'qwen2_5_1_5b',name:'Qwen 2.5 (1.5B Ultra-Light)',category:'Local AI Chat',tier:'ultra_light',profile:'ultra_light',minRamGb:3,minVramGb:0,formats:['GGUF Q4','Ollama'],description:'Tiny local chat assistant via Ollama/GGUF for 4 GB laptops.',sizeLabel:'~980 MB (Ollama)',license:'Apache-2.0',ollamaTag:'qwen2.5:1.5b',installed:false,runtimeReady:true},
+  {id:'qwen2_5_3b',name:'Qwen 2.5 (3B Instruct)',category:'Local AI Chat',tier:'light',profile:'speed',minRamGb:4,minVramGb:0,formats:['GGUF Q4','Ollama'],description:'Compact LLM tuned for instant slider commands on 4–8 GB PCs.',sizeLabel:'~1.9 GB (Ollama)',license:'Apache-2.0',ollamaTag:'qwen2.5:3b',installed:false,runtimeReady:true},
+  {id:'lama_onnx',name:'LaMa ONNX Object Remover',category:'Object Removal',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:0,formats:['ONNX FP32','DirectML','CoreML'],description:'Fast Fourier convolution inpainter for wire, tourist & dust removal.',sizeLabel:'~196 MB',license:'Apache-2.0',installed:false,runtimeReady:true},
+  {id:'realesr_general_x4v3',name:'Real-ESRGAN x4 Balanced',category:'AI Upscaler',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:0,formats:['ONNX','NCNN','PyTorch'],description:'Detail-preserving neural photo upscaler for crisp 4x enlargement.',sizeLabel:'~64 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
+  {id:'colorizer',name:'DeOldify Colorizer',category:'AI Restoration',tier:'balanced',profile:'balanced',minRamGb:4,minVramGb:0,formats:['ONNX','CoreML'],description:'Neural colorization and faded-print restoration for B&W scans.',sizeLabel:'~128 MB',license:'BSD-2-Clause',installed:false,runtimeReady:true},
+  {id:'llama3_8b',name:'Llama 3 (8B Instruct)',category:'Local AI Chat',tier:'balanced',profile:'balanced',minRamGb:8,minVramGb:6,formats:['GGUF Q4','Ollama'],description:'Open-source instruction LLM via Ollama/OpenAI-compatible server.',sizeLabel:'~4.7 GB (Ollama)',license:'Meta Llama 3 License',ollamaTag:'llama3:8b',installed:false,runtimeReady:true},
+  {id:'realesrgan_x4_plus',name:'Real-ESRGAN x4 Plus Ultra',category:'AI Upscaler',tier:'heavy',profile:'quality',minRamGb:8,minVramGb:6,formats:['ONNX FP16','DirectML','CUDA'],description:'High-fidelity 4x photo reconstruction for GPUs with 6+ GB VRAM.',sizeLabel:'~68 MB',license:'BSD-3-Clause',installed:false,runtimeReady:true},
+  {id:'sdxl_inpaint',name:'SDXL Inpaint Ultra',category:'Generative AI',tier:'heavy',profile:'quality',minRamGb:16,minVramGb:10,formats:['Safetensors','CUDA','MPS'],description:'Workstation SDXL generative fill requiring a dedicated 10+ GB VRAM GPU.',sizeLabel:'~6.8 GB',license:'OpenRAIL++',installed:false,runtimeReady:true},
+  {id:'sam_segment',name:'SAM ViT-H Segment Anything',category:'Segmentation',tier:'heavy',profile:'quality',minRamGb:12,minVramGb:6,formats:['ONNX','CUDA','CoreML'],description:'High-precision segmentation weights for workstation GPUs.',sizeLabel:'~375 MB',license:'Apache-2.0',installed:false,runtimeReady:true}
  ];
  try{
-  const j=await(await fetch('/api/ai/models/status')).json();
+  const j=await(await fetch('/api/ai/models/status',{cache:'no-store'})).json();
   MDL_STATE.dir=j.modelsDir||'library/models';
   const serverModels=j.models||[];
   const merged=[...serverModels];
@@ -158,7 +277,7 @@ window.aiModelsRefresh=async function aiModelsRefresh(){
   if(j.recommendedPackageId)MDL_STATE.recommendedPackageId=j.recommendedPackageId;
   if(j.hardware)MDL_STATE.hardware=j.hardware;
   for(const m of MDL_STATE.models){
-   if(m.activeJob&&m.activeJob.status==='downloading'&&!MDL_STATE.pollers[m.id]){
+   if(m.activeJob&&(m.activeJob.status==='downloading'||m.activeJob.status==='verifying')&&!MDL_STATE.pollers[m.id]){
     aiPollModelJob(m.activeJob.jobId||m.activeJob.id,m.id);
    }
   }
@@ -172,6 +291,42 @@ window.aiModelsRefresh=async function aiModelsRefresh(){
 };
 
 let LAST_GEN_STATUS=null;
+function renderPackageManifestPanel(pkg){
+ if(!pkg)return '';
+ const items=Array.isArray(pkg.models)?pkg.models:[];
+ const missing=items.filter(m=>!m.installed&&!m.ollamaTag);
+ const dlMissing=missing.filter(m=>Boolean(m.downloadUrl&&m.expectedFile));
+ const missingMb=missing.reduce((s,m)=>s+Number(m.diskMb||0),0);
+ const estSec=Math.max(0,Math.round(missingMb/18));
+ const rows=items.map(m=>{
+  const badge=m.installed?'<span class="cfg-ok">Installed</span>'
+   :(m.ollamaTag?`<span class="sg-tier-tag">Ollama: ${mdlEsc(m.ollamaTag)}</span>`
+   :(m.downloadUrl?'<span class="sg-compat-pill sg-compat-good">Direct Download</span>':'<span class="sg-tier-tag">Manual weight</span>'));
+  return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.14);font-size:11px">
+   <span style="flex:1;min-width:120px"><b>${mdlEsc(m.name)}</b> <span class=muted>(${mdlEsc(m.sizeLabel)})</span></span>
+   ${badge}
+  </div>`;
+ }).join('');
+ const tools=(Array.isArray(pkg.wiredTools)&&pkg.wiredTools.length)?pkg.wiredTools.join(' · '):'Local Studio Editing';
+ return `<div class="cfg-card" id="sg-pkg-manifest-box" style="margin-top:10px;border-color:rgba(56,189,248,0.45)">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+   <b style="font-size:12.5px">Download Manifest: ${mdlEsc(pkg.name)}</b>
+   <span class="sg-compat-pill ${mdlCompatClass(pkg.compatibility?.verdict)}">${mdlEsc(pkg.compatibility?.label||'Compatible')}</span>
+   <span class=grow></span>
+   <button type=button id="sg-pkg-manifest-close">Close</button>
+  </div>
+  <div class=muted style="font-size:11px;margin-bottom:6px">
+   <b>Tools powered:</b> ${mdlEsc(tools)}<br>
+   <b>Missing download size:</b> ${mdlFmtMb(missingMb)}${estSec?` (~${mdlFmtTime(estSec)} est.)`:' (all present!)'} · <b>Target:</b> <code>${mdlEsc(MDL_STATE.dir)}/</code>
+  </div>
+  <div>${rows}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+   <button type=button id="sg-pkg-activate-go">${dlMissing.length?`Activate & Download ${dlMissing.length} Missing Weight(s)`:'Activate Package'}</button>
+   <span class=muted style="font-size:10.5px;align-self:center">${dlMissing.length?'Runs real HTTPS download with SHA-256 verification. Built-in Offline stays active until finished.':'All ready weights verified on disk.'}</span>
+  </div>
+ </div>`;
+}
+
 function renderPackagesSection(hw,packages,recId){
  const sec=document.getElementById('cfgPackagesSection');
  if(!sec)return;
@@ -181,56 +336,95 @@ function renderPackagesSection(hw,packages,recId){
   sec.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><b style="font-size:12.5px">Local AI Packages</b><span class=muted style="font-size:11px">Loading PC hardware &amp; compatibility matrix...</span></div>`;
   return;
  }
+ const archTag=hw.arch==='ia32'?'32-bit (ia32)':(hw.arch||'x64');
  const ramTxt=`${hw.ramGb||'?'} GB RAM${hw.freeRamGb!=null?` (${hw.freeRamGb} GB free)`:''}`;
  const diskTxt=hw.diskFreeGb!=null?` · ${hw.diskFreeGb} GB free disk`:'';
  const gpuTxt=hw.gpu&&hw.gpu.name?`${hw.gpu.name}${hw.gpu.vramGb?` (${hw.gpu.vramGb} GB VRAM)`:''}`:(glProbe.renderer||'CPU / WebGL2');
  const cards=pkgs.map(p=>{
   const isRec=p.recommended||p.id===recId;
   const isAct=MDL_STATE.activePackageId===p.id;
-  const c=p.compatibility||{verdict:'good',label:'Compatible',reason:''};
-  const compatCls=c.verdict==='optimal'?'sg-compat-optimal':c.verdict==='heavy'?'sg-compat-heavy':'sg-compat-good';
+  const c=p.compatibility||{verdict:'good',label:'Good Fit',reason:''};
   const mdlNames=(p.models||[]).map(m=>m.name).join(' · ')||(p.modelIds||[]).join(', ');
+  const sizeBadge=p.totalDiskMb!=null?`${mdlFmtMb(p.totalDiskMb)} weights`:'';
   return `<div class="sg-pkg-card${isRec?' is-rec':''}${isAct?' is-active':''}" data-pkg="${mdlEsc(p.id)}">
    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
     <b style="font-size:12.5px">${mdlEsc(p.name)}</b>
     ${isRec?'<span class="sg-compat-pill sg-compat-optimal">Recommended for Your PC</span>':''}
    </div>
    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-    <span class="sg-tier-tag">${mdlEsc(p.profile||p.tier)}</span>
-    <span class="sg-compat-pill ${compatCls}">${mdlEsc(c.label)}</span>
-    <span class=muted style="font-size:10.5px">${p.minRamGb||4}+ GB RAM${p.minVramGb?` · ${p.minVramGb}+ GB VRAM`:''}</span>
+    <span class="sg-tier-tag">${mdlEsc(String(p.profile||p.tier).replace(/_/g,' '))}</span>
+    <span class="sg-compat-pill ${mdlCompatClass(c.verdict)}">${mdlEsc(c.label)}</span>
+    <span class=muted style="font-size:10.5px">${p.minRamGb||2}+ GB RAM${p.minVramGb?` · ${p.minVramGb}+ GB VRAM`:''}${sizeBadge?` · ${sizeBadge}`:''}</span>
    </div>
    <p class=muted style="font-size:11px;margin:0">${mdlEsc(p.summary)}</p>
    <div class=muted style="font-size:10.5px"><b>Includes:</b> ${mdlEsc(mdlNames)}</div>
-   <div style="font-size:10.5px;color:${c.verdict==='heavy'?'#fde68a':'#cbd5e1'}">${mdlEsc(c.reason)}${c.suggestedAlternative?` Better fit: <b>${mdlEsc(c.suggestedAlternative)}</b>.`:''}</div>
-   <div style="margin-top:auto;padding-top:4px;display:flex;gap:6px;align-items:center">
-    <button type=button class="sg-pkg-apply-btn" data-pkg-id="${mdlEsc(p.id)}">${isAct?'Active Package':'Apply Package'}</button>
+   <div style="font-size:10.5px;color:${c.verdict==='heavy'?'#fca5a5':c.verdict==='fallback'?'#fde68a':'#cbd5e1'}">${mdlEsc(c.reason)}${c.suggestedAlternative?` Better fit: <b>${mdlEsc(c.suggestedAlternative)}</b>.`:''}</div>
+   <div style="margin-top:auto;padding-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <button type=button class="sg-pkg-manifest-btn" data-pkg-id="${mdlEsc(p.id)}">View Manifest</button>
+    <button type=button class="sg-pkg-apply-btn" data-pkg-id="${mdlEsc(p.id)}">${isAct?'Active · Activate':'Apply & Activate'}</button>
    </div>
   </div>`;
  }).join('');
+ const manifestPkg=MDL_STATE.manifestPackageId?pkgs.find(x=>x.id===MDL_STATE.manifestPackageId):null;
  sec.innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
   <b style="font-size:13px">Local AI Packages · PC Hardware Match</b>
-  <span class="sg-tier-tag">${mdlEsc(hw.cpuCount||'?')} CPU cores · ${mdlEsc(ramTxt)}${mdlEsc(diskTxt)} · ${mdlEsc(gpuTxt)}${glProbe.soft?' (Software WebGL)':''}</span>
+  <span class="sg-tier-tag">${mdlEsc(hw.cpuCount||'?')} cores · ${mdlEsc(archTag)} · ${mdlEsc(ramTxt)}${mdlEsc(diskTxt)} · ${mdlEsc(gpuTxt)}${glProbe.soft?' (Software WebGL)':''}</span>
  </div>
  <div class="sg-pkg-grid">${cards}</div>
- <div id="sg-pkg-apply-status" class="muted" role="status" style="font-size:11px;margin-top:8px">Pick a package tailored to your PC or click Recommended for Your PC for zero-lag local edits.</div>`;
- sec.querySelectorAll('.sg-pkg-apply-btn').forEach(btn=>{
+ ${manifestPkg?renderPackageManifestPanel(manifestPkg):''}
+ <div id="sg-pkg-apply-status" class="muted" role="status" style="font-size:11px;margin-top:8px">Pick a package tailored to your PC. Clicking Apply &amp; Activate opens its download manifest and starts real verified downloads for missing weights.</div>`;
+
+ sec.querySelectorAll('.sg-pkg-manifest-btn').forEach(btn=>{
   btn.onclick=()=>{
-   const pid=btn.dataset.pkgId;
-   const p=pkgs.find(x=>x.id===pid);
-   if(!p)return;
-   MDL_STATE.activePackageId=p.id;
-   if(p.defaultLocalModel){AICFG.localModel=p.defaultLocalModel;if(typeof cfgLocalModel!=='undefined'&&cfgLocalModel)cfgLocalModel.value=p.defaultLocalModel}
-   if(p.defaultGenBackend){AICFG.genBackend=p.defaultGenBackend;if(typeof cfgGenBe!=='undefined'&&cfgGenBe){cfgGenBe.value=p.defaultGenBackend;cfgGenBe.dataset.selectedBackend=p.defaultGenBackend}}
-   cfgSave();cfgSyncUI();if(window.sgAiEngine)window.sgAiEngine.syncAll();
-   const note=`Applied ${p.name} (Local model: ${p.defaultLocalModel||'qwen2.5:3b'}, Generative engine: ${p.defaultGenBackend||'builtin_inpaint'}).`;
-   const stEl=document.getElementById('sg-pkg-apply-status');if(stEl)stEl.textContent=note;
-   if(typeof st!=='undefined'&&st)st.textContent=note;
-   if(typeof cmm!=='undefined'&&cmm)cmm.textContent=note;
+   MDL_STATE.manifestPackageId=btn.dataset.pkgId;
    renderPackagesSection(hw,pkgs,recId);
   };
  });
+ sec.querySelectorAll('.sg-pkg-apply-btn').forEach(btn=>{
+  btn.onclick=()=>{
+   MDL_STATE.manifestPackageId=btn.dataset.pkgId;
+   renderPackagesSection(hw,pkgs,recId);
+   const mfBox=document.getElementById('sg-pkg-manifest-box');
+   if(mfBox)mfBox.scrollIntoView({behavior:'smooth',block:'nearest'});
+  };
+ });
+ const closeBtn=document.getElementById('sg-pkg-manifest-close');
+ if(closeBtn)closeBtn.onclick=()=>{MDL_STATE.manifestPackageId=null;renderPackagesSection(hw,pkgs,recId)};
+ const actBtn=document.getElementById('sg-pkg-activate-go');
+ if(actBtn&&manifestPkg){
+  actBtn.onclick=async()=>{
+   actBtn.disabled=true;actBtn.textContent='Activating...';
+   try{
+    const r=await J('/api/ai/packages/activate','POST',{packageId:manifestPkg.id});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    MDL_STATE.activePackageId=manifestPkg.id;
+    if(j.defaultLocalModel){AICFG.localModel=j.defaultLocalModel;if(typeof cfgLocalModel!=='undefined'&&cfgLocalModel)cfgLocalModel.value=j.defaultLocalModel}
+    if(j.activeGenBackend){AICFG.genBackend=j.activeGenBackend;if(typeof cfgGenBe!=='undefined'&&cfgGenBe){cfgGenBe.value=j.activeGenBackend;cfgGenBe.dataset.selectedBackend=j.activeGenBackend}}
+    cfgSave();cfgSyncUI();if(window.sgAiEngine)window.sgAiEngine.syncAll();
+    const stEl=document.getElementById('sg-pkg-apply-status');
+    const dlIds=Array.isArray(j.downloadableIds)?j.downloadableIds:[];
+    if(stEl)stEl.textContent=j.message||'Package updated.';
+    if(typeof st!=='undefined'&&st)st.textContent=j.message||'Package updated.';
+    if(typeof cmm!=='undefined'&&cmm)cmm.textContent=j.message||'Package updated.';
+    if(dlIds.length){
+     for(const mid of dlIds){
+      await aiStartModelDownload(mid);
+     }
+    }
+    renderPackagesSection(hw,pkgs,recId);
+    genRenderList();
+   }catch(err){
+    const msg='Package activation failed: '+(err&&err.message||err);
+    const stEl=document.getElementById('sg-pkg-apply-status');if(stEl)stEl.textContent=msg;
+    if(typeof st!=='undefined'&&st)st.textContent=msg;
+   }finally{
+    actBtn.disabled=false;
+   }
+  };
+ }
 }
+
 function genRenderList(){
  if(typeof cfgGenList==='undefined'||!cfgGenList)return;
  const hw=(LAST_GEN_STATUS&&LAST_GEN_STATUS.hardware)||MDL_STATE.hardware||{};
@@ -239,7 +433,7 @@ function genRenderList(){
  if(typeof cfgHw!=='undefined'&&(LAST_GEN_STATUS||MDL_STATE.hardware)){
   const vram=hw.gpu&&hw.gpu.vramGb?` (${hw.gpu.vramGb} GB VRAM)`:'';
   const disk=hw.diskFreeGb!=null?` · ${hw.diskFreeGb} GB free disk`:'';
-  cfgHw.textContent=`Hardware: ${hw.cpuCount||'?'} CPU cores · ${hw.ramGb||'?'} GB RAM${hw.freeRamGb!=null?` (${hw.freeRamGb} GB free)`:''}${disk} · GPU: ${(hw.gpu&&hw.gpu.name)||'CPU Fallback'}${vram}`;
+  cfgHw.textContent=`Hardware: ${hw.cpuCount||'?'} cores (${hw.arch||'x64'}) · ${hw.ramGb||'?'} GB RAM${hw.freeRamGb!=null?` (${hw.freeRamGb} GB free)`:''}${disk} · GPU: ${(hw.gpu&&hw.gpu.name)||'CPU'}${vram}`;
  }
  renderPackagesSection(hw,pkgs,recId);
  const backends=(LAST_GEN_STATUS&&LAST_GEN_STATUS.backends)||[];
@@ -251,15 +445,15 @@ function genRenderList(){
  if(typeof cfgGenBe!=='undefined'){
   for(const o of cfgGenBe.options){
    if(o.value==='gemini'||o.value==='openai'||o.value==='local')continue;
-   const id=o.value=='diffusers_sd'?'diffusers_inpaint':o.value;const b=backends.find(x=>x.id==id||x.id==o.value);const m=(MDL_STATE.models||[]).find(x=>x.id==id||x.id==o.value);const inst=(b&&b.installed)||(m&&m.installed);const nm=(b&&b.name)||(m&&m.name)||o.textContent;
-   o.textContent=inst?(nm+' (Ready)'):(nm+' (Desktop weights required)');
+   const id=o.value=='diffusers_sd'?'diffusers_inpaint':o.value;const b=backends.find(x=>x.id==id||x.id==o.value);const m=(MDL_STATE.models||[]).find(x=>x.id==id||x.id==o.value);const inst=(b&&b.installed)||(m&&m.installed);const nm=((b&&b.name)||(m&&m.name)||o.textContent).replace(/\s*\((?:Ready|Desktop weights required|Optional weights.*)\)$/,'');
+   o.textContent=inst?(nm+' (Ready)'):(nm+' (Optional weights — Built-in Offline active)');
   }
  }
 }
 
 async function genStatusLoad(){
  try{
-  const [gRes]=await Promise.all([fetch('/api/gen/status').then(r=>r.json()),aiModelsRefresh()]);
+  const [gRes]=await Promise.all([fetch('/api/gen/status',{cache:'no-store'}).then(r=>r.json()),aiModelsRefresh()]);
   LAST_GEN_STATUS=gRes;
   genRenderList();
   try{window.dispatchEvent(new CustomEvent('sg:models-updated'))}catch(_){}
@@ -555,6 +749,7 @@ window.sgAiEngine=(function(){
  const CAPABILITIES={
   style_studio:{label:'AI Style Studio',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin','gemini','openai','local'],offlineNote:'Subject, lighting & aesthetic analysis + layered masks run built-in offline with zero downloads. Gemini/ChatGPT/Local add vision critique & custom creator lookup.'},
   batch_auto:{label:'Batch Auto Edit',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin'],offlineNote:'Multi-worker pixel calibration & shoot consistency run built-in offline out-of-the-box.'},
+  batch_smart:{label:'Smart Scene AI Batch',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin','gemini','openai','local'],offlineNote:'Per-photo scene detection, Subject/Background/Sky masking, optical bokeh, adaptive denoise, sharpening, B&W/vintage restoration & smart upscaling run offline out-of-the-box. Gemini, OpenAI, or Local Vision add neural scene recipes; local DeOldify/ONNX models enhance colorization & upscaling.'},
   batch_enhance:{label:'Batch AI Enhance',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin'],offlineNote:'Exposure, contrast, dehaze, clarity & texture run built-in offline via parallel workers.'},
   batch_style:{label:'Batch Style Studio',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin'],offlineNote:'Per-photo subject detection, portrait bokeh & layered style masks run built-in offline out-of-the-box.'},
   batch_mystyle:{label:'Batch My Style',builtinSupported:true,localSupported:true,geminiSupported:true,openaiSupported:true,defaultEngine:'auto',autoPriority:['builtin'],offlineNote:'Scene detection & learned personal look transfer run built-in offline.'},

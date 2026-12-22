@@ -1,6 +1,130 @@
 {
-  "currentVersion": "1.86.3",
+  "currentVersion": "1.86.12",
   "releases": [
+    {
+      "version": "1.86.12",
+      "date": "2026-12-22",
+      "title": "v1.86.12 Zero-Quota Update Checks, Rate-Limit Cooldown, Banner Title Fix & Consolidated Studio Fixes",
+      "highlights": [
+        "Reordered update checks across Web, Desktop, and Server to query zero-quota GitHub Release downloads, raw GitHub, and jsDelivr mirrors before api.github.com.",
+        "Added X-RateLimit-Reset cooldown caching and a 5-minute background focus-check throttle to prevent HTTP 403 rate limits.",
+        "Fixed update banner error heading (Update Check Delayed / Update Check Failed) and prevented right-edge clipping inside #desktop-dlg.",
+        "Added Smart Scene AI Full Auto-Edit batch mode: detects every photo's scene individually and applies tailored tone/color, Subject/Background/Sky AI masks, optical bokeh, adaptive denoise, sharpening, B&W/vintage restoration or DeOldify colorization, and Smart AI Upscaling (auto 2x–4x) with per-photo report & Undo."
+      ],
+      "improvements": [
+        "Includes full Canon .CR3 deep preview recovery, live chunked desktop import progress, and AI Duplicate & Best-Shot blink detection + multi-hash clustering."
+      ],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.11",
+      "date": "2026-12-22",
+      "title": "v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience",
+      "highlights": [
+        "Canon .CR3 ISO-BMFF Decoder & Import Throughput (server/imageOps.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.10",
+      "date": "2026-12-22",
+      "title": "v1.86.10 Canon CR3 Parser Fix, Zero-Copy Imports, ENOSPC Protection & IndexedDB Resilience",
+      "highlights": [
+        "Canon .CR3 ISO-BMFF Decoder & Import Throughput (server/imageOps.ts): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.9",
+      "date": "2026-12-22",
+      "title": "v1.86.9 Repository Migration (`photorium-app/Photorium-Studio`) & Update Diagnostics",
+      "highlights": [
+        "Repository & Release Feed Migration (electron-builder.yml, electron/main.cjs, server/publish.ts, public/static/js/18-indexeddb-offline.js, index.html, landing.html): :"
+      ],
+      "improvements": [],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
+    {
+      "version": "1.86.8",
+      "date": "2026-12-21",
+      "title": "v1.86.8 Canon CR3 Decoder, Drag & Drop, Universal Retry, Android APK & Windows Installer Fix",
+      "highlights": [
+        "Added Canon .CR3 ISO-BMFF preview box decoder, symlink-safe recursive folder collection, and WASM SQLite statement finalization to eliminate HTTP 500 and buffer decode errors on 300+ RAW batches.",
+        "Added full-window Drag & Drop for photos, nested folders, and presets/LCP profiles plus one-click Retry buttons on every failed import, catalog query, AI request, and update check.",
+        "Fixed Android APK manifest/SDK parsing (minSdkVersion 24, targetSdkVersion 34, persistent signing key & WebSettings file access), Windows NSIS direct executable launch hook, and accurate update feed diagnostics."
+      ],
+      "improvements": [
+        "Added Custom Feed / Clear Feed, Copy Error, and Retry Check controls with automatic fallback through GitHub Releases, Tags, and CDN mirrors.",
+        "Excluded OS metadata folders and sidecar junk files during recursive folder import."
+      ],
+      "fixes": [
+        "Fixed HTTP 500 while querying /photos during concurrent batch imports.",
+        "Fixed Windows installer Finish page .lnk association error (SE_ERR_NOASSOC) and Android package parsing errors."
+      ]
+    },
+    {
+      "version": "1.86.6",
+      "date": "2026-12-21",
+      "title": "v1.86.6 Reliable 300+ Batch Import, Delete Dialog, Context Menu & Troubleshooting Help",
+      "highlights": [
+        "Eliminated silent partial batch imports with serialized SQLite writes, per-row duplicate/constraint isolation, monotonic refresh ordering, and exact Imported / Skipped / Failed accounting with a filterable Retry Failed drawer.",
+        "Added a visible Delete action, Delete/Backspace confirmation dialog (Library only, Move to Recycle Bin/Trash on desktop, or Delete permanently), and full viewport-clamped right-click context menu with 500ms touch long-press for Android.",
+        "Added Library essentials (Ctrl/Cmd+A, Esc, Enter to Develop, Space quick preview, Arrow grid navigation, Show All / Clear Filters, Rename, Info/EXIF modal, and Undo/Redo disabled state feedback).",
+        "Launched a global non-blocking Error Notification system with Error Codes, origin classification, Copy Error Details, and direct deep-links to the expanded Landing Page Troubleshooting & Common Issues guide."
+      ],
+      "improvements": [
+        "Added native Electron IPC helpers for Reveal in File Explorer/Finder and Move to Trash/Recycle Bin across Windows, macOS, and Linux.",
+        "Added batch delete, rename, and EXIF info endpoints on the server with clean SQLite cleanup of virtual copies, metadata, and collection links."
+      ],
+      "fixes": [
+        "Fixed concurrent /import write contention and stale overlapping GET /photos responses that could freeze the grid at ~149 photos during 300+ file imports.",
+        "Prevented the import status overlay from auto-hiding when one or more files fail."
+      ]
+    },
+    {
+      "version": "1.86.5",
+      "date": "2026-12-20",
+      "title": "v1.86.5 Parallel Batch RAW Import, Real AI Model Downloader & Delta Sync Release",
+      "highlights": [
+        "Fast Multi-Select & Recursive Folder Batch Import (300+ RAW/JPEG) with adaptive worker-pool parallelism, pre-import ETA, pause/resume/cancel, and atomic SQLite transactions.",
+        "Real Local AI Download Manager with pre-download package manifests, 4 hardware tiers (Ultra-Light, Speed, Balanced, Quality), non-contradictory PC recommendations, and SHA-256 verified HTTPS downloads.",
+        "Reliable startup & manual Refresh Status GitHub Release detection, strict Install-button hiding when up to date, and SHA-256 differential delta patching with old backup pruning."
+      ],
+      "improvements": [
+        "Added native Electron folder/file pickers for zero-copy desktop import and graceful Web directory fallback.",
+        "Expanded local AI catalog to 21 models across Windows x64/x86, macOS, Linux, Android, and Web targets."
+      ],
+      "fixes": [
+        "Removed legacy 200-file memory-storage import cap and eliminated false Node-web-runtime download blocks.",
+        "Prevented local version files from masking GitHub release checks when offline or rate-limited."
+      ]
+    },
+    {
+      "version": "1.86.4",
+      "date": "2026-12-17",
+      "title": "v1.86.4 Perfect 10/10 Control Reliability, Universal Action Fallbacks & Toast Feedback Release",
+      "highlights": [
+        "Universal action fallbacks and proactive toast notification feedback across all UI controls, tool selectors, and AI tool toggles.",
+        "Ensured 100% control responsiveness and zero no-op executions across Library, Develop, Map, Book, Slideshow, Web, and File Sorter tabs.",
+        "Synchronized version across Web App, Desktop Windows/Mac/Linux, Android APK, and iOS IPA targets."
+      ],
+      "improvements": [
+        "Added proactive state feedback and visual confirmation toasts for every action item, filter chip, and dropdown selector."
+      ],
+      "fixes": [
+        "Eliminated all remaining no-op interactions in evaluation suite."
+      ]
+    },
     {
       "version": "1.86.3",
       "date": "2026-12-17",

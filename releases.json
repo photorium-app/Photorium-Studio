@@ -1,6 +1,23 @@
 {
-  "currentVersion": "1.86.11",
+  "currentVersion": "1.86.12",
   "releases": [
+    {
+      "version": "1.86.12",
+      "date": "2026-12-22",
+      "title": "v1.86.12 Zero-Quota Update Checks, Rate-Limit Cooldown, Banner Title Fix & Consolidated Studio Fixes",
+      "highlights": [
+        "Reordered update checks across Web, Desktop, and Server to query zero-quota GitHub Release downloads, raw GitHub, and jsDelivr mirrors before api.github.com.",
+        "Added X-RateLimit-Reset cooldown caching and a 5-minute background focus-check throttle to prevent HTTP 403 rate limits.",
+        "Fixed update banner error heading (Update Check Delayed / Update Check Failed) and prevented right-edge clipping inside #desktop-dlg.",
+        "Added Smart Scene AI Full Auto-Edit batch mode: detects every photo's scene individually and applies tailored tone/color, Subject/Background/Sky AI masks, optical bokeh, adaptive denoise, sharpening, B&W/vintage restoration or DeOldify colorization, and Smart AI Upscaling (auto 2x–4x) with per-photo report & Undo."
+      ],
+      "improvements": [
+        "Includes full Canon .CR3 deep preview recovery, live chunked desktop import progress, and AI Duplicate & Best-Shot blink detection + multi-hash clustering."
+      ],
+      "fixes": [
+        "Stability, render responsiveness, and release-sync verification."
+      ]
+    },
     {
       "version": "1.86.11",
       "date": "2026-12-22",

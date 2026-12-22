@@ -359,30 +359,88 @@ export function registerSorterRoutes(app: Express): void {
             writeTx();
           }
 
-          // Compute near-duplicate groups
+          // Compute near-duplicate groups (multi-signal: dHash + pHash + dominant color + burst sequence)
+          const parseDomRgb = (raw: string | null): number[][] => {
+            try {
+              const arr = JSON.parse(raw || '[]');
+              if (!Array.isArray(arr)) return [];
+              return arr
+                .map((hex: string) => {
+                  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ''));
+                  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+                })
+                .filter(Boolean) as number[][];
+            } catch {
+              return [];
+            }
+          };
+          const domColorSim = (ca: number[][], cb: number[][]): number => {
+            if (!ca.length || !cb.length) return 0;
+            let bestSum = 0;
+            for (const x of ca) {
+              let best = 0;
+              for (const y of cb) {
+                const dist = (Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2])) / 765;
+                const s = 1 - dist;
+                if (s > best) best = s;
+              }
+              bestSum += best;
+            }
+            return bestSum / ca.length;
+          };
+          const extractSeqNum = (name: string | null): number | null => {
+            const m = /(\d+)(?!.*\d)/.exec(String(name || ''));
+            return m ? parseInt(m[1], 10) : null;
+          };
           const allA = db
-            .prepare('SELECT a.*, p.rating FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE p.master IS NULL')
+            .prepare('SELECT a.*, p.rating, p.filename, p.taken FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE p.master IS NULL ORDER BY p.id')
             .all() as any[];
+          const metaA = allA.map((row) => ({
+            row,
+            dom: parseDomRgb(row.dominant_colors),
+            seq: extractSeqNum(row.filename),
+            takenMs: row.taken ? Date.parse(String(row.taken).replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3')) : NaN,
+          }));
+          const areNearDuplicate = (x: typeof metaA[number], y: typeof metaA[number]): boolean => {
+            if (!x.row.dhash || !y.row.dhash) return false;
+            const dDist = hammingHex(x.row.dhash, y.row.dhash);
+            const pDist = x.row.phash && y.row.phash ? hammingHex(x.row.phash, y.row.phash) : 64;
+            if (dDist <= 12 || pDist <= 12) return true;
+            const cSim = domColorSim(x.dom, y.dom);
+            if ((dDist <= 16 || pDist <= 16) && cSim >= 0.78) return true;
+            const timeClose = Number.isFinite(x.takenMs) && Number.isFinite(y.takenMs) && Math.abs(x.takenMs - y.takenMs) <= 15000;
+            const seqClose = x.seq !== null && y.seq !== null && Math.abs(x.seq - y.seq) <= 3;
+            if ((timeClose || seqClose) && (dDist <= 20 || pDist <= 20) && cSim >= 0.8) return true;
+            return false;
+          };
           const used = new Set<number>();
           const dupMap = new Map<number, [string, number]>();
-          for (let i = 0; i < allA.length; i++) {
-            const a = allA[i];
-            if (used.has(a.photo_id) || !a.dhash) continue;
-            const grp = [a];
-            for (let j = i + 1; j < allA.length; j++) {
-              const b = allA[j];
-              if (used.has(b.photo_id) || !b.dhash) continue;
-              if (hammingHex(a.dhash, b.dhash) <= 8) grp.push(b);
+          for (let i = 0; i < metaA.length; i++) {
+            const seed = metaA[i];
+            if (used.has(seed.row.photo_id) || !seed.row.dhash) continue;
+            const comp = [seed];
+            used.add(seed.row.photo_id);
+            for (let q = 0; q < comp.length; q++) {
+              for (let j = 0; j < metaA.length; j++) {
+                const cand = metaA[j];
+                if (used.has(cand.row.photo_id) || !cand.row.dhash) continue;
+                if (areNearDuplicate(comp[q], cand)) {
+                  used.add(cand.row.photo_id);
+                  comp.push(cand);
+                }
+              }
             }
-            if (grp.length > 1) {
+            if (comp.length > 1) {
+              const grp = comp.map((c) => c.row);
               const gid = `dup-${grp[0].photo_id}`;
               const best = grp.reduce((acc, cur) => {
-                const sC = (cur.sharp || 0) - (cur.over_exposed || 0) * 15 - (cur.under_exposed || 0) * 10;
-                const sA = (acc.sharp || 0) - (acc.over_exposed || 0) * 15 - (acc.under_exposed || 0) * 10;
+                const expC = 100 - Math.abs(Number(cur.mean_luma ?? 0.48) - 0.48) * 140;
+                const expA = 100 - Math.abs(Number(acc.mean_luma ?? 0.48) - 0.48) * 140;
+                const sC = (cur.sharp || 0) * 1.4 + expC * 0.25 + (cur.rating || 0) * 4 - (cur.over_exposed || 0) * 18 - (cur.under_exposed || 0) * 12;
+                const sA = (acc.sharp || 0) * 1.4 + expA * 0.25 + (acc.rating || 0) * 4 - (acc.over_exposed || 0) * 18 - (acc.under_exposed || 0) * 12;
                 return sC > sA || (sC === sA && cur.photo_id < acc.photo_id) ? cur : acc;
               });
               for (const g of grp) {
-                used.add(g.photo_id);
                 dupMap.set(g.photo_id, [gid, g.photo_id === best.photo_id ? 1 : 0]);
               }
             }

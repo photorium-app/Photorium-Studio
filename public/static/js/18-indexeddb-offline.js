@@ -799,6 +799,15 @@
       place-items: center;
       color: var(--accent, #00e5ff);
     }
+    #sg-update-notification.sg-upd-is-error {
+      border-color: rgba(245, 158, 11, 0.62);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(245, 158, 11, 0.16);
+    }
+    #sg-update-notification.sg-upd-is-error .sg-upd-icon {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #fbbf24;
+    }
     .sg-upd-body {
       flex: 1 1 auto;
       min-width: 0;
@@ -1026,7 +1035,7 @@
       );
       if (!hasWebOnlyDelta) {
         const apkUrl = (latestCheck && (latestCheck.platformAssets?.androidApk || latestCheck.apkDownloadUrl)) || 'https://github.com/photorium-app/Photorium-Studio/releases/latest/download/photorium.apk';
-        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.11'})...`;
+        if (desc) desc.textContent = `Opening Android APK installer download (v${latestCheck?.latestVersion || '1.86.12'})...`;
         if (window.Capacitor && typeof window.Capacitor.openExternal === 'function') {
           window.Capacitor.openExternal(apkUrl);
         } else {
@@ -1136,6 +1145,26 @@
   let activeAppVersion = sessionStorage.getItem('sg_active_version') || localStorage.getItem('sg_app_version') || '';
 
   const CUSTOM_FEED_KEY = 'sg_custom_update_feed';
+  const GH_RL_KEY = 'sg_gh_rl_until';
+  const AUTO_CHECK_MIN_INTERVAL_MS = 5 * 60 * 1000;
+  let lastAutoUpdateCheckAt = 0;
+
+  function getGhRateLimitUntil() {
+    try { return Math.max(0, Number(localStorage.getItem(GH_RL_KEY) || 0) || 0); } catch (_) { return 0; }
+  }
+  function noteGhRateLimitHeaders(headers, fallbackMs = 15 * 60 * 1000) {
+    let waitMs = fallbackMs;
+    try {
+      const resetSec = Number((headers && headers.get && headers.get('x-ratelimit-reset')) || 0);
+      if (Number.isFinite(resetSec) && resetSec > 0) {
+        const diff = resetSec * 1000 - Date.now() + 5000;
+        if (diff > 0) waitMs = Math.max(60 * 1000, Math.min(diff, 60 * 60 * 1000));
+      }
+      const nextUntil = Math.max(getGhRateLimitUntil(), Date.now() + waitMs);
+      localStorage.setItem(GH_RL_KEY, String(nextUntil));
+    } catch (_) {}
+  }
+
   function getStoredCustomFeed() {
     try { return String(localStorage.getItem(CUSTOM_FEED_KEY) || '').trim(); } catch (_) { return ''; }
   }
@@ -1147,13 +1176,19 @@
     } catch (_) {}
   }
 
+  function setUpdateBannerHeading(mode, text) {
+    const titleEl = document.getElementById('sg-upd-title-text');
+    if (titleEl) titleEl.textContent = text;
+    updateBanner.classList.toggle('sg-upd-is-error', mode === 'error');
+  }
+
   function sgFormatUpdateError(c, curVer) {
-    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const ver = String((c && c.currentVersion) || curVer || window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
     if (c && (c.offline || c.errorCode === 'offline')) {
       return `Offline (v${ver}) — no internet connection or host unreachable.`;
     }
     if (c && (c.rateLimited || c.errorCode === 'rate_limited')) {
-      return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Click Retry Check in a minute.`;
+      return `GitHub API rate limit (HTTP ${c.httpStatus || 403}) · v${ver}. Fallback mirrors were unreachable — click Retry Check shortly.`;
     }
     if (c && c.errorCode === 'timeout') {
       return `Connection timed out checking releases (v${ver}). Click Retry Check.`;
@@ -1170,7 +1205,7 @@
 
   window.sgFormatUpdateDiagnostics = function(c, curVer) {
     const d = c || window.__SG_LAST_UPDATE_CHECK__ || {};
-    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const ver = String(d.currentVersion || curVer || window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
     const src = d.source || 'unavailable';
     const target = d.targetLabel || (src === 'custom-feed' ? (getStoredCustomFeed() || 'custom-feed') : 'photorium-app/Photorium-Studio');
     const lines = [
@@ -1194,7 +1229,7 @@
   }
 
   async function queryRemoteVersion(forceFresh = false, feedUrl = '') {
-    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const curFallback = String(window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
     const cleanFeed = String(feedUrl || '').trim();
     const qp = [];
     if (forceFresh) qp.push('force=1');
@@ -1244,121 +1279,57 @@
       }
     }
 
-    // Direct GitHub Releases check + Tags + jsDelivr mirror fallback
+    // Zero-quota CDN & raw mirror checks FIRST (never exhaust api.github.com 60/hr limit)
     const REPO = 'photorium-app/Photorium-Studio';
     const ghHeaders = { 'Cache-Control': 'no-cache, no-store', 'Accept': 'application/vnd.github+json' };
     let rateLimited = false;
     let errorCode = 'offline';
     let errorDetail = '';
     let httpStatus = null;
-    const noteErr = (err, status) => {
-      if (status === 403 || status === 429) { rateLimited = true; errorCode = 'rate_limited'; httpStatus = status; errorDetail = `GitHub API rate limit reached (HTTP ${status}).`; return; }
+    const noteErr = (err, status, headers) => {
+      if (status === 403 || status === 429) {
+        rateLimited = true;
+        errorCode = 'rate_limited';
+        httpStatus = status;
+        noteGhRateLimitHeaders(headers);
+        errorDetail = `GitHub API rate limit reached (HTTP ${status}).`;
+        return;
+      }
       if (status === 404) { errorCode = 'not_found'; httpStatus = status; errorDetail = `Release endpoint for ${REPO} returned HTTP 404 (no published release found, or repo is private).`; return; }
       if (status && status >= 400) { errorCode = 'http_error'; httpStatus = status; errorDetail = `Release endpoint returned HTTP ${status}.`; return; }
-      if (err && err.name === 'AbortError') { errorCode = 'timeout'; errorDetail = 'Connection timed out while checking GitHub Releases.'; return; }
+      if (err && err.name === 'AbortError') { errorCode = 'timeout'; errorDetail = 'Connection timed out while checking updates.'; return; }
       const m = String((err && err.message) || '');
-      if (/tls|ssl|cert|proxy/i.test(m)) { errorCode = 'tls_proxy'; errorDetail = 'TLS / proxy blocked direct GitHub check.'; return; }
+      if (/tls|ssl|cert|proxy/i.test(m)) { errorCode = 'tls_proxy'; errorDetail = 'TLS / proxy blocked direct update check.'; return; }
       errorCode = 'offline';
       errorDetail = m ? m.slice(0, 120) : 'Network unreachable.';
     };
 
+    // 1. ZERO-QUOTA: GitHub Release direct delta-manifest.json download
     try {
-      const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases/latest?_t=${Date.now()}`, {
+      const dmRes = await fetchUpdateWithTimeout(`https://github.com/${REPO}/releases/latest/download/delta-manifest.json?_t=${Date.now()}`, {
         cache: 'no-store',
-        headers: ghHeaders
-      }, 7500);
-      if (res.ok) {
-        const gh = await res.json();
-        const tag = String(gh.tag_name || '').replace(/^v/i, '');
-        if (tag) {
-          const assets = Array.isArray(gh.assets) ? gh.assets : [];
-          const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
+        headers: { 'Cache-Control': 'no-cache, no-store' }
+      }, 6500);
+      if (dmRes.ok) {
+        const mf = await dmRes.json();
+        const v = String((mf && mf.version) || '').replace(/^v/i, '');
+        if (/^\d+\.\d+\.\d+/.test(v)) {
           return {
             currentVersion: curFallback,
-            latestVersion: tag,
-            hasUpdate: compareSemver(tag, curFallback) > 0,
-            releaseNotes: gh.body || '',
-            releaseUrl: gh.html_url || '',
-            apkDownloadUrl: apk?.browser_download_url || '',
-            platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
-            source: 'github-latest',
+            latestVersion: v,
+            hasUpdate: compareSemver(v, curFallback) > 0,
+            releaseUrl: `https://github.com/${REPO}/releases/tag/v${v}`,
+            source: 'github-release-manifest',
             targetLabel: REPO,
             customFeedWarning: customFeedWarn || undefined,
             checkedAt: new Date().toISOString(),
             offlineOrUnavailable: false,
           };
         }
-      } else {
-        noteErr(null, res.status);
       }
-    } catch (e) { noteErr(e); }
+    } catch (e) { if (!errorDetail) noteErr(e); }
 
-    if (!rateLimited) {
-      try {
-        const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases?per_page=10&_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: ghHeaders
-        }, 7500);
-        if (res.ok) {
-          const list = await res.json();
-          const valid = Array.isArray(list) ? list.filter((r) => r && !r.draft && !r.prerelease && r.tag_name) : [];
-          valid.sort((a, b) => compareSemver(String(b.tag_name || '').replace(/^v/i, ''), String(a.tag_name || '').replace(/^v/i, '')));
-          const top = valid[0];
-          if (top) {
-            const tag = String(top.tag_name || '').replace(/^v/i, '');
-            const assets = Array.isArray(top.assets) ? top.assets : [];
-            const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
-            return {
-              currentVersion: curFallback,
-              latestVersion: tag,
-              hasUpdate: compareSemver(tag, curFallback) > 0,
-              releaseNotes: top.body || '',
-              releaseUrl: top.html_url || '',
-              apkDownloadUrl: apk?.browser_download_url || '',
-              platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
-              source: 'github-releases-list',
-              targetLabel: REPO,
-              customFeedWarning: customFeedWarn || undefined,
-              checkedAt: new Date().toISOString(),
-              offlineOrUnavailable: false,
-            };
-          }
-        } else {
-          noteErr(null, res.status);
-        }
-      } catch (e) { noteErr(e); }
-    }
-
-    if (!rateLimited) {
-      try {
-        const tagsRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/tags?per_page=20&_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: ghHeaders
-        }, 6500);
-        if (tagsRes.ok) {
-          const tags = await tagsRes.json();
-          const semverTags = (Array.isArray(tags) ? tags : [])
-            .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
-            .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
-            .sort((a, b) => compareSemver(b.ver, a.ver));
-          if (semverTags[0]) {
-            return {
-              currentVersion: curFallback,
-              latestVersion: semverTags[0].ver,
-              hasUpdate: compareSemver(semverTags[0].ver, curFallback) > 0,
-              releaseUrl: `https://github.com/${REPO}/releases/tag/${semverTags[0].name}`,
-              source: 'github-tags',
-              targetLabel: REPO,
-              customFeedWarning: customFeedWarn || undefined,
-              checkedAt: new Date().toISOString(),
-              offlineOrUnavailable: false,
-            };
-          }
-        }
-      } catch (_) {}
-    }
-
-    // Mirror fallback: raw GitHub + jsDelivr CDN across main/master
+    // 2. ZERO-QUOTA: Raw GitHub + jsDelivr CDN mirrors across main/master
     for (const [mSrc, verUrl] of [
       ['github-raw-main', `https://raw.githubusercontent.com/${REPO}/main/VERSION?_t=${Date.now()}`],
       ['jsdelivr-mirror', `https://cdn.jsdelivr.net/gh/${REPO}@main/VERSION?_t=${Date.now()}`],
@@ -1389,17 +1360,151 @@
       } catch (e) { if (!errorDetail) noteErr(e); }
     }
 
-    if (httpStatus === 404 && !rateLimited) {
+    // 3. ZERO-QUOTA: GitHub Release latest.yml metadata probe
+    try {
+      const ymlRes = await fetchUpdateWithTimeout(`https://github.com/${REPO}/releases/latest/download/latest.yml?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache, no-store' }
+      }, 6000);
+      if (ymlRes.ok) {
+        const yml = await ymlRes.text();
+        const ym = yml.match(/^version:\s*['"]?v?(\d+\.\d+\.\d+[0-9A-Za-z._-]*)/m);
+        if (ym && ym[1]) {
+          return {
+            currentVersion: curFallback,
+            latestVersion: ym[1],
+            hasUpdate: compareSemver(ym[1], curFallback) > 0,
+            releaseUrl: `https://github.com/${REPO}/releases/tag/v${ym[1]}`,
+            source: 'github-latest-yml',
+            targetLabel: REPO,
+            customFeedWarning: customFeedWarn || undefined,
+            checkedAt: new Date().toISOString(),
+            offlineOrUnavailable: false,
+          };
+        }
+      }
+    } catch (e) { if (!errorDetail) noteErr(e); }
+
+    // 4. LAST RESORT: GitHub REST API (skipped while rate-limit cooldown is active)
+    if (Date.now() < getGhRateLimitUntil()) {
+      rateLimited = true;
+      errorCode = 'rate_limited';
+      httpStatus = 403;
+      const waitMin = Math.max(1, Math.ceil((getGhRateLimitUntil() - Date.now()) / 60000));
+      errorDetail = `GitHub API cooldown active (~${waitMin}m remaining) and fallback mirrors were unreachable.`;
+    } else {
       try {
-        const repoRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}?_t=${Date.now()}`, {
+        const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases/latest?_t=${Date.now()}`, {
           cache: 'no-store',
           headers: ghHeaders
-        }, 5000);
-        if (repoRes.ok) {
-          errorCode = 'no_releases';
-          errorDetail = `Repository ${REPO} is online, but no GitHub Release or tag has been published yet. Publish a release or click Custom Feed.`;
+        }, 7500);
+        if (res.ok) {
+          const gh = await res.json();
+          const tag = String(gh.tag_name || '').replace(/^v/i, '');
+          if (tag) {
+            const assets = Array.isArray(gh.assets) ? gh.assets : [];
+            const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
+            return {
+              currentVersion: curFallback,
+              latestVersion: tag,
+              hasUpdate: compareSemver(tag, curFallback) > 0,
+              releaseNotes: gh.body || '',
+              releaseUrl: gh.html_url || '',
+              apkDownloadUrl: apk?.browser_download_url || '',
+              platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
+              source: 'github-latest',
+              targetLabel: REPO,
+              customFeedWarning: customFeedWarn || undefined,
+              checkedAt: new Date().toISOString(),
+              offlineOrUnavailable: false,
+            };
+          }
+        } else {
+          noteErr(null, res.status, res.headers);
         }
-      } catch (_) {}
+      } catch (e) { noteErr(e); }
+
+      if (!rateLimited) {
+        try {
+          const res = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/releases?per_page=10&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: ghHeaders
+          }, 7500);
+          if (res.ok) {
+            const list = await res.json();
+            const valid = Array.isArray(list) ? list.filter((r) => r && !r.draft && !r.prerelease && r.tag_name) : [];
+            valid.sort((a, b) => compareSemver(String(b.tag_name || '').replace(/^v/i, ''), String(a.tag_name || '').replace(/^v/i, '')));
+            const top = valid[0];
+            if (top) {
+              const tag = String(top.tag_name || '').replace(/^v/i, '');
+              const assets = Array.isArray(top.assets) ? top.assets : [];
+              const apk = assets.find((a) => /\.apk$/i.test(String(a?.name || '')));
+              return {
+                currentVersion: curFallback,
+                latestVersion: tag,
+                hasUpdate: compareSemver(tag, curFallback) > 0,
+                releaseNotes: top.body || '',
+                releaseUrl: top.html_url || '',
+                apkDownloadUrl: apk?.browser_download_url || '',
+                platformAssets: apk?.browser_download_url ? { androidApk: apk.browser_download_url } : {},
+                source: 'github-releases-list',
+                targetLabel: REPO,
+                customFeedWarning: customFeedWarn || undefined,
+                checkedAt: new Date().toISOString(),
+                offlineOrUnavailable: false,
+              };
+            }
+          } else {
+            noteErr(null, res.status, res.headers);
+          }
+        } catch (e) { noteErr(e); }
+      }
+
+      if (!rateLimited) {
+        try {
+          const tagsRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}/tags?per_page=20&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: ghHeaders
+          }, 6500);
+          if (tagsRes.ok) {
+            const tags = await tagsRes.json();
+            const semverTags = (Array.isArray(tags) ? tags : [])
+              .map((t) => ({ name: String(t?.name || ''), ver: String(t?.name || '').replace(/^v/i, '') }))
+              .filter((t) => /^\d+\.\d+\.\d+/.test(t.ver))
+              .sort((a, b) => compareSemver(b.ver, a.ver));
+            if (semverTags[0]) {
+              return {
+                currentVersion: curFallback,
+                latestVersion: semverTags[0].ver,
+                hasUpdate: compareSemver(semverTags[0].ver, curFallback) > 0,
+                releaseUrl: `https://github.com/${REPO}/releases/tag/${semverTags[0].name}`,
+                source: 'github-tags',
+                targetLabel: REPO,
+                customFeedWarning: customFeedWarn || undefined,
+                checkedAt: new Date().toISOString(),
+                offlineOrUnavailable: false,
+              };
+            }
+          } else if (tagsRes.status === 403 || tagsRes.status === 429) {
+            noteErr(null, tagsRes.status, tagsRes.headers);
+          }
+        } catch (_) {}
+      }
+
+      if (httpStatus === 404 && !rateLimited) {
+        try {
+          const repoRes = await fetchUpdateWithTimeout(`https://api.github.com/repos/${REPO}?_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: ghHeaders
+          }, 5000);
+          if (repoRes.ok) {
+            errorCode = 'no_releases';
+            errorDetail = `Repository ${REPO} is online, but no GitHub Release or tag has been published yet. Publish a release or click Custom Feed.`;
+          } else if (repoRes.status === 403 || repoRes.status === 429) {
+            noteGhRateLimitHeaders(repoRes.headers);
+          }
+        } catch (_) {}
+      }
     }
 
     return {
@@ -1420,9 +1525,13 @@
   }
 
   async function checkForUpdates(isManual = false, feedUrl = '', forceFresh = false) {
-    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.11').replace(/^v/i, '');
+    const curVer = String(window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
     const doForce = Boolean(forceFresh || isManual);
     const activeFeed = String(feedUrl !== undefined && feedUrl !== '' ? feedUrl : getStoredCustomFeed()).trim();
+    if (!doForce && lastAutoUpdateCheckAt > 0 && Date.now() - lastAutoUpdateCheckAt < AUTO_CHECK_MIN_INTERVAL_MS) {
+      return window.__SG_LAST_UPDATE_CHECK__ || null;
+    }
+    if (!doForce) lastAutoUpdateCheckAt = Date.now();
     if (!navigator.onLine && !activeFeed) {
       const offRes = {
         ok: false,
@@ -1477,6 +1586,8 @@
           const desc = document.getElementById('sg-upd-desc-text');
           const notes = document.getElementById('sg-upd-notes');
           const btn = document.getElementById('sg-apply-update-btn');
+          const isRateLim = Boolean(errRes.rateLimited || errRes.errorCode === 'rate_limited');
+          setUpdateBannerHeading('error', isRateLim ? 'Update Check Delayed' : 'Update Check Failed');
           if (btn) btn.hidden = true;
           if (notes) notes.hidden = true;
           setProgressUI(false, 0, '');
@@ -1487,7 +1598,7 @@
           }
           if (window.sgNotifyError) {
             window.sgNotifyError({
-              code: 'ERR_UPDATE_CHECK',
+              code: isRateLim ? 'ERR_UPDATE_RATE_LIMIT' : 'ERR_UPDATE_CHECK',
               severity: 'warn',
               title: 'Software update check failed',
               message: sgFormatUpdateError(errRes, curVer),
@@ -1532,6 +1643,7 @@
         const platformName = isDesktop ? 'Desktop App' : isAndroid ? 'Android APK' : 'Web App';
         const hasDelta = Boolean(mergedCheck.deltaSupported && Array.isArray(mergedCheck.changedFiles) && mergedCheck.changedFiles.length && mergedCheck.feedBaseUrl);
 
+        setUpdateBannerHeading('available', 'New Update Available');
         if (desc) {
           desc.textContent = `A newer version of Photorium ${platformName} (v${latestVer}) is available!`;
         }
@@ -1568,6 +1680,7 @@
           const notes = document.getElementById('sg-upd-notes');
           if (notes) notes.hidden = true;
           setProgressUI(false, 0, '');
+          setUpdateBannerHeading('current', 'Up to Date');
           if (desc) {
             const old = desc.textContent;
             desc.textContent = `Photorium is currently up to date (v${effectiveCur}).`;
@@ -1595,7 +1708,7 @@
   // Inject Refresh Status & Update now UI across Topbar, Diagnostics (#cfgPaneDiag), and Help (#sk)
   function syncGlobalUpdateSurfaces(detail) {
     const c = (detail && detail.check) || window.__SG_LAST_UPDATE_CHECK__ || null;
-    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+    const curVer = String((c && c.currentVersion) || window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
     const hasUpd = Boolean(c && c.hasUpdate && !c.offlineOrUnavailable);
     const isOfflineErr = Boolean(c && c.offlineOrUnavailable);
     const hasDelta = Boolean(c && c.deltaSupported && Array.isArray(c.changedFiles) && c.changedFiles.length);
@@ -1670,7 +1783,7 @@
       b.id = 'sg-top-upd-btn';
       b.setAttribute('aria-label', 'Refresh update status');
       b.title = 'Refresh update status';
-      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.8').replace(/^v/i, '');
+      b.textContent = 'v' + String(window.__PHOTORIUM_VERSION__ || '1.86.12').replace(/^v/i, '');
       b.onclick = async () => {
         b.disabled = true;
         b.textContent = 'Checking…';
@@ -1713,7 +1826,7 @@
       bar.id = 'sg-sk-update-bar';
       bar.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);font-size:12px;';
       bar.innerHTML = `
-        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.8</span>
+        <span id="sg-sk-upd-status" class="muted" role="status" style="flex:1">Photorium v1.86.12</span>
         <button type="button" id="sg-sk-check-upd">Refresh Status</button>
         <button type="button" id="sg-sk-apply-upd" hidden>Update now</button>
       `;
@@ -1739,10 +1852,10 @@
     setCustomFeed: (u) => setStoredCustomFeed(u),
     setProgress: setProgressUI,
   };
-  window.simulateUpdateAvailable = (testVer = '1.86.8') => {
+  window.simulateUpdateAvailable = (testVer = '1.86.12') => {
     window.__LATEST_DETECTED_VERSION__ = testVer;
     window.__SG_LAST_UPDATE_CHECK__ = {
-      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.8'),
+      currentVersion: String(window.__PHOTORIUM_VERSION__ || '1.86.12'),
       latestVersion: testVer,
       hasUpdate: true,
       deltaSupported: false,
@@ -1750,6 +1863,7 @@
     };
     const desc = document.getElementById('sg-upd-desc-text');
     const btn = document.getElementById('sg-apply-update-btn');
+    setUpdateBannerHeading('available', 'New Update Available');
     if (desc) {
       desc.textContent = `A newer version of Photorium (v${testVer}) is ready. Refresh now to get the latest features.`;
     }

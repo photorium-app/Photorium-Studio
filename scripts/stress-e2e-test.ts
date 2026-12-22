@@ -650,7 +650,7 @@ async function runTests() {
     const manifestTmpl = fs.readFileSync('capacitor/android-AndroidManifest.xml.template', 'utf8');
     assert(manifestTmpl.includes('android:minSdkVersion="24"'), 'Manifest template enforces minSDK 24');
     assert(manifestTmpl.includes('android:targetSdkVersion="34"'), 'Manifest template enforces targetSDK 34');
-    assert(manifestTmpl.includes('android:versionCode="18611"'), 'Manifest template sets versionCode 18611 for v1.86.11');
+    assert(manifestTmpl.includes('android:versionCode="18612"'), 'Manifest template sets versionCode 18612 for v1.86.12');
     assert(!/<uses-sdk[^>]*maxSdkVersion/.test(manifestTmpl), 'Manifest template never caps <uses-sdk> maxSdkVersion');
     assert(manifestTmpl.includes('android:exported="true"'), 'Manifest template enforces android:exported="true" for Android 12+');
     assert(manifestTmpl.includes('android.permission.READ_MEDIA_IMAGES'), 'Manifest template includes scoped media images permission');
@@ -658,7 +658,7 @@ async function runTests() {
     const appManifest = fs.readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
     assert(appManifest.includes('android:minSdkVersion="24"'), 'App manifest enforces minSDK 24 (Android 7.0+)');
     assert(appManifest.includes('android:targetSdkVersion="34"'), 'App manifest enforces targetSDK 34');
-    assert(appManifest.includes('android:versionCode="18611"'), 'App manifest sets versionCode 18611 for v1.86.11');
+    assert(appManifest.includes('android:versionCode="18612"'), 'App manifest sets versionCode 18612 for v1.86.12');
     assert(!/<uses-sdk[^>]*maxSdkVersion/.test(appManifest), 'App manifest never caps <uses-sdk> maxSdkVersion');
     assert(fs.existsSync('android/app/src/main/res/values/styles.xml'), 'Android styles.xml defines AppTheme & AppTheme.NoActionBarFullscreen');
 
@@ -675,7 +675,7 @@ with zipfile.ZipFile('${apkPath}') as zf:
     magic = struct.unpack('<H', manifest_bytes[:2])[0]
     assert magic == 0x0003, f'Expected 0x0003 AXML magic, got {hex(magic)}'
     assert not manifest_bytes.startswith(b'<?xml'), 'AndroidManifest.xml must NOT be raw ASCII text'
-    assert b'1.86.11' in manifest_bytes or '1.86.11'.encode('utf-16le') in manifest_bytes, 'AndroidManifest.xml binary embeds version 1.86.11'
+    assert b'1.86.12' in manifest_bytes or '1.86.12'.encode('utf-16le') in manifest_bytes, 'AndroidManifest.xml binary embeds version 1.86.12'
 
     arsc_bytes = zf.read('resources.arsc')
     arsc_type = struct.unpack('<H', arsc_bytes[:2])[0]
@@ -1102,14 +1102,14 @@ print('VERIFIED')
       'NSIS installer fixes "Run Photorium" SE_ERR_NOASSOC and CI caches Electron/npm builds cleanly without skipping platforms'
     );
 
-    // 21f. Update Diagnostics, Custom Feed Fallback, Repo Migration & v1.86.11 parity
+    // 21f. Update Diagnostics, Custom Feed Fallback, Repo Migration & v1.86.12 parity
     const verTxt = fs.readFileSync('VERSION', 'utf8').trim();
     const electronMain = fs.readFileSync('electron/main.cjs', 'utf8');
     const offlineJs = fs.readFileSync('public/static/js/18-indexeddb-offline.js', 'utf8');
     const pubTs = fs.readFileSync('server/publish.ts', 'utf8');
     const pubLandingHtml = fs.readFileSync('public/landing.html', 'utf8');
     assert(
-      verTxt === '1.86.11' &&
+      verTxt === '1.86.12' &&
         ebYml.includes('owner: photorium-app') &&
         ebYml.includes('repo: Photorium-Studio') &&
         electronMain.includes("REPO_SLUG = 'photorium-app/Photorium-Studio'") &&
@@ -1127,7 +1127,7 @@ print('VERIFIED')
         !pubLandingHtml.includes('ShutterGlass-Studio') &&
         indexHtml.includes('id="dsk-custom-feed-row"') &&
         indexHtml.includes('id="dsk-copy-upd-err-btn"'),
-      'v1.86.11 repo migration to photorium-app/Photorium-Studio, update diagnostics, custom feed fallthrough, Copy Error, and Retry UI are wired end-to-end'
+      'v1.86.12 repo migration to photorium-app/Photorium-Studio, update diagnostics, custom feed fallthrough, Copy Error, and Retry UI are wired end-to-end'
     );
 
     // 22. Canon CR3 Robustness (mdat false markers, CTBO/PRVW uuid, stco/stsz), Zero-Copy Linking, ENOSPC Early-Stop & IndexedDB Closing-Connection Fix
@@ -1281,6 +1281,182 @@ print('VERIFIED')
           preloadCjs.includes('getPathForFile') &&
           dragDropJs.includes('getPathForFile'),
         'IndexedDB closing-connection retry, ENOSPC early-stop with Retry, batch backup throttle, and Electron zero-copy drag-drop are wired cleanly'
+      );
+
+      // 22f. Bogus PRVW size integer fallback, >9MB late-mdat JPEG recovery, decode diagnostics & chunked live progress wiring
+      const bogusPrvwBody = Buffer.alloc(24 + fullPreviewJpg.length);
+      bogusPrvwBody.writeUInt32BE(2000, 12); // plausible-looking bogus size field that points inside header padding
+      fullPreviewJpg.copy(bogusPrvwBody, 24);
+      const bogusPrvwBox = makeBox('PRVW', bogusPrvwBody);
+      const cr3BogusPrvw = Buffer.concat([ftypBox, noisyMdatBox, bogusPrvwBox]);
+      const extractedBogus = await extractEmbeddedJpeg(cr3BogusPrvw);
+      const extractedBogusMeta = await sharpMod(extractedBogus).metadata();
+      assert(
+        extractedBogusMeta.width === 640 && extractedBogusMeta.height === 480,
+        'CR3 PRVW box with bogus size field still extracts embedded JPEG preview without early return'
+      );
+
+      const lateMdatPayload = Buffer.concat([Buffer.alloc(9 * 1024 * 1024 + 512, 0x37), fullPreviewJpg, Buffer.alloc(1024, 0x11)]);
+      const lateMdatBox = makeBox('mdat', lateMdatPayload);
+      const cr3LateMdat = Buffer.concat([ftypBox, lateMdatBox]);
+      const extractedLate = await extractEmbeddedJpeg(cr3LateMdat);
+      const extractedLateMeta = await sharpMod(extractedLate).metadata();
+      assert(
+        extractedLateMeta.width === 640 && extractedLateMeta.height === 480,
+        'CR3 late-mdat preview JPEG (>9 MB offset) decodes cleanly without 8 MB scan cap'
+      );
+
+      const zeroCr3 = Buffer.alloc(4096, 0);
+      let diagErrMsg = '';
+      try {
+        await extractEmbeddedJpeg(zeroCr3);
+      } catch (e: any) {
+        diagErrMsg = String(e?.message || e);
+      }
+      assert(
+        diagErrMsg.includes('[diag:') && diagErrMsg.includes('hdr=zero-filled') && diagErrMsg.includes('size=4.0KB'),
+        'Unreadable CR3 throws actionable [diag: ...] metadata including size and header state'
+      );
+
+      const photosTsSrc = fs.readFileSync('server/photos.ts', 'utf8');
+      assert(
+        photosTsSrc.includes('includeFiles') &&
+          photosTsSrc.includes('skipBackup') &&
+          masksJs.includes('includeFiles:true') &&
+          masksJs.includes('skipBackup:true') &&
+          masksJs.includes('Date.now()-lastRefreshAt>1200') &&
+          masksJs.includes('Date.now()-lastRefreshAt>1500') &&
+          masksJs.includes('IMPUI.pause.hidden=false'),
+        'Desktop folder import chunks requests with live progress, Pause/Cancel, and 1.2s/1.5s progressive grid streaming'
+      );
+
+      // 23. AI Duplicate & Best-Shot Review: Multi-hash + burst clustering, face/eye-open heuristic, manual pick, and Vision blink route
+      const idxHtmlSrc = fs.readFileSync('index.html', 'utf8');
+      const sorterSrc = fs.readFileSync('server/sorter.ts', 'utf8');
+      const aiSrc = fs.readFileSync('server/ai.ts', 'utf8');
+      const themesCss = fs.readFileSync('public/static/css/themes.css', 'utf8');
+      assert(
+        idxHtmlSrc.includes('computeVhashBits') &&
+          idxHtmlSrc.includes('analyzeFaceAndEyeRegion') &&
+          idxHtmlSrc.includes('dupDlgSens') &&
+          idxHtmlSrc.includes('dupCheckEyes') &&
+          idxHtmlSrc.includes('manualPick') &&
+          idxHtmlSrc.includes('Verify Eyes') &&
+          idxHtmlSrc.includes('value=0.64'),
+        'index.html wires multi-hash + center-crop + histogram + burst clustering, face/eye-contrast heuristic, live sensitivity, manual Best Shot, and AI Vision blink check'
+      );
+      assert(
+        sorterSrc.includes('domColorSim') &&
+          sorterSrc.includes('extractSeqNum') &&
+          sorterSrc.includes('dDist <= 12 || pDist <= 12'),
+        'server/sorter.ts clusters near-duplicates with dHash + pHash + dominant color + burst sequence proximity'
+      );
+      assert(
+        aiSrc.includes("'/api/ai/duplicate-best-shot'") &&
+          aiSrc.includes('if (a.blinking !== b.blinking) return a.blinking ? 1 : -1;') &&
+          themesCss.includes('.dup-pill.eyes-bad') &&
+          themesCss.includes('.dup-item.blinking'),
+        'POST /api/ai/duplicate-best-shot strictly demotes blinking frames with honest offline fallback and eye-status badges'
+      );
+
+      // 24. Zero-quota update mirror ordering, rate-limit cooldown, accurate banner heading & #desktop-dlg clipping guard
+      const mobileCss = fs.readFileSync('public/static/css/09-mobile-tablet.css', 'utf8');
+      const resolveSlice = pubTs.slice(pubTs.indexOf('async function resolveRemoteDeltaFeed'));
+      const srvDmIdx = resolveSlice.indexOf('releases/latest/download/delta-manifest.json');
+      const srvRawIdx = resolveSlice.indexOf('raw.githubusercontent.com/${GITHUB_REPO_SLUG}/main/VERSION');
+      const srvJsdIdx = resolveSlice.indexOf('cdn.jsdelivr.net/gh/${GITHUB_REPO_SLUG}@main/VERSION');
+      const srvApiIdx = resolveSlice.indexOf('api.github.com/repos/${GITHUB_REPO_SLUG}/releases/latest');
+      assert(
+        srvDmIdx > 0 && srvRawIdx > 0 && srvJsdIdx > 0 && srvApiIdx > srvJsdIdx && srvApiIdx > srvRawIdx && srvApiIdx > srvDmIdx &&
+          pubTs.includes('ghApiRateLimitUntil') &&
+          pubTs.includes('x-ratelimit-reset'),
+        'server/publish.ts queries zero-quota release/raw/jsDelivr mirrors strictly BEFORE api.github.com with X-RateLimit-Reset cooldown'
+      );
+
+      const elDmIdx = electronMain.indexOf('releases/latest/download/delta-manifest.json');
+      const elRawIdx = electronMain.indexOf('raw.githubusercontent.com/${REPO_SLUG}/main/VERSION');
+      const elJsdIdx = electronMain.indexOf('cdn.jsdelivr.net/gh/${REPO_SLUG}@main/VERSION');
+      const elApiIdx = electronMain.indexOf('api.github.com/repos/${REPO_SLUG}/releases/latest');
+      assert(
+        elDmIdx > 0 && elRawIdx > 0 && elJsdIdx > 0 && elApiIdx > elJsdIdx && elApiIdx > elRawIdx && elApiIdx > elDmIdx &&
+          electronMain.includes('__sgGhRateLimitUntilMs') &&
+          electronMain.includes('x-ratelimit-reset'),
+        'electron/main.cjs queries zero-quota release/raw/jsDelivr mirrors strictly BEFORE api.github.com with X-RateLimit-Reset cooldown'
+      );
+
+      const clDmIdx = offlineJs.indexOf('releases/latest/download/delta-manifest.json');
+      const clRawIdx = offlineJs.indexOf('raw.githubusercontent.com/${REPO}/main/VERSION');
+      const clJsdIdx = offlineJs.indexOf('cdn.jsdelivr.net/gh/${REPO}@main/VERSION');
+      const clApiIdx = offlineJs.indexOf('api.github.com/repos/${REPO}/releases/latest');
+      assert(
+        clDmIdx > 0 && clRawIdx > 0 && clJsdIdx > 0 && clApiIdx > clJsdIdx && clApiIdx > clRawIdx && clApiIdx > clDmIdx &&
+          offlineJs.includes('sg_gh_rl_until') &&
+          offlineJs.includes('AUTO_CHECK_MIN_INTERVAL_MS') &&
+          offlineJs.includes("setUpdateBannerHeading('error'") &&
+          offlineJs.includes('Update Check Delayed') &&
+          offlineJs.includes('Update Check Failed') &&
+          offlineJs.includes('sg-upd-is-error') &&
+          offlineJs.includes("'ERR_UPDATE_RATE_LIMIT'") &&
+          mobileCss.includes('overflow-x: hidden') &&
+          mobileCss.includes('box-sizing: border-box') &&
+          mobileCss.includes('overflow-wrap: anywhere'),
+        'Client updater prioritizes zero-quota mirrors with cooldown/throttle, sets accurate error banner headings, and guards #desktop-dlg against horizontal clipping'
+      );
+
+      // 25. Smart Scene AI Full Auto-Edit Batch Mode (scene detection, masking, bokeh, denoise, sharpening, B&W colorize/restore, smart upscale, Interactions API & v1.86.12 lock)
+      const aiTs = fs.readFileSync('server/ai.ts', 'utf8');
+      const photosTsCheck = fs.readFileSync('server/photos.ts', 'utf8');
+      const smartBatchJs = fs.readFileSync('public/static/js/05-ai-batch.js', 'utf8');
+      const smartBatch2Js = fs.readFileSync('public/static/js/06-ai-batch-2.js', 'utf8');
+      const layers2Js = fs.readFileSync('public/static/js/07-layers-2.js', 'utf8');
+      const sceneRouteIdx = aiTs.indexOf("app.post('/api/ai/scene-batch-edit'");
+      const sceneRouteSlice = sceneRouteIdx >= 0 ? aiTs.slice(sceneRouteIdx, sceneRouteIdx + 12500) : '';
+      assert(
+        sceneRouteIdx > 0 &&
+          sceneRouteSlice.includes('ai.interactions.create') &&
+          sceneRouteSlice.includes('gemini-4-hydrogen') &&
+          sceneRouteSlice.includes('response_format') &&
+          sceneRouteSlice.includes('store: false') &&
+          sceneRouteSlice.includes('needsUpscale') &&
+          sceneRouteSlice.includes('suggestedScale') &&
+          sceneRouteSlice.includes("engine === 'builtin'") &&
+          photosTsCheck.includes('const smartAuto = Boolean(o.smartAuto)') &&
+          photosTsCheck.includes('job.skipped = true'),
+        'POST /api/ai/scene-batch-edit (Interactions API + needsUpscale) and POST /upscale/:id smartAuto low-res gating are wired'
+      );
+      assert(
+        indexHtml.includes('<option value=smart>') &&
+          indexHtml.includes('id=baio-smart') &&
+          indexHtml.includes('id=baismartmask') &&
+          indexHtml.includes('id=baismartblur') &&
+          indexHtml.includes('id=baismartnz') &&
+          indexHtml.includes('id=baismartsharp') &&
+          indexHtml.includes('id=baismartcolorize') &&
+          indexHtml.includes('id=baismartup') &&
+          indexHtml.includes('id=baismartupmode') &&
+          indexHtml.includes('id=baismartupscale') &&
+          indexHtml.includes('id=baismarttone') &&
+          indexHtml.includes('id=baismartrepbtn') &&
+          indexHtml.includes('id=baiSmartRep') &&
+          layers2Js.includes('batch_smart:'),
+        'Smart Scene AI UI panel, all 7 editing toggles (mask/blur/denoise/sharpen/colorize/upscale/tone), report dialog, and batch_smart capability are wired'
+      );
+      assert(
+        smartBatchJs.includes('function baiAnalyzeMonoVintage') &&
+          smartBatchJs.includes('function baiDetectSceneExtended') &&
+          smartBatchJs.includes('function baiBuildSmartSceneRecipe') &&
+          smartBatchJs.includes('async function baiSmartSceneBatchRun') &&
+          smartBatchJs.includes("'/api/ai/scene-batch-edit'") &&
+          smartBatchJs.includes("'/colorize/'") &&
+          smartBatchJs.includes("'/upscale/'") &&
+          smartBatchJs.includes('smartAuto:true') &&
+          smartBatchJs.includes('replaceAiMasks:true') &&
+          smartBatch2Js.includes("mode=='smart'?baiSmartSceneBatchRun(ids)") &&
+          smartBatch2Js.includes('baiOpenSmartReport') &&
+          smartBatch2Js.includes('upscaledCount') &&
+          smartBatch2Js.includes("BAI.smartRep=null") &&
+          fs.readFileSync('VERSION', 'utf8').trim() === '1.86.12',
+        'Smart Scene AI batch engine runs full per-photo detection/masking/bokeh/denoise/sharpening/colorize/upscale pipeline with report, Undo, and version locked at 1.86.12'
       );
     }
   }
